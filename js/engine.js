@@ -561,27 +561,27 @@ function handleStepOnTile(prevR, prevC) {
     gridState[prevR][prevC] = 2;
   }
 
-  let t = gridState[robot.r][robot.c];
-  if (t === 2) {
+  let tile = gridState[robot.r][robot.c];
+  if (tile === 2) {
     renderGrid();
     updateStatusHUD();
     return { status: 'error', message: t('msg_fell_pit') };
   }
 
-  if (t === 4) {
+  if (tile === 4) {
     gridState[robot.r][robot.c] = 0;
     collectedGems++;
     playSound('gem');
     if (typeof trigger3DEffect === 'function') trigger3DEffect('gem', robot.r, robot.c);
   }
-  if (t === 7) {
+  if (tile === 7) {
     gridState[robot.r][robot.c] = 0;
     hasKey = true;
     playSound('key');
     if (typeof trigger3DEffect === 'function') trigger3DEffect('key', robot.r, robot.c);
     showFeedback(t('msg_got_key'), 'ok');
   }
-  if (t === 17) {
+  if (tile === 17) {
     gridState[robot.r][robot.c] = 0;
     jumpUnlocked = true;
     playSound('key');
@@ -589,7 +589,7 @@ function handleStepOnTile(prevR, prevC) {
     showFeedback(t('msg_got_boots'), 'ok');
   }
 
-  if (t === 10) {
+  if (tile === 10) {
     playSound('ice');
     const d = DIR_DELTAS[robot.dir];
     let guard = 0;
@@ -611,10 +611,10 @@ function handleStepOnTile(prevR, prevC) {
       if (nt === 17) { gridState[robot.r][robot.c] = 0; jumpUnlocked = true; playSound('key'); }
       if (nt === 9 || nt === 3 || nt === 14) break;
     }
-    t = gridState[robot.r][robot.c];
+    tile = gridState[robot.r][robot.c];
   }
 
-  if (t === 9) {
+  if (tile === 9) {
     for (let r = 0; r < gridState.length; r++) {
       for (let c = 0; c < gridState[0].length; c++) {
         if (gridState[r][c] === 9 && (r !== robot.r || c !== robot.c)) {
@@ -944,29 +944,37 @@ async function runProgram() {
 
   const gen = buildExecutionGenerator(mainBlocks);
 
-  for (const item of gen) {
-    if (stopRequested) break;
-    if (item.error) {
-      showFeedback(item.error, 'error');
-      playSound('error');
-      stopExecution();
-      return;
-    }
-    highlightExecutingBlock(item.block.id);
-    const res = executeSingleBlock(item.block);
+  try {
+    for (const item of gen) {
+      if (stopRequested) break;
+      if (item.error) {
+        showFeedback(item.error, 'error');
+        playSound('error');
+        stopExecution();
+        return;
+      }
+      highlightExecutingBlock(item.block.id);
+      const res = executeSingleBlock(item.block);
 
-    if (res.status === 'error') {
-      showFeedback(res.message, 'error');
-      playSound('error');
-      stopExecution();
-      return;
+      if (res.status === 'error') {
+        showFeedback(res.message, 'error');
+        playSound('error');
+        stopExecution();
+        return;
+      }
+      if (res.status === 'win') {
+        stopExecution();
+        handleWin();
+        return;
+      }
+      await sleep(runSpeedMs);
     }
-    if (res.status === 'win') {
-      stopExecution();
-      handleWin();
-      return;
-    }
-    await sleep(runSpeedMs);
+  } catch (execErr) {
+    console.error('Execution error:', execErr);
+    showFeedback(String(execErr && execErr.message ? execErr.message : execErr), 'error');
+    playSound('error');
+    stopExecution();
+    return;
   }
 
   if (!stopRequested) {
@@ -1014,13 +1022,20 @@ function stepProgram() {
   }
 
   highlightExecutingBlock(item.block.id);
-  const res = executeSingleBlock(item.block);
-  if (res.status === 'error') {
-    showFeedback(res.message, 'error');
+  try {
+    const res = executeSingleBlock(item.block);
+    if (res.status === 'error') {
+      showFeedback(res.message, 'error');
+      playSound('error');
+      stepGenerator = null;
+    } else if (res.status === 'win') {
+      stepGenerator = null;
+      handleWin();
+    }
+  } catch (execErr) {
+    console.error('Step execution error:', execErr);
+    showFeedback(String(execErr && execErr.message ? execErr.message : execErr), 'error');
     playSound('error');
     stepGenerator = null;
-  } else if (res.status === 'win') {
-    stepGenerator = null;
-    handleWin();
   }
 }
