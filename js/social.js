@@ -322,6 +322,18 @@ function drawRoundedRect(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
+function loadAvatarImageOnce(avatarVal) {
+  return new Promise((resolve) => {
+    const src = typeof resolveAvatarUrl === 'function' ? resolveAvatarUrl(avatarVal) : '';
+    if (!src) { resolve(null); return; }
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = src;
+  });
+}
+
 async function renderShareCardCanvas() {
   const canvas = document.getElementById('share-card-canvas');
   if (!canvas) return null;
@@ -367,16 +379,32 @@ async function renderShareCardCanvas() {
   ctx.font = '900 40px Cairo, Arial, sans-serif';
   ctx.fillText(t('app_title'), 202, 144);
 
-  // شارة اللاعب
+  // شارة اللاعب + صورة الحساب الدائرية
   ctx.fillStyle = 'rgba(255,255,255,0.12)';
   drawRoundedRect(ctx, 62, 204, 650, 82, 20);
   ctx.fill();
+  const avImg = await loadAvatarImageOnce(typeof playerAvatar !== 'undefined' ? playerAvatar : '');
+  const textX = avImg ? 154 : 92;
+  if (avImg) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(108, 245, 29, 0, Math.PI * 2);
+    ctx.closePath();
+    ctx.clip();
+    ctx.drawImage(avImg, 79, 216, 58, 58);
+    ctx.restore();
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(108, 245, 29, 0, Math.PI * 2);
+    ctx.stroke();
+  }
   ctx.fillStyle = '#e2e8f0';
   ctx.font = 'bold 22px Cairo, Arial, sans-serif';
-  ctx.fillText(isRtl ? 'اللاعب' : 'PLAYER', 92, 238);
+  ctx.fillText(isRtl ? 'اللاعب' : 'PLAYER', textX, 238);
   ctx.fillStyle = '#38bdf8';
   ctx.font = '900 32px Cairo, Arial, sans-serif';
-  ctx.fillText(prof.playerName.slice(0, 24), 92, 272);
+  ctx.fillText(prof.playerName.slice(0, 22), textX, 272);
 
   // 4 بطاقات إحصائيات
   const cards = [
@@ -567,10 +595,12 @@ function shareProgressToFacebook() {
 function openWelcomeScreen() {
   renderWelcomeAccountsList();
   renderVisitedCountriesPanels();
-  switchWelcomeAuthTab(activeUsername ? 'active' : (Object.keys(loadAccountsMap()).length > 0 ? 'login' : 'register'));
+  const isSigned = (typeof isCloudSignedIn === 'function' && isCloudSignedIn()) || !!(activeUsername && getActiveAccount());
+  switchWelcomeAuthTab(isSigned ? 'active' : (Object.keys(loadAccountsMap()).length > 0 ? 'login' : 'register'));
   const screen = document.getElementById('welcome-screen');
   if (screen) screen.classList.remove('hidden');
   document.body.style.overflow = 'hidden';
+  if (typeof refreshLucideIcons === 'function') refreshLucideIcons();
 }
 
 function closeWelcomeScreen() {
@@ -604,13 +634,28 @@ function switchWelcomeAuthTab(tab) {
   const statusEl = document.getElementById('welcome-status-msg');
   if (statusEl) statusEl.classList.add('hidden');
 
-  if (tab === 'active' && activeUsername && getActiveAccount()) {
-    const acct = getActiveAccount();
-    const label = acct.displayName || acct.username;
+  const isCloud = typeof isCloudSignedIn === 'function' && isCloudSignedIn();
+  const localAcct = activeUsername ? getActiveAccount() : null;
+
+  if (tab === 'active' && (isCloud || localAcct)) {
+    const label = isCloud
+      ? (studentName || (fbUser && (fbUser.displayName || fbUser.email)) || 'Cloud Player')
+      : (localAcct.displayName || localAcct.username);
     if (activeBox) activeBox.classList.remove('hidden');
     if (formsWrap) formsWrap.classList.add('hidden');
     const nameEl = document.getElementById('welcome-active-name');
     if (nameEl) nameEl.textContent = label;
+    const avEl = document.getElementById('welcome-active-avatar');
+    if (avEl && typeof buildAvatarImgHtml === 'function') {
+      avEl.innerHTML = buildAvatarImgHtml(playerAvatar, label, 'w-14 h-14');
+    }
+    const badgeEl = document.getElementById('welcome-active-badge');
+    if (badgeEl) {
+      badgeEl.innerHTML = isCloud
+        ? `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-800 border border-sky-200 text-[10px] font-black"><i data-lucide="cloud" class="w-3 h-3"></i><span>${t('acc_badge_cloud')}</span></span>`
+        : `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-800 border border-indigo-200 text-[10px] font-black"><i data-lucide="hard-drive" class="w-3 h-3"></i><span>${t('acc_badge_local')}</span></span>`;
+    }
+    if (typeof refreshLucideIcons === 'function') refreshLucideIcons();
     return;
   }
 
@@ -626,6 +671,13 @@ function switchWelcomeAuthTab(tab) {
   if (loginForm) loginForm.classList.toggle('hidden', !isLogin);
   if (regForm) regForm.classList.toggle('hidden', isLogin);
   renderWelcomeAccountsList();
+}
+
+async function handleWelcomeSignOut() {
+  if (typeof handleLogoutClick === 'function') {
+    await handleLogoutClick();
+  }
+  switchWelcomeAuthTab(Object.keys(loadAccountsMap()).length > 0 ? 'login' : 'register');
 }
 
 function showWelcomeStatus(msg, type = 'error') {
@@ -656,7 +708,10 @@ function renderWelcomeAccountsList() {
     const chip = document.createElement('button');
     chip.type = 'button';
     chip.className = 'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-900 border border-indigo-200 text-[11px] font-extrabold transition';
-    chip.innerHTML = `<span class="w-5 h-5 rounded-full bg-indigo-600 text-white text-[10px] inline-flex items-center justify-center font-black">${escapeHtml((a.displayName || a.username || '?')[0])}</span><span>${escapeHtml(a.displayName || a.username)}</span><span class="text-[10px] text-amber-600">⭐${stars}</span><span class="text-[10px] text-slate-500">(${done}/40)</span>`;
+    const avHtml = typeof buildAvatarImgHtml === 'function'
+      ? buildAvatarImgHtml(a.avatar, a.displayName || a.username, 'w-6 h-6')
+      : `<span class="w-5 h-5 rounded-full bg-indigo-600 text-white text-[10px] inline-flex items-center justify-center font-black">${escapeHtml((a.displayName || a.username || '?')[0])}</span>`;
+    chip.innerHTML = `${avHtml}<span>${escapeHtml(a.displayName || a.username)}</span><span class="text-[10px] text-amber-600 inline-flex items-center gap-0.5"><i class="ph-fill ph-star text-amber-500"></i>${stars}</span><span class="text-[10px] text-slate-500">(${done}/40)</span>`;
     chip.onclick = () => {
       switchWelcomeAuthTab('login');
       const uInp = document.getElementById('w-login-user');
@@ -687,11 +742,15 @@ async function handleWelcomeLoginSubmit(event) {
     return;
   }
   flushAutoSave();
+  if (typeof isCloudSignedIn === 'function' && isCloudSignedIn()) {
+    try { await firebaseSignOut(); } catch (e) {}
+  }
   acct.lastLoginAt = new Date().toISOString();
   saveAccountsMap(accounts);
   isLoadingAccountOrLevel = true;
   activeUsername = key;
   studentName = acct.displayName || acct.username;
+  playerAvatar = acct.avatar || '';
   safeSetStorage(ACTIVE_USER_STORAGE_KEY, key);
   applyPlayerDataToGlobals(acct.data || createEmptyPlayerData());
   isLoadingAccountOrLevel = false;
@@ -722,16 +781,20 @@ async function handleWelcomeRegisterSubmit(event) {
     return;
   }
   flushAutoSave();
+  if (typeof isCloudSignedIn === 'function' && isCloudSignedIn()) {
+    try { await firebaseSignOut(); } catch (e) {}
+  }
   const salt = generateSaltHex(16);
   const passwordHash = await hashPassword(pass, salt);
   const nowIso = new Date().toISOString();
   const initialData = createEmptyPlayerData();
   initialData.lastSavedAt = nowIso;
-  accounts[key] = { username: rawUser, displayName: rawUser, salt, passwordHash, createdAt: nowIso, lastLoginAt: nowIso, data: initialData };
+  accounts[key] = { username: rawUser, displayName: rawUser, avatar: '', salt, passwordHash, createdAt: nowIso, lastLoginAt: nowIso, data: initialData };
   saveAccountsMap(accounts);
   isLoadingAccountOrLevel = true;
   activeUsername = key;
   studentName = rawUser;
+  playerAvatar = '';
   safeSetStorage(ACTIVE_USER_STORAGE_KEY, key);
   applyPlayerDataToGlobals(initialData);
   isLoadingAccountOrLevel = false;
