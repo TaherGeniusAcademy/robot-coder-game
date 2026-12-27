@@ -1,0 +1,808 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Demo Video Studio — مغامرة الروبوت المبرمج</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    * { font-family: 'Cairo', system-ui, -apple-system, sans-serif; box-sizing: border-box; }
+    body { background: radial-gradient(circle at top, #1e1b4b, #020617 70%); color: #f8fafc; min-height: 100vh; }
+    canvas { aspect-ratio: 16 / 9; width: 100%; height: auto; display: block; border-radius: 18px; }
+  </style>
+</head>
+<body class="p-4 sm:p-6">
+  <div class="max-w-5xl mx-auto space-y-4">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <img src="assets/genius-academy-logo.png" alt="Genius Academy" class="w-11 h-11 object-contain rounded-xl bg-white p-1 shadow" />
+        <div>
+          <h1 class="text-lg sm:text-2xl font-black text-white">🎬 استوديو فيديو Demo — مغامرة الروبوت المبرمج</h1>
+          <p class="text-xs text-sky-200/80 font-bold">دقة Full HD (1920×1080) • مدة 54 ثانية • تنزيل مباشر بصيغة .webm</p>
+        </div>
+      </div>
+      <a href="index.html" class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-xs font-black transition">
+        ↩️ العودة للعبة
+      </a>
+    </div>
+
+    <div class="rounded-2xl overflow-hidden border border-indigo-400/30 shadow-2xl bg-slate-950 p-1">
+      <canvas id="demo-canvas" width="1920" height="1080"></canvas>
+    </div>
+
+    <!-- شريط التقدم والتحكم -->
+    <div class="bg-white/10 backdrop-blur-md border border-white/15 rounded-2xl p-4 space-y-3">
+      <div class="flex items-center gap-3">
+        <span id="time-label" dir="ltr" class="font-mono text-xs font-black text-amber-300 w-24 shrink-0">00:00 / 00:54</span>
+        <div id="timeline-bar" dir="ltr" class="flex-1 h-3 bg-slate-800 rounded-full overflow-hidden cursor-pointer relative">
+          <div id="timeline-fill" class="h-full bg-gradient-to-r from-indigo-500 via-sky-400 to-amber-400 w-0 transition-[width] duration-75"></div>
+        </div>
+        <span id="rec-badge" class="hidden px-2.5 py-0.5 rounded-full bg-rose-600 text-white text-[11px] font-black animate-pulse">● REC</span>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2.5">
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="btn-play-pause" onclick="togglePlay()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-black shadow transition">
+            ▶️ تشغيل المعاينة
+          </button>
+          <button onclick="restartDemo()" class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-black border border-white/15 transition">
+            🔄 إعادة
+          </button>
+          <button id="btn-record" onclick="startRecordingDemo()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-black shadow transition">
+            🎬 تسجيل وتنزيل الفيديو (.webm)
+          </button>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5">
+          <label class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-200 cursor-pointer select-none">
+            <input id="chk-music" type="checkbox" checked class="w-4 h-4 accent-amber-400" />
+            <span>🎵 موسيقى خلفية</span>
+          </label>
+          <select id="demo-lang" onchange="setDemoLang(this.value)" class="px-2.5 py-1.5 rounded-xl bg-slate-900 text-white border border-white/20 text-xs font-black cursor-pointer">
+            <option value="ar">AR العربية</option>
+            <option value="fr">FR Français</option>
+            <option value="en">EN English</option>
+          </select>
+        </div>
+      </div>
+
+      <p id="status-note" class="text-[11px] font-bold text-slate-300 leading-relaxed">
+        💡 اضغط <strong>«تسجيل وتنزيل الفيديو (.webm)»</strong> وسيقوم المتصفح بتشغيل العرض تلقائياً من البداية للنهاية ثم تنزيل ملف الفيديو جاهزاً للنشر على Facebook أو YouTube أو WhatsApp. (تجنب تصغير النافذة أثناء التسجيل).
+      </p>
+    </div>
+  </div>
+
+  <script>
+    const TOTAL_DURATION = 54.0;
+    const W = 1920, H = 1080;
+    const canvas = document.getElementById('demo-canvas');
+    const ctx = canvas.getContext('2d');
+
+    let demoLang = 'ar';
+    let currentTime = 0;
+    let isPlaying = false;
+    let isRecording = false;
+    let lastRaf = 0;
+    let mediaRecorder = null;
+    let recordedChunks = [];
+    let logoImg = null;
+
+    // Web Audio للموسيقى والمؤثرات الخفيفة
+    let audioCtx = null;
+    let musicGain = null;
+    let audioDest = null;
+    let musicInterval = null;
+    let musicIdx = 0;
+
+    const img = new Image();
+    img.onload = () => { logoImg = img; renderFrame(currentTime); };
+    img.src = 'assets/genius-academy-logo.png';
+
+    const COPY = {
+      ar: {
+        title: 'مغامرة الروبوت المبرمج',
+        tagline: 'تعلّم الخوارزميات والبرمجة المرئية باللعب في عالم ثلاثي الأبعاد!',
+        s2_head: '🧱 برمجة باللبنات + روبوت 3D + Python حي',
+        s2_sub: 'ركّب أوامرك، شاهد تنفيذها ثلاثي الأبعاد، وتتبّع كود Python لحظياً!',
+        s3_head: '🏆 التقييم المزدوج + تقييم مستوى التفكير',
+        s3_sub: 'تحدّي أقصر كود (اللبنات) وتحدّي أسرع تنفيذ (العمليات) مستقلان تماماً',
+        s3_b1: 'حجم الكود (اللبنات)',
+        s3_b2: 'كفاءة التنفيذ (العمليات)',
+        s3_dual: '👑 إتقان مزدوج — 3 نجوم + ⚡',
+        s3_think: 'تقييم مستوى التفكير',
+        s3_tier: 'عبقري البرمجة 👑',
+        s4_head: '🗺️ 8 عوالم • 40 مرحلة • 18 عنصراً تفاعلياً',
+        s4_sub: 'من أساسيات الحركة إلى الدوال F1/F2 والجسور والأقراص الدوّارة!',
+        s5_head: '💾 حسابات متعددة + .TBOT + محرر مراحل',
+        s5_c1_t: '👥 حسابات متعددة محلياً',
+        s5_c1_d: 'كل لاعب يملك اسمه وكلمة سره وحفظه التلقائي المستقل على نفس الحاسوب',
+        s5_c2_t: '💾 ملفات .TBOT ووضع المعلم',
+        s5_c2_d: 'تصدير واستيراد ودمج التقدم ومقارنة ملفات الفصل الدراسي',
+        s5_c3_t: '🛠️ محرر مراحل + JSON',
+        s5_c3_d: 'صمّم ألغازك (5×5 حتى 8×8)، افحص حلها بـ BFS وشاركها برابط أو ملف',
+        s6_head: '🌍 6 لغات عالمية • مشاركة البطاقة PNG',
+        s6_sub: 'تبديل فوري للغة والاتجاه RTL / LTR ومشاركة إنجازاتك على Facebook!',
+        outro_dev: 'إنتاج وتطوير',
+        outro_academy: 'أكاديمية العبقري — Genius Academy',
+        outro_author: 'عبد الكريم محمد الطاهر — Abdelkrim Mohamed Tahar',
+        outro_cta: '🚀 جرّب اللعبة الآن مجاناً عبر الرابط:',
+      },
+      fr: {
+        title: 'Aventure du Robot Programmeur',
+        tagline: 'Apprends les algorithmes par blocs visuels en 3D !',
+        s2_head: '🧱 Blocs visuels + Robot 3D + Python live',
+        s2_sub: 'Assemble tes blocs, observe l’action en 3D et suis Python en direct !',
+        s3_head: '🏆 Double défi + Évaluation de la pensée',
+        s3_sub: 'Code le plus court (blocs) et exécution optimale (opérations)',
+        s3_b1: 'Taille du code (Blocs)',
+        s3_b2: 'Efficacité (Opérations)',
+        s3_dual: '👑 Maîtrise double — 3 étoiles + ⚡',
+        s3_think: 'Pensée algorithmique',
+        s3_tier: 'Génie du code 👑',
+        s4_head: '🗺️ 8 mondes • 40 niveaux • 18 éléments',
+        s4_sub: 'Des bases jusqu’aux fonctions F1/F2, ponts et engrenages !',
+        s5_head: '💾 Multi-comptes + .TBOT + Éditeur',
+        s5_c1_t: '👥 Multi-utilisateurs local',
+        s5_c1_d: 'Chaque joueur garde sa progression indépendante sur le même PC',
+        s5_c2_t: '💾 .TBOT & Mode enseignant',
+        s5_c2_d: 'Exporter, fusionner et comparer les progrès d’une classe',
+        s5_c3_t: '🛠️ Éditeur + JSON',
+        s5_c3_d: 'Créez des niveaux (5×5 à 8×8), vérifiez avec BFS et partagez',
+        s6_head: '🌍 6 langues • Carte PNG partageable',
+        s6_sub: 'Changement instantané RTL/LTR et partage sur Facebook !',
+        outro_dev: 'Conception et développement',
+        outro_academy: 'Genius Academy — أكاديمية العبقري',
+        outro_author: 'Abdelkrim Mohamed Tahar',
+        outro_cta: '🚀 Jouez gratuitement dès maintenant :',
+      },
+      en: {
+        title: 'Programmer Robot Adventure',
+        tagline: 'Learn algorithms & visual block coding in stunning 3D!',
+        s2_head: '🧱 Visual Blocks + 3D Robot + Live Python',
+        s2_sub: 'Snap blocks together, watch 3D execution, and trace live Python!',
+        s3_head: '🏆 Dual Challenge + Thinking Evaluation',
+        s3_sub: 'Shortest code (blocks) & fastest execution (operations)',
+        s3_b1: 'Code Size (Blocks)',
+        s3_b2: 'Efficiency (Operations)',
+        s3_dual: '👑 Dual Mastery — 3 Stars + ⚡',
+        s3_think: 'Thinking Score',
+        s3_tier: 'Coding Genius 👑',
+        s4_head: '🗺️ 8 Worlds • 40 Levels • 18 Elements',
+        s4_sub: 'From movement basics to F1/F2 functions, bridges & gears!',
+        s5_head: '💾 Multi-User + .TBOT + Level Editor',
+        s5_c1_t: '👥 Local Multi-User Accounts',
+        s5_c1_d: 'Each player keeps separate auto-saves on the same computer',
+        s5_c2_t: '💾 .TBOT & Teacher Mode',
+        s5_c2_d: 'Export, smart-merge saves, and compare student leaderboards',
+        s5_c3_t: '🛠️ Level Editor + JSON',
+        s5_c3_d: 'Build 5×5 to 8×8 puzzles, verify with BFS, and share files',
+        s6_head: '🌍 6 Languages • PNG Achievement Card',
+        s6_sub: 'Instant RTL/LTR switching & one-click Facebook sharing!',
+        outro_dev: 'Created & Developed by',
+        outro_academy: 'Genius Academy — أكاديمية العبقري',
+        outro_author: 'Abdelkrim Mohamed Tahar',
+        outro_cta: '🚀 Play for free right now:',
+      },
+    };
+
+    const WORLDS_SHOW = [
+      { n: '1', i: '🚀', c: '#3b82f6' }, { n: '2', i: '🔁', c: '#f59e0b' },
+      { n: '3', i: '💎', c: '#06b6d4' }, { n: '4', i: '🧠', c: '#10b981' },
+      { n: '5', i: '🔑', c: '#a855f7' }, { n: '6', i: '🧩', c: '#f43f5e' },
+      { n: '7', i: '⏳', c: '#f97316' }, { n: '8', i: '⚙️', c: '#6366f1' },
+    ];
+
+    const CONFETTI = Array.from({ length: 65 }, (_, i) => ({
+      x: (i * 197) % 1920,
+      y: -((i * 83) % 700),
+      vx: ((i % 7) - 3) * 45,
+      vy: 260 + (i % 5) * 80,
+      col: ['#facc15', '#38bdf8', '#10b981', '#f43f5e', '#a855f7'][i % 5],
+      rot: i * 0.7,
+    }));
+
+    function easeOutCubic(x) { return 1 - Math.pow(1 - Math.max(0, Math.min(1, x)), 3); }
+    function clamp01(x) { return Math.max(0, Math.min(1, x)); }
+
+    function rRect(x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.lineTo(x + w - r, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+      ctx.lineTo(x + w, y + h - r);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      ctx.lineTo(x + r, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+      ctx.lineTo(x, y + r);
+      ctx.quadraticCurveTo(x, y, x + r, y);
+      ctx.closePath();
+    }
+
+    function drawBg(t) {
+      const g = ctx.createLinearGradient(0, 0, W, H);
+      g.addColorStop(0, '#020617');
+      g.addColorStop(0.5, '#1e1b4b');
+      g.addColorStop(1, '#0c4a6e');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, W, H);
+
+      // إضاءات محيطية متحركة
+      const ax = 300 + Math.sin(t * 0.6) * 140;
+      const ay = 240 + Math.cos(t * 0.5) * 80;
+      const r1 = ctx.createRadialGradient(ax, ay, 10, ax, ay, 480);
+      r1.addColorStop(0, 'rgba(99, 102, 241, 0.28)');
+      r1.addColorStop(1, 'rgba(99, 102, 241, 0)');
+      ctx.fillStyle = r1; ctx.fillRect(0, 0, W, H);
+
+      const bx = 1580 + Math.cos(t * 0.45) * 120;
+      const by = 820 + Math.sin(t * 0.55) * 90;
+      const r2 = ctx.createRadialGradient(bx, by, 10, bx, by, 520);
+      r2.addColorStop(0, 'rgba(56, 189, 248, 0.22)');
+      r2.addColorStop(1, 'rgba(56, 189, 248, 0)');
+      ctx.fillStyle = r2; ctx.fillRect(0, 0, W, H);
+
+      // نجوم سماء خفيفة
+      for (let i = 0; i < 42; i++) {
+        const sx = ((i * 271 + t * (10 + (i % 4) * 5)) % W);
+        const sy = (i * 157) % H;
+        const alpha = 0.18 + 0.25 * Math.sin(t * 2 + i);
+        ctx.fillStyle = `rgba(224,242,254,${alpha})`;
+        ctx.beginPath(); ctx.arc(sx, sy, 1.5 + (i % 3), 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
+    function drawLogoRounded(cx, cy, size, alpha = 1) {
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = '#ffffff';
+      rRect(cx - size / 2, cy - size / 2, size, size, size * 0.22);
+      ctx.fill();
+      if (logoImg) {
+        const pad = size * 0.08;
+        ctx.drawImage(logoImg, cx - size / 2 + pad, cy - size / 2 + pad, size - pad * 2, size - pad * 2);
+      } else {
+        ctx.font = `900 ${size * 0.45}px Cairo, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#4f46e5';
+        ctx.fillText('GA', cx, cy);
+      }
+      ctx.restore();
+    }
+
+    function drawIsoTile(cx, cy, rx, ry, h, topCol, leftCol, rightCol) {
+      // Top
+      ctx.fillStyle = topCol;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - ry);
+      ctx.lineTo(cx + rx, cy);
+      ctx.lineTo(cx, cy + ry);
+      ctx.lineTo(cx - rx, cy);
+      ctx.closePath();
+      ctx.fill();
+      // Left
+      ctx.fillStyle = leftCol;
+      ctx.beginPath();
+      ctx.moveTo(cx - rx, cy);
+      ctx.lineTo(cx, cy + ry);
+      ctx.lineTo(cx, cy + ry + h);
+      ctx.lineTo(cx - rx, cy + h);
+      ctx.closePath();
+      ctx.fill();
+      // Right
+      ctx.fillStyle = rightCol;
+      ctx.beginPath();
+      ctx.moveTo(cx + rx, cy);
+      ctx.lineTo(cx, cy + ry);
+      ctx.lineTo(cx, cy + ry + h);
+      ctx.lineTo(cx + rx, cy + h);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    function drawHeaderStrip(head, sub, p) {
+      ctx.save();
+      ctx.globalAlpha = easeOutCubic(p);
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '900 58px Cairo, sans-serif';
+      ctx.fillText(head, W / 2, 112 - (1 - easeOutCubic(p)) * 30);
+      ctx.fillStyle = '#bae6fd';
+      ctx.font = '700 30px Cairo, sans-serif';
+      ctx.fillText(sub, W / 2, 168 - (1 - easeOutCubic(p)) * 20);
+      ctx.restore();
+    }
+
+    function drawWaterMark() {
+      ctx.save();
+      ctx.textAlign = 'left';
+      ctx.fillStyle = 'rgba(255,255,255,0.55)';
+      ctx.font = '700 22px Cairo, sans-serif';
+      ctx.fillText('Genius Academy • tahergeniusacademy.github.io/robot-coder-game', 48, H - 34);
+      ctx.restore();
+    }
+
+    function renderScene1Intro(lt) {
+      const c = COPY[demoLang];
+      const pLogo = easeOutCubic(lt / 1.1);
+      const pText = easeOutCubic((lt - 0.5) / 1.0);
+      const pUrl = easeOutCubic((lt - 1.5) / 0.8);
+
+      // حلقة ذهبية دوّارة خلف اللوغو
+      ctx.save();
+      ctx.translate(W / 2, 330);
+      ctx.rotate(lt * 0.4);
+      ctx.strokeStyle = 'rgba(250,204,21,0.35)';
+      ctx.lineWidth = 4;
+      ctx.setLineDash([18, 16]);
+      ctx.beginPath(); ctx.arc(0, 0, 175, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+
+      const scale = 0.65 + 0.35 * pLogo;
+      drawLogoRounded(W / 2, 330, 260 * scale, pLogo);
+
+      ctx.save();
+      ctx.globalAlpha = pText;
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#fde047';
+      ctx.font = '900 34px Cairo, sans-serif';
+      ctx.fillText('Genius Academy', W / 2, 540);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '900 84px Cairo, sans-serif';
+      ctx.fillText(c.title, W / 2, 646 + (1 - pText) * 28);
+      ctx.fillStyle = '#bae6fd';
+      ctx.font = '700 36px Cairo, sans-serif';
+      ctx.fillText(c.tagline, W / 2, 725);
+      ctx.restore();
+
+      ctx.save();
+      ctx.globalAlpha = pUrl;
+      ctx.fillStyle = 'rgba(15,23,42,0.75)';
+      rRect(W / 2 - 430, 795, 860, 76, 38);
+      ctx.fill();
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#e0f2fe';
+      ctx.font = '800 30px monospace';
+      ctx.fillText('tahergeniusacademy.github.io/robot-coder-game', W / 2, 843);
+      ctx.restore();
+    }
+
+    function renderScene2Gameplay(lt) {
+      const c = COPY[demoLang];
+      drawHeaderStrip(c.s2_head, c.s2_sub, lt / 0.8);
+
+      // ساحة ثلاثية الأبعاد Isometric على اليسار
+      const ox = 560, oy = 470, rx = 86, ry = 46;
+      const tiles = [
+        [1, 1, 1, 1, 1],
+        [0, 0, 2, 4, 3],
+        [1, 1, 1, 14, 1],
+      ];
+      for (let r = 0; r < 3; r++) {
+        for (let col = 0; col < 5; col++) {
+          const sx = ox + (col - r) * rx;
+          const sy = oy + (col + r) * ry;
+          const code = tiles[r][col];
+          if (code === 1) {
+            drawIsoTile(sx, sy - 42, rx * 0.96, ry * 0.96, 62, '#64748b', '#334155', '#475569');
+          } else if (code === 2) {
+            const wave = Math.sin(lt * 3.5 + col) * 4;
+            drawIsoTile(sx, sy + 16 + wave, rx * 0.96, ry * 0.96, 22, '#0ea5e9', '#0369a1', '#0284c7');
+          } else if (code === 3) {
+            drawIsoTile(sx, sy, rx * 0.96, ry * 0.96, 22, '#dcfce7', '#059669', '#10b981');
+            // علم الهدف
+            ctx.fillStyle = '#e2e8f0'; ctx.fillRect(sx - 4, sy - 105, 8, 100);
+            ctx.fillStyle = '#10b981';
+            ctx.beginPath(); ctx.moveTo(sx + 4, sy - 102); ctx.lineTo(sx + 66, sy - 80 + Math.sin(lt * 6) * 5); ctx.lineTo(sx + 4, sy - 58); ctx.closePath(); ctx.fill();
+          } else if (code === 14) {
+            drawIsoTile(sx, sy, rx * 0.96, ry * 0.96, 22, '#fef3c7', '#d97706', '#f59e0b');
+            ctx.save(); ctx.translate(sx, sy - 10); ctx.rotate(lt * 1.4); ctx.font = '46px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('⚙️', 0, 0); ctx.restore();
+          } else {
+            const even = (r + col) % 2 === 0;
+            drawIsoTile(sx, sy, rx * 0.96, ry * 0.96, 22, even ? '#f1f5f9' : '#e2e8f0', '#94a3b8', '#cbd5e1');
+          }
+
+          if (code === 4 && lt < 6.4) {
+            const bob = Math.sin(lt * 4) * 10;
+            ctx.font = '56px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillText('💎', sx, sy - 54 + bob);
+          }
+        }
+      }
+
+      // مسار الروبوت المتحرك: (1,0) -> (1,1) -> قفز فوق (1,2) إلى (1,3) -> (1,4)
+      let rCol = 0, jumpY = 0, activeBlk = 0;
+      if (lt >= 1.8 && lt < 3.4) { rCol = easeOutCubic((lt - 1.8) / 1.4); activeBlk = 0; }
+      else if (lt >= 3.4 && lt < 6.0) {
+        const p = clamp01((lt - 3.4) / 2.2);
+        rCol = 1 + p * 2;
+        jumpY = Math.sin(p * Math.PI) * 150;
+        activeBlk = 1;
+      } else if (lt >= 6.0 && lt < 8.4) {
+        const p = easeOutCubic((lt - 6.0) / 1.8);
+        rCol = 3 + p * 1;
+        activeBlk = 2;
+      } else if (lt >= 8.4) { rCol = 4; activeBlk = 3; }
+
+      const rxPos = ox + (rCol - 1) * rx;
+      const ryPos = oy + (rCol + 1) * ry - jumpY;
+
+      // ظل الروبوت
+      ctx.fillStyle = 'rgba(2,6,23,0.35)';
+      ctx.beginPath(); ctx.ellipse(ox + (rCol - 1) * rx, oy + (rCol + 1) * ry + 2, 36 - jumpY * 0.1, 18 - jumpY * 0.05, 0, 0, Math.PI * 2); ctx.fill();
+
+      // جسم الروبوت 3D المبسط
+      ctx.fillStyle = '#4f46e5'; rRect(rxPos - 38, ryPos - 92, 76, 70, 18); ctx.fill();
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4; ctx.stroke();
+      ctx.fillStyle = '#0f172a'; rRect(rxPos - 26, ryPos - 78, 52, 36, 10); ctx.fill();
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath(); ctx.arc(rxPos - 11, ryPos - 60, 6, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(rxPos + 11, ryPos - 60, 6, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#facc15';
+      ctx.beginPath(); ctx.moveTo(rxPos + 42, ryPos - 62); ctx.lineTo(rxPos + 64, ryPos - 52); ctx.lineTo(rxPos + 42, ryPos - 42); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.arc(rxPos, ryPos - 108, 9, 0, Math.PI * 2); ctx.fill();
+
+      // احتفال قصاصات عند الوصول
+      if (lt >= 8.0) {
+        const dt = lt - 8.0;
+        CONFETTI.forEach((cf) => {
+          const px = (cf.x + cf.vx * dt + W) % W;
+          const py = (cf.y + cf.vy * dt + H) % H;
+          ctx.save(); ctx.translate(px, py); ctx.rotate(cf.rot + dt * 4);
+          ctx.fillStyle = cf.col; ctx.fillRect(-8, -5, 16, 10); ctx.restore();
+        });
+      }
+
+      // لوحة اللبنات + كود Python الحي على اليمين
+      const bx = 1120, by = 290;
+      const blocks = [
+        { txt: '⬆️ move_forward()', col: '#2563eb', py: 'robot.move_forward()' },
+        { txt: '🦘 jump_forward()', col: '#0284c7', py: 'robot.jump_forward()' },
+        { txt: '⬆️ move_forward()', col: '#2563eb', py: 'robot.move_forward()' },
+      ];
+      ctx.fillStyle = 'rgba(255,255,255,0.09)';
+      rRect(bx, by, 690, 310, 26); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.2)'; ctx.lineWidth = 2; ctx.stroke();
+
+      blocks.forEach((b, i) => {
+        const py = by + 34 + i * 86;
+        const isAct = activeBlk === i;
+        ctx.fillStyle = b.col;
+        rRect(bx + 32, py, 626, 68, 16); ctx.fill();
+        if (isAct) {
+          ctx.strokeStyle = '#facc15'; ctx.lineWidth = 6; ctx.stroke();
+        }
+        ctx.textAlign = 'left'; ctx.fillStyle = '#ffffff'; ctx.font = '800 30px Cairo, sans-serif';
+        ctx.fillText(b.txt, bx + 58, py + 44);
+      });
+
+      // صندوق Python الحي
+      ctx.fillStyle = '#0f172a';
+      rRect(bx, by + 340, 690, 250, 24); ctx.fill();
+      ctx.strokeStyle = '#10b981'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = '#6ee7b7'; ctx.font = '800 24px monospace'; ctx.textAlign = 'left';
+      ctx.fillText('</> Live Python', bx + 30, by + 382);
+      blocks.forEach((b, i) => {
+        const py = by + 428 + i * 48;
+        if (activeBlk === i) {
+          ctx.fillStyle = 'rgba(250,204,21,0.22)';
+          rRect(bx + 20, py - 30, 650, 42, 8); ctx.fill();
+          ctx.fillStyle = '#fde047';
+        } else ctx.fillStyle = '#a7f3d0';
+        ctx.font = '700 26px monospace';
+        ctx.fillText(`  ${b.py}`, bx + 30, py);
+      });
+    }
+
+    function renderScene3DualScore(lt) {
+      const c = COPY[demoLang];
+      drawHeaderStrip(c.s3_head, c.s3_sub, lt / 0.8);
+      const p = easeOutCubic((lt - 0.5) / 1.2);
+
+      // بطاقتا التقييم المزدوج
+      const cardData = [
+        { x: 160, title: c.s3_b1, val: `${Math.round(p * 2)} / ≤ 2 🧩`, col: '#6366f1' },
+        { x: 640, title: c.s3_b2, val: `${Math.round(p * 4)} / ≤ 4 ⚡`, col: '#f59e0b' },
+      ];
+      cardData.forEach((cd) => {
+        ctx.fillStyle = 'rgba(255,255,255,0.1)';
+        rRect(cd.x, 290, 440, 270, 28); ctx.fill();
+        ctx.strokeStyle = cd.col; ctx.lineWidth = 4; ctx.stroke();
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#cbd5e1'; ctx.font = '800 30px Cairo, sans-serif';
+        ctx.fillText(cd.title, cd.x + 220, 365);
+        ctx.fillStyle = '#ffffff'; ctx.font = '900 58px Cairo, sans-serif';
+        ctx.fillText(cd.val, cd.x + 220, 468);
+      });
+
+      // شارة الإتقان المزدوج
+      ctx.fillStyle = 'rgba(16,185,129,0.22)';
+      rRect(160, 610, 920, 175, 28); ctx.fill();
+      ctx.strokeStyle = '#10b981'; ctx.lineWidth = 4; ctx.stroke();
+      ctx.textAlign = 'center';
+      ctx.font = '76px serif'; ctx.fillText('⭐⭐⭐ ⚡', 620, 692);
+      ctx.fillStyle = '#fef08a'; ctx.font = '900 40px Cairo, sans-serif';
+      ctx.fillText(c.s3_dual, 620, 758);
+
+      // لوحة مستوى التفكير على اليمين
+      const gx = 1440, gy = 540, score = Math.round(94 * easeOutCubic((lt - 0.8) / 2.2));
+      ctx.fillStyle = 'rgba(15,23,42,0.78)';
+      rRect(1140, 290, 610, 495, 32); ctx.fill();
+      ctx.strokeStyle = '#facc15'; ctx.lineWidth = 4; ctx.stroke();
+      ctx.fillStyle = '#fde047'; ctx.font = '900 34px Cairo, sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(c.s3_think, gx, 358);
+
+      ctx.strokeStyle = 'rgba(255,255,255,0.16)'; ctx.lineWidth = 26;
+      ctx.beginPath(); ctx.arc(gx, gy, 130, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = '#facc15'; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.arc(gx, gy, 130, -Math.PI / 2, -Math.PI / 2 + (Math.PI * 2 * score) / 100); ctx.stroke();
+      ctx.fillStyle = '#ffffff'; ctx.font = '900 80px Cairo, sans-serif';
+      ctx.fillText(`${score}`, gx, gy + 16);
+      ctx.fillStyle = '#94a3b8'; ctx.font = '700 26px Cairo, sans-serif';
+      ctx.fillText('/ 100', gx, gy + 58);
+      ctx.fillStyle = '#fef08a'; ctx.font = '900 34px Cairo, sans-serif';
+      ctx.fillText(c.s3_tier, gx, 740);
+    }
+
+    function renderScene4Worlds(lt) {
+      const c = COPY[demoLang];
+      drawHeaderStrip(c.s4_head, c.s4_sub, lt / 0.8);
+      WORLDS_SHOW.forEach((w, i) => {
+        const col = i % 4, row = Math.floor(i / 4);
+        const p = easeOutCubic((lt - i * 0.14) / 0.7);
+        const x = 180 + col * 400, y = 290 + row * 250 + (1 - p) * 50;
+        ctx.save(); ctx.globalAlpha = p;
+        ctx.fillStyle = w.c;
+        rRect(x, y, 360, 200, 28); ctx.fill();
+        ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 3; ctx.stroke();
+        ctx.textAlign = 'center';
+        ctx.font = '76px serif'; ctx.fillText(w.i, x + 180, y + 95);
+        ctx.fillStyle = '#ffffff'; ctx.font = '900 34px Cairo, sans-serif';
+        ctx.fillText(`World ${w.n}  •  5 Lvls`, x + 180, y + 158);
+        ctx.restore();
+      });
+
+      // شريط العناصر الـ 18
+      ctx.fillStyle = 'rgba(15,23,42,0.72)';
+      rRect(180, 810, 1560, 118, 28); ctx.fill();
+      ctx.textAlign = 'center'; ctx.font = '50px serif';
+      ctx.fillText('🧱  🌊  🏁  💎  🔘  ⚡  🔑  🔒  🌀  ❄️  🟫  🌉  ⚙️  🔴  🟢  🥾  ⏳', W / 2, 886);
+    }
+
+    function renderScene5Ecosystem(lt) {
+      const c = COPY[demoLang];
+      drawHeaderStrip(c.s5_head, 'Genius Academy • Programmer Robot', lt / 0.8);
+      const cards = [
+        { t: c.s5_c1_t, d: c.s5_c1_d, col: '#6366f1' },
+        { t: c.s5_c2_t, d: c.s5_c2_d, col: '#10b981' },
+        { t: c.s5_c3_t, d: c.s5_c3_d, col: '#a855f7' },
+      ];
+      cards.forEach((cd, i) => {
+        const p = easeOutCubic((lt - i * 0.35) / 0.9);
+        const x = 140 + i * 560, y = 330 + (1 - p) * 70;
+        ctx.save(); ctx.globalAlpha = p;
+        ctx.fillStyle = 'rgba(255,255,255,0.1)';
+        rRect(x, y, 520, 440, 32); ctx.fill();
+        ctx.strokeStyle = cd.col; ctx.lineWidth = 4; ctx.stroke();
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#ffffff'; ctx.font = '900 36px Cairo, sans-serif';
+        ctx.fillText(cd.t, x + 260, y + 140);
+        // تقسيم الوصف لسطرين
+        const words = cd.d.split(' ');
+        const mid = Math.ceil(words.length / 2);
+        ctx.fillStyle = '#cbd5e1'; ctx.font = '700 28px Cairo, sans-serif';
+        ctx.fillText(words.slice(0, mid).join(' '), x + 260, y + 250);
+        ctx.fillText(words.slice(mid).join(' '), x + 260, y + 298);
+        ctx.restore();
+      });
+    }
+
+    function renderScene6Languages(lt) {
+      const c = COPY[demoLang];
+      drawHeaderStrip(c.s6_head, c.s6_sub, lt / 0.8);
+      const langs = ['العربية AR', 'Français FR', 'English EN', '中文 ZH', '日本語 JA', 'Türkçe TR'];
+      const cols = ['#4f46e5', '#0284c7', '#10b981', '#f43f5e', '#f59e0b', '#a855f7'];
+      langs.forEach((l, i) => {
+        const p = easeOutCubic((lt - i * 0.16) / 0.65);
+        const x = 210 + (i % 3) * 510, y = 330 + Math.floor(i / 3) * 230;
+        ctx.save(); ctx.globalAlpha = p;
+        ctx.translate(x + 230, y + 90);
+        const s = 0.7 + 0.3 * p;
+        ctx.scale(s, s);
+        ctx.fillStyle = cols[i];
+        rRect(-230, -90, 460, 180, 28); ctx.fill();
+        ctx.textAlign = 'center'; ctx.fillStyle = '#ffffff';
+        ctx.font = '900 46px Cairo, sans-serif';
+        ctx.fillText(l, 0, 16);
+        ctx.restore();
+      });
+    }
+
+    function renderScene7Outro(lt) {
+      const c = COPY[demoLang];
+      const p = easeOutCubic(lt / 0.9);
+      drawLogoRounded(W / 2, 270, 240 * (0.75 + 0.25 * p), p);
+      ctx.save(); ctx.globalAlpha = p; ctx.textAlign = 'center';
+      ctx.fillStyle = '#fde047'; ctx.font = '800 32px Cairo, sans-serif';
+      ctx.fillText(c.outro_dev, W / 2, 465);
+      ctx.fillStyle = '#ffffff'; ctx.font = '900 58px Cairo, sans-serif';
+      ctx.fillText(c.outro_academy, W / 2, 548);
+      ctx.fillStyle = '#38bdf8'; ctx.font = '800 40px Cairo, sans-serif';
+      ctx.fillText(c.outro_author, W / 2, 622);
+      ctx.fillStyle = '#93c5fd'; ctx.font = '800 30px monospace';
+      ctx.fillText('facebook.com/GeniusAcademy.DZ', W / 2, 690);
+      ctx.fillStyle = '#fef08a'; ctx.font = '900 34px Cairo, sans-serif';
+      ctx.fillText(c.outro_cta, W / 2, 790);
+      ctx.fillStyle = 'rgba(16,185,129,0.22)';
+      rRect(W / 2 - 480, 828, 960, 88, 44); ctx.fill();
+      ctx.strokeStyle = '#10b981'; ctx.lineWidth = 4; ctx.stroke();
+      ctx.fillStyle = '#ffffff'; ctx.font = '900 32px monospace';
+      ctx.fillText('https://tahergeniusacademy.github.io/robot-coder-game/', W / 2, 884);
+      ctx.restore();
+    }
+
+    function renderFrame(t) {
+      drawBg(t);
+      if (t < 6) renderScene1Intro(t);
+      else if (t < 17) renderScene2Gameplay(t - 6);
+      else if (t < 26) renderScene3DualScore(t - 17);
+      else if (t < 34) renderScene4Worlds(t - 26);
+      else if (t < 42) renderScene5Ecosystem(t - 34);
+      else if (t < 47) renderScene6Languages(t - 42);
+      else renderScene7Outro(t - 47);
+      drawWaterMark();
+
+      const mm = String(Math.floor(t / 60)).padStart(2, '0');
+      const ss = String(Math.floor(t % 60)).padStart(2, '0');
+      document.getElementById('time-label').textContent = `${mm}:${ss} / 00:54`;
+      document.getElementById('timeline-fill').style.width = `${(t / TOTAL_DURATION) * 100}%`;
+    }
+
+    function startMusic(recordIntoDest = false) {
+      stopMusic();
+      if (!document.getElementById('chk-music').checked) return null;
+      try {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new Ctx();
+        musicGain = audioCtx.createGain();
+        musicGain.gain.value = 0.08;
+        musicGain.connect(audioCtx.destination);
+        if (recordIntoDest) {
+          audioDest = audioCtx.createMediaStreamDestination();
+          musicGain.connect(audioDest);
+        }
+        const notes = [261.63, 329.63, 392.0, 523.25, 440.0, 392.0, 329.63, 293.66];
+        musicInterval = setInterval(() => {
+          if (!isPlaying || !audioCtx) return;
+          const o = audioCtx.createOscillator();
+          const g = audioCtx.createGain();
+          o.type = 'triangle';
+          o.frequency.value = notes[musicIdx % notes.length];
+          musicIdx++;
+          const now = audioCtx.currentTime;
+          g.gain.setValueAtTime(0.001, now);
+          g.gain.linearRampToValueAtTime(0.45, now + 0.05);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+          o.connect(g); g.connect(musicGain);
+          o.start(now); o.stop(now + 0.44);
+        }, 420);
+        return audioDest ? audioDest.stream : null;
+      } catch (e) { return null; }
+    }
+
+    function stopMusic() {
+      if (musicInterval) { clearInterval(musicInterval); musicInterval = null; }
+      if (audioCtx) { try { audioCtx.close(); } catch (e) {} audioCtx = null; audioDest = null; }
+    }
+
+    function loop(now) {
+      if (!isPlaying) return;
+      const dt = Math.min(0.05, Math.max(0, (now - lastRaf) / 1000));
+      lastRaf = now;
+      currentTime += dt;
+      if (currentTime >= TOTAL_DURATION) {
+        currentTime = TOTAL_DURATION;
+        renderFrame(currentTime);
+        isPlaying = false;
+        stopMusic();
+        document.getElementById('btn-play-pause').textContent = '▶️ تشغيل المعاينة';
+        if (isRecording && mediaRecorder && mediaRecorder.state === 'recording') {
+          mediaRecorder.stop();
+        }
+        return;
+      }
+      renderFrame(currentTime);
+      requestAnimationFrame(loop);
+    }
+
+    function togglePlay() {
+      if (isPlaying) {
+        isPlaying = false;
+        stopMusic();
+        document.getElementById('btn-play-pause').textContent = '▶️ تشغيل المعاينة';
+      } else {
+        if (currentTime >= TOTAL_DURATION) currentTime = 0;
+        isPlaying = true;
+        lastRaf = performance.now();
+        startMusic(false);
+        document.getElementById('btn-play-pause').textContent = '⏸️ إيقاف مؤقت';
+        requestAnimationFrame(loop);
+      }
+    }
+
+    function restartDemo() {
+      currentTime = 0;
+      renderFrame(0);
+      if (!isPlaying) togglePlay();
+    }
+
+    function setDemoLang(l) {
+      demoLang = l;
+      renderFrame(currentTime);
+    }
+
+    function startRecordingDemo() {
+      if (isRecording) return;
+      const statusNote = document.getElementById('status-note');
+      if (!canvas.captureStream || typeof MediaRecorder === 'undefined') {
+        statusNote.textContent = '⚠️ متصفحك لا يدعم تسجيل Canvas مباشرة — استخدم Chrome أو Edge الحديث.';
+        return;
+      }
+      recordedChunks = [];
+      currentTime = 0;
+      isPlaying = true;
+      isRecording = true;
+      lastRaf = performance.now();
+
+      const videoStream = canvas.captureStream(30);
+      const audioStream = startMusic(true);
+      const combined = new MediaStream([
+        ...videoStream.getVideoTracks(),
+        ...(audioStream ? audioStream.getAudioTracks() : []),
+      ]);
+
+      const mime = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'].find((m) => MediaRecorder.isTypeSupported(m)) || 'video/webm';
+      mediaRecorder = new MediaRecorder(combined, { mimeType: mime, videoBitsPerSecond: 4500000 });
+      mediaRecorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) recordedChunks.push(e.data); };
+      mediaRecorder.onstop = () => {
+        isRecording = false;
+        document.getElementById('rec-badge').classList.add('hidden');
+        document.getElementById('btn-record').disabled = false;
+        const blob = new Blob(recordedChunks, { type: mime });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `GeniusAcademy_RobotGame_Demo_${demoLang}.webm`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1500);
+        statusNote.textContent = '✅ اكتمل التسجيل وتم تنزيل ملف الفيديو (.webm) بنجاح!';
+      };
+
+      document.getElementById('rec-badge').classList.remove('hidden');
+      document.getElementById('btn-record').disabled = true;
+      document.getElementById('btn-play-pause').textContent = '⏸️ إيقاف مؤقت';
+      statusNote.textContent = '🔴 جاري تسجيل فيديو 1080p لمدة 54 ثانية... لا تغلق أو تصغّر هذه الصفحة حتى يكتمل التنزيل.';
+      mediaRecorder.start();
+      requestAnimationFrame(loop);
+    }
+
+    document.getElementById('timeline-bar').addEventListener('click', (e) => {
+      if (isRecording) return;
+      const rect = e.currentTarget.getBoundingClientRect();
+      const frac = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+      currentTime = frac * TOTAL_DURATION;
+      renderFrame(currentTime);
+    });
+
+    renderFrame(0);
+  </script>
+</body>
+</html>
