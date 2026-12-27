@@ -21,6 +21,8 @@ const r3d = {
   renderer: null,
   scene: null,
   camera: null,
+  povCamera: null,
+  pipEnabled: false,
   rootGroup: null,
   boardGroup: null,
   dynamicGroup: null,
@@ -158,6 +160,7 @@ function init3DEngine() {
     const scene = new THREE.Scene();
 
     const camera = new THREE.PerspectiveCamera(38, width / height, 0.1, 80);
+    const povCamera = new THREE.PerspectiveCamera(64, 4 / 3, 0.08, 60);
 
     // إضاءة احترافية: سماء/أرض + شمس ناعمة مع ظلال + إضاءة حافة جمالية
     const hemi = new THREE.HemisphereLight(0xf0f9ff, 0xfef3c7, 0.95);
@@ -227,6 +230,7 @@ function init3DEngine() {
     r3d.renderer = renderer;
     r3d.scene = scene;
     r3d.camera = camera;
+    r3d.povCamera = povCamera;
     r3d.rootGroup = rootGroup;
     r3d.boardGroup = boardGroup;
     r3d.dynamicGroup = dynamicGroup;
@@ -1073,6 +1077,7 @@ function start3DLoop() {
     r3d.camera.lookAt(c.lookAt.x, c.lookAt.y, c.lookAt.z);
 
     // سلاسة حركة الروبوت وقفزه ودورانه
+    let robotY = 0;
     if (r3d.robotGroup && r3d.robotInner) {
       if (r3d.jumpAnim.active) {
         r3d.jumpAnim.t += dt;
@@ -1080,6 +1085,7 @@ function start3DLoop() {
         r3d.robotPos.x = r3d.jumpAnim.startX + (r3d.jumpAnim.endX - r3d.jumpAnim.startX) * p;
         r3d.robotPos.z = r3d.jumpAnim.startZ + (r3d.jumpAnim.endZ - r3d.jumpAnim.startZ) * p;
         const arcY = Math.sin(p * Math.PI) * 0.95;
+        robotY = arcY;
         r3d.robotGroup.position.set(r3d.robotPos.x, arcY, r3d.robotPos.z);
         r3d.robotInner.scale.set(1 - Math.sin(p * Math.PI) * 0.08, 1 + Math.sin(p * Math.PI) * 0.14, 1 - Math.sin(p * Math.PI) * 0.08);
         if (p >= 1) {
@@ -1092,6 +1098,7 @@ function start3DLoop() {
         r3d.robotPos.x += (r3d.robotTarget.x - r3d.robotPos.x) * lerp;
         r3d.robotPos.z += (r3d.robotTarget.z - r3d.robotPos.z) * lerp;
         const bob = Math.sin(r3d.clock * 4.2) * 0.025;
+        robotY = bob;
         let squash = 0;
         if (r3d.bounceAnim > 0) {
           r3d.bounceAnim = Math.max(0, r3d.bounceAnim - dt * 4.5);
@@ -1179,7 +1186,62 @@ function start3DLoop() {
       r3d.skyParticles.rotation.y += dt * 0.04;
     }
 
-    r3d.renderer.render(r3d.scene, r3d.camera);
+    // حساب موقع واتجاه عين الروبوت (Robot First-Person Camera)
+    const fx = Math.cos(r3d.robotRotY);
+    const fz = -Math.sin(r3d.robotRotY);
+    const eyeX = r3d.robotPos.x + fx * 0.14;
+    const eyeY = robotY + 0.58;
+    const eyeZ = r3d.robotPos.z + fz * 0.14;
+    const lookX = r3d.robotPos.x + fx * 2.5;
+    const lookY = robotY + 0.28;
+    const lookZ = r3d.robotPos.z + fz * 2.5;
+
+    const host = r3d.renderer.domElement;
+    const fullW = Math.max(1, host.clientWidth || 380);
+    const fullH = Math.max(1, host.clientHeight || 380);
+
+    if (r3d.cam.preset === 'pov') {
+      // منظور عين الروبوت بملء الشاشة
+      r3d.camera.fov = 66;
+      r3d.camera.updateProjectionMatrix();
+      r3d.camera.position.set(eyeX, eyeY, eyeZ);
+      r3d.camera.lookAt(lookX, lookY, lookZ);
+      if (r3d.robotGroup) r3d.robotGroup.visible = false;
+      r3d.renderer.setScissorTest(false);
+      r3d.renderer.setViewport(0, 0, fullW, fullH);
+      r3d.renderer.render(r3d.scene, r3d.camera);
+    } else {
+      if (r3d.camera.fov !== 38) {
+        r3d.camera.fov = 38;
+        r3d.camera.updateProjectionMatrix();
+      }
+      if (r3d.robotGroup) r3d.robotGroup.visible = true;
+      r3d.renderer.setScissorTest(false);
+      r3d.renderer.setViewport(0, 0, fullW, fullH);
+      r3d.renderer.render(r3d.scene, r3d.camera);
+
+      // نافذة «عين الروبوت» المصغّرة (Picture-in-Picture) داخل نفس الـ Canvas
+      if (r3d.pipEnabled && r3d.povCamera) {
+        const pipW = Math.min(156, Math.max(108, Math.round(fullW * 0.36)));
+        const pipH = Math.round(pipW * 0.72);
+        const pad = 10;
+        const pipX = pad;
+        const pipY = fullH - pipH - pad; // WebGL bottom-left origin -> يظهر أعلى اليسار
+        r3d.povCamera.aspect = pipW / pipH;
+        r3d.povCamera.updateProjectionMatrix();
+        r3d.povCamera.position.set(eyeX, eyeY, eyeZ);
+        r3d.povCamera.lookAt(lookX, lookY, lookZ);
+        if (r3d.robotGroup) r3d.robotGroup.visible = false;
+        r3d.renderer.setScissorTest(true);
+        r3d.renderer.setScissor(pipX, pipY, pipW, pipH);
+        r3d.renderer.setViewport(pipX, pipY, pipW, pipH);
+        r3d.renderer.clearDepth();
+        r3d.renderer.render(r3d.scene, r3d.povCamera);
+        r3d.renderer.setScissorTest(false);
+        r3d.renderer.setViewport(0, 0, fullW, fullH);
+        if (r3d.robotGroup) r3d.robotGroup.visible = true;
+      }
+    }
   };
   r3d.animId = requestAnimationFrame(tick);
 }
@@ -1213,6 +1275,7 @@ function bind3DPointerControls(dom) {
 
   dom.addEventListener('pointermove', (e) => {
     if (r3d.pointer.down) {
+      if (r3d.cam.preset === 'pov') return;
       const dx = e.clientX - r3d.pointer.lastX;
       const dy = e.clientY - r3d.pointer.lastY;
       r3d.pointer.lastX = e.clientX;
@@ -1258,7 +1321,7 @@ function bind3DPointerControls(dom) {
   }, { passive: false });
 }
 
-// --- أزرار التحكم في الكاميرا والتبديل بين 2D / 3D ---
+// --- أزرار التحكم في الكاميرا والتبديل بين 2D / 3D + كاميرا الروبوت ---
 function setCamera3DPreset(preset = 'iso') {
   const maxDim = Math.max(r3d.rows || 5, r3d.cols || 5);
   r3d.cam.preset = preset;
@@ -1266,12 +1329,102 @@ function setCamera3DPreset(preset = 'iso') {
     r3d.cam.targetTheta = 0;
     r3d.cam.targetPhi = 0.24;
     r3d.cam.targetRadius = maxDim * 1.48 + 1.2;
-  } else {
+  } else if (preset === 'iso') {
     r3d.cam.targetTheta = 0.42;
     r3d.cam.targetPhi = 0.82;
     r3d.cam.targetRadius = maxDim * 1.56 + 1.4;
   }
+  updateCameraPresetButtonsUI();
+  updateRobotPovHud();
   playSound('click');
+}
+
+function toggleRobotPipCam() {
+  r3d.pipEnabled = !r3d.pipEnabled;
+  if (r3d.pipEnabled && r3d.cam.preset === 'pov') {
+    r3d.cam.preset = 'iso';
+  }
+  updateCameraPresetButtonsUI();
+  updateRobotPovHud();
+  playSound('click');
+}
+
+function updateCameraPresetButtonsUI() {
+  const p = r3d.cam.preset;
+  const activeCls = 'px-2 py-1 rounded-lg bg-indigo-600 text-white border border-indigo-700 text-[10px] font-extrabold transition shadow-sm';
+  const idleCls = 'px-2 py-1 rounded-lg bg-slate-100 hover:bg-indigo-100 text-slate-700 hover:text-indigo-800 border border-slate-200 text-[10px] font-extrabold transition';
+  const bIso = document.getElementById('btn-cam-iso');
+  const bTop = document.getElementById('btn-cam-top');
+  const bPov = document.getElementById('btn-cam-pov');
+  const bPip = document.getElementById('btn-cam-pip');
+  if (bIso) bIso.className = p === 'iso' ? activeCls : idleCls;
+  if (bTop) bTop.className = p === 'top' ? activeCls : idleCls;
+  if (bPov) bPov.className = p === 'pov' ? activeCls : idleCls;
+  if (bPip) {
+    bPip.className = (r3d.pipEnabled && p !== 'pov')
+      ? 'px-2 py-1 rounded-lg bg-emerald-600 text-white border border-emerald-700 text-[10px] font-extrabold transition shadow-sm'
+      : idleCls;
+  }
+}
+
+function getRobotFrontSensorLabel() {
+  const grid = getCurrentGridFor3D();
+  if (!grid || !grid.length) return '';
+  const rObj = currentMode === 'editor' ? editorRobot : robot;
+  const d = DIR_DELTAS[rObj.dir] || { dr: 0, dc: 1 };
+  const nr = rObj.r + d.dr;
+  const nc = rObj.c + d.dc;
+  const dirLabels = {
+    ar: ['شرق E', 'جنوب S', 'غرب W', 'شمال N'],
+    fr: ['Est E', 'Sud S', 'Ouest W', 'Nord N'],
+    en: ['East E', 'South S', 'West W', 'North N'],
+    zh: ['东 E', '南 S', '西 W', '北 N'],
+    ja: ['東 E', '南 S', '西 W', '北 N'],
+    tr: ['Doğu E', 'Güney S', 'Batı W', 'Kuzey N'],
+  };
+  const dLbl = (dirLabels[currentLang] || dirLabels.en)[rObj.dir] || '';
+  if (nr < 0 || nr >= grid.length || nc < 0 || nc >= grid[0].length) {
+    return `${dLbl} • ${t('pov_edge')}`;
+  }
+  const tc = grid[nr][nc];
+  const tileKeys = {
+    0: 'pov_road', 1: 'pov_wall', 2: 'pov_pit', 3: 'pov_goal', 4: 'pov_gem',
+    5: 'pov_switch', 6: lasersOff ? 'pov_road' : 'pov_laser',
+    7: 'pov_key', 8: hasKey ? 'pov_road' : 'pov_door',
+    9: 'pov_portal', 10: 'pov_ice', 11: 'pov_cracked',
+    12: 'pov_bridge', 13: 'pov_bridge', 14: 'pov_spinner',
+    15: 'pov_ilaser', 16: 'pov_ilaser', 17: 'pov_boots',
+  };
+  const seen = t(tileKeys[tc] || 'pov_road');
+  return `${dLbl} • ${t('pov_ahead')}: ${seen}`;
+}
+
+function updateRobotPovHud() {
+  const hud = document.getElementById('robot-pov-hud');
+  const hudTxt = document.getElementById('robot-pov-status');
+  const pip = document.getElementById('robot-pip-frame');
+  const pipLbl = document.getElementById('robot-pip-label');
+  const active3D = viewMode3D && r3d.available;
+  const isPov = active3D && r3d.cam.preset === 'pov';
+  const showPip = active3D && !isPov && r3d.pipEnabled;
+
+  if (hud) hud.classList.toggle('hidden', !isPov);
+  if (hudTxt && isPov) hudTxt.textContent = getRobotFrontSensorLabel();
+
+  if (pip) {
+    pip.classList.toggle('hidden', !showPip);
+    if (showPip) {
+      const host = document.getElementById('board-3d-wrap');
+      const fullW = Math.max(200, (host && host.clientWidth) || 380);
+      const pipW = Math.min(156, Math.max(108, Math.round(fullW * 0.36)));
+      const pipH = Math.round(pipW * 0.72);
+      pip.style.width = `${pipW}px`;
+      pip.style.height = `${pipH}px`;
+      pip.style.left = '10px';
+      pip.style.top = '10px';
+      if (pipLbl) pipLbl.textContent = getRobotFrontSensorLabel();
+    }
+  }
 }
 
 function zoom3DCamera(delta) {
@@ -1321,6 +1474,7 @@ function apply2DOr3DContainerClasses() {
     if (wrap3d) wrap3d.classList.add('hidden');
     if (camBar) camBar.classList.add('hidden');
   }
+  if (typeof updateRobotPovHud === 'function') updateRobotPovHud();
 }
 
 function syncCss3DFallback() {
@@ -1363,4 +1517,6 @@ function init3DView() {
     resize3DRenderer();
     sync3DBoard();
   }
+  updateCameraPresetButtonsUI();
+  updateRobotPovHud();
 }
