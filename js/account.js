@@ -214,7 +214,12 @@ function saveActiveStateToStorage(options = {}) {
   const nowIso = new Date().toISOString();
   lastAutoSaveTime = nowIso;
 
-  if (activeUsername) {
+  if (typeof isCloudSignedIn === 'function' && isCloudSignedIn()) {
+    const label = studentName || (fbUser && (fbUser.displayName || fbUser.email)) || 'Cloud';
+    nameEl.textContent = label;
+    btn.className = 'px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white border border-sky-700 text-[11px] sm:text-sm font-extrabold transition flex items-center gap-1 max-w-[140px] sm:max-w-[180px]';
+    btn.title = `${label} (Firebase Cloud)`;
+  } else if (activeUsername) {
     const accounts = loadAccountsMap();
     if (accounts[activeUsername]) {
       const snap = snapshotCurrentPlayerData();
@@ -241,6 +246,7 @@ function saveActiveStateToStorage(options = {}) {
   }
 
   updateAutoSaveBadge('saved', nowIso);
+  if (typeof scheduleCloudSync === 'function') scheduleCloudSync();
 }
 
 function scheduleAutoSave(options = {}) {
@@ -288,7 +294,12 @@ function updatePlayerHeaderUI() {
   const btn = document.getElementById('btn-account');
   const nameEl = document.getElementById('header-player-name');
   if (!btn || !nameEl) return;
-  if (activeUsername) {
+  if (typeof isCloudSignedIn === 'function' && isCloudSignedIn()) {
+    const label = studentName || (fbUser && (fbUser.displayName || fbUser.email)) || 'Cloud';
+    nameEl.textContent = label;
+    btn.className = 'px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white border border-sky-700 text-[11px] sm:text-sm font-extrabold transition flex items-center gap-1 max-w-[140px] sm:max-w-[180px]';
+    btn.title = `${label} (Firebase Cloud)`;
+  } else if (activeUsername) {
     const acct = getActiveAccount();
     const label = (acct && acct.displayName) || studentName || activeUsername;
     nameEl.textContent = label;
@@ -602,7 +613,10 @@ function continueAsGuest() {
   showToast('يمكنك إنشاء حساب لاحقاً من زر «دخول اللاعب» في الأعلى.', 2400);
 }
 
-function handleLogoutClick() {
+async function handleLogoutClick() {
+  if (typeof isCloudSignedIn === 'function' && isCloudSignedIn()) {
+    try { await firebaseSignOut(); } catch (e) {}
+  }
   if (!activeUsername) {
     openAccountModal('login');
     return;
