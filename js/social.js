@@ -676,8 +676,9 @@ function switchWelcomeAuthTab(tab) {
 async function handleWelcomeSignOut() {
   if (typeof handleLogoutClick === 'function') {
     await handleLogoutClick();
+  } else {
+    switchWelcomeAuthTab(Object.keys(loadAccountsMap()).length > 0 ? 'login' : 'register');
   }
-  switchWelcomeAuthTab(Object.keys(loadAccountsMap()).length > 0 ? 'login' : 'register');
 }
 
 function showWelcomeStatus(msg, type = 'error') {
