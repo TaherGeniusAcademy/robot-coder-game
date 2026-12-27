@@ -318,10 +318,10 @@ const I18N_UI = {
     share_btn_win: '📤 مشاركة إنجازي',
     share_title: '📤 مشاركة الإنجازات وتقييم التفكير',
     share_sub: 'حمّل بطاقة إنجاز احترافية (PNG) أو شارك المرحلة التي وصلت إليها والنجوم والأوسمة وتقييم تفكيرك!',
-    share_dl_img: '⬇️ تحميل بطاقة الإنجاز (PNG)',
-    share_copy_txt: '📋 نسخ نص المشاركة',
-    share_native: '🔗 مشاركة مباشرة',
-    share_fb: '📘 مشاركة على Facebook',
+    share_dl_img: 'تحميل البطاقة (PNG)',
+    share_copy_txt: 'نسخ نص المشاركة',
+    share_native: 'مشاركة مباشرة',
+    share_fb: 'مشاركة على Facebook',
     share_text_tpl: '🤖 إنجازي في لعبة «مغامرة الروبوت المبرمج» (Genius Academy):\n🏁 المرحلة التي وصلت إليها: {reached}/40\n⭐ النجوم: {stars}/120\n⚡ شارات الكفاءة: {fast}/40\n🏅 الأوسمة: {badges}/12\n🧠 مستوى التفكير: {tier} ({score}/100)\n{summary}',
     think_title: '🧠 تقييم مستوى التفكير الخوارزمي',
     think_score_lbl: 'الدرجة الكلية',
@@ -343,7 +343,7 @@ const I18N_UI = {
     think_s6: 'أداء أسطوري! كود أنيق وكفاءة عالية تليق بعبقري من Genius Academy!',
 
     countries_title: '🌍 البلدان التي تمت زيارة اللعبة منها',
-    countries_note: 'إحصاء محلي لهذا الجهاز/الشبكة — للعدّ العالمي المباشر يلزم ربط خادم سحابي',
+    countries_note: 'يتم التعرّف على البلد تلقائياً وعرض علمه دون تدخل اللاعب (مزامنة عالمية عبر Firebase عند التفعيل)',
     countries_set_lbl: 'اختر أو سجّل بلدك:',
     countries_add_btn: '➕ تسجيل',
     countries_empty: 'لا توجد زيارات مسجّلة بعد — اختر بلدك أعلاه.',
@@ -668,10 +668,10 @@ const I18N_UI = {
     share_btn_win: '📤 Partager mon score',
     share_title: '📤 Partager mes progrès et mon niveau de pensée',
     share_sub: 'Téléchargez une carte de réussite (PNG) ou partagez votre niveau, étoiles, badges et évaluation logique !',
-    share_dl_img: '⬇️ Télécharger la carte (PNG)',
-    share_copy_txt: '📋 Copier le texte',
-    share_native: '🔗 Partager',
-    share_fb: '📘 Partager sur Facebook',
+    share_dl_img: 'Télécharger (PNG)',
+    share_copy_txt: 'Copier le texte',
+    share_native: 'Partager',
+    share_fb: 'Facebook',
     share_text_tpl: '🤖 Mon score sur « Robot Programmeur » (Genius Academy) :\n🏁 Niveau atteint : {reached}/40\n⭐ Étoiles : {stars}/120\n⚡ Badges d’efficacité : {fast}/40\n🏅 Badges : {badges}/12\n🧠 Niveau de pensée : {tier} ({score}/100)\n{summary}',
     think_title: '🧠 Évaluation de la pensée algorithmique',
     think_score_lbl: 'Score global',
@@ -693,7 +693,7 @@ const I18N_UI = {
     think_s6: 'Maîtrise exceptionnelle ! Digne d’un génie de Genius Academy !',
 
     countries_title: '🌍 Pays ayant visité le jeu',
-    countries_note: 'Compteur local pour cet appareil/réseau — un serveur est requis pour des stats mondiales',
+    countries_note: 'Détection automatique du pays et drapeau réel sans intervention du joueur (synchro mondiale via Firebase)',
     countries_set_lbl: 'Choisir ou enregistrer votre pays :',
     countries_add_btn: '➕ Ajouter',
     countries_empty: 'Aucune visite enregistrée — sélectionnez votre pays ci-dessus.',
@@ -1018,10 +1018,10 @@ const I18N_UI = {
     share_btn_win: '📤 Share Achievement',
     share_title: '📤 Share Progress & Thinking Level',
     share_sub: 'Download a polished achievement card (PNG) or share your level, stars, badges, and thinking score!',
-    share_dl_img: '⬇️ Download Card (PNG)',
-    share_copy_txt: '📋 Copy Share Text',
-    share_native: '🔗 Share',
-    share_fb: '📘 Share on Facebook',
+    share_dl_img: 'Download Card (PNG)',
+    share_copy_txt: 'Copy Share Text',
+    share_native: 'Share',
+    share_fb: 'Share on Facebook',
     share_text_tpl: '🤖 My progress in Programmer Robot Adventure (Genius Academy):\n🏁 Level Reached: {reached}/40\n⭐ Stars: {stars}/120\n⚡ Efficiency Badges: {fast}/40\n🏅 Achievement Badges: {badges}/12\n🧠 Thinking Level: {tier} ({score}/100)\n{summary}',
     think_title: '🧠 Algorithmic Thinking Evaluation',
     think_score_lbl: 'Overall Score',
@@ -1043,7 +1043,7 @@ const I18N_UI = {
     think_s6: 'Master-level coding! Elegant and fast — true Genius Academy material!',
 
     countries_title: '🌍 Countries Visiting This Game',
-    countries_note: 'Local tracker for this device/network — global totals require a backend server',
+    countries_note: 'Automatic country detection & real flags with zero player input (global sync via Firebase when enabled)',
     countries_set_lbl: 'Select or record your country:',
     countries_add_btn: '➕ Record',
     countries_empty: 'No visits recorded yet — select your country above.',
@@ -1457,6 +1457,7 @@ function applyTranslationsToDOM() {
   if (typeof renderWelcomeAccountsList === 'function') renderWelcomeAccountsList();
   const shareModal = document.getElementById('share-progress-modal');
   if (shareModal && !shareModal.classList.contains('hidden') && typeof openShareProgressModal === 'function') openShareProgressModal();
+  if (typeof refreshLucideIcons === 'function') refreshLucideIcons();
 }
 
 function setLanguage(lang) {
