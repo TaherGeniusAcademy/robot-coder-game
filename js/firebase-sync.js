@@ -117,7 +117,10 @@ function initFirebaseSync() {
           loadGuestDataIntoGlobals();
           isLoadingAccountOrLevel = false;
           if (typeof refreshAppAfterAccountChange === 'function') {
-            refreshAppAfterAccountChange(lastSavedLevelIndex || 0);
+            refreshAppAfterAccountChange(0);
+          }
+          if (typeof openWelcomeScreen === 'function') {
+            openWelcomeScreen();
           }
         }
         updateCloudStatusBadge('local');
