@@ -23,6 +23,8 @@ let fbAuth = null;
 let fbDb = null;
 let fbEnabled = false;
 let fbUser = null;
+let fbPrevUid = null;
+let fbSigningOut = false;
 let fbSyncTimer = null;
 let fbIsPulling = false;
 let fbCountriesUnsub = null;
@@ -45,6 +47,11 @@ function isFirebaseConfigured() {
 
 function isCloudSignedIn() {
   return !!(fbEnabled && fbUser);
+}
+
+function isCloudPasswordProvider() {
+  if (!isCloudSignedIn() || !fbUser || !Array.isArray(fbUser.providerData)) return false;
+  return fbUser.providerData.some((p) => p && p.providerId === 'password');
 }
 
 function updateCloudStatusBadge(state = 'local') {
@@ -94,15 +101,32 @@ function initFirebaseSync() {
     subscribeGlobalCountries();
 
     fbAuth.onAuthStateChanged(async (user) => {
+      const nextUid = user ? user.uid : null;
       fbUser = user || null;
       if (fbUser) {
-        updateCloudStatusBadge('syncing');
-        await pullAndMergeCloudUserData(fbUser);
+        if (nextUid !== fbPrevUid) {
+          fbPrevUid = nextUid;
+          updateCloudStatusBadge('syncing');
+          await pullAndMergeCloudUserData(fbUser);
+        }
       } else {
+        const wasSignedIn = !!fbPrevUid;
+        fbPrevUid = null;
+        if (wasSignedIn && !fbSigningOut && !activeUsername) {
+          isLoadingAccountOrLevel = true;
+          loadGuestDataIntoGlobals();
+          isLoadingAccountOrLevel = false;
+          if (typeof refreshAppAfterAccountChange === 'function') {
+            refreshAppAfterAccountChange(lastSavedLevelIndex || 0);
+          }
+        }
         updateCloudStatusBadge('local');
       }
       updateFirebaseUIState();
       if (typeof updatePlayerHeaderUI === 'function') updatePlayerHeaderUI();
+      if (typeof renderAccountModalContent === 'function' && !document.getElementById('account-modal')?.classList.contains('hidden')) {
+        renderAccountModalContent();
+      }
     });
 
     updateCloudStatusBadge(fbUser ? 'synced' : 'local');
@@ -194,37 +218,58 @@ async function pullAndMergeCloudUserData(user) {
   if (!fbDb || !user) return;
   fbIsPulling = true;
   try {
+    // إذا كان هناك حساب محلي نشط، نحفظه بأمان ونفصله قبل تحميل الحساب السحابي حتى لا يتداخل التقدم
+    const hadActiveLocal = !!activeUsername;
+    if (hadActiveLocal) {
+      flushAutoSave();
+      activeUsername = '';
+      safeSetStorage(ACTIVE_USER_STORAGE_KEY, '');
+    }
+
     const docRef = fbDb.collection('users').doc(user.uid);
     const snap = await docRef.get();
-    const localSnap = snapshotCurrentPlayerData();
-    let finalData = localSnap;
+    let finalData = createEmptyPlayerData();
+    let nextName = user.displayName || user.email || 'Player';
+    let nextAvatar = '';
 
     if (snap.exists) {
+      // حساب سحابي موجود: نُحمّل بياناته الخاصة فقط بدون دمج بيانات لاعب سابق على الجهاز
       const cloudDoc = snap.data() || {};
-      const cloudData = cloudDoc.gameData || createEmptyPlayerData();
-      finalData = mergeTwoPlayerData(localSnap, cloudData);
-      if (cloudDoc.displayName && !studentName) studentName = cloudDoc.displayName;
-    }
-    if (user.displayName && (!studentName || studentName === 'غير محدد')) {
-      studentName = user.displayName;
+      finalData = cloudDoc.gameData || createEmptyPlayerData();
+      if (cloudDoc.displayName) nextName = cloudDoc.displayName;
+      if (cloudDoc.avatar !== undefined) nextAvatar = String(cloudDoc.avatar || '');
+    } else if (!hadActiveLocal && typeof hasAnyGuestProgress === 'function' && hasAnyGuestProgress()) {
+      // حساب سحابي جديد تماماً + يوجد تقدم ضيف فقط: ننقله للحساب الجديد
+      finalData = snapshotCurrentPlayerData();
+      nextName = studentName || user.displayName || user.email || 'Player';
+      nextAvatar = playerAvatar || '';
     }
 
     isLoadingAccountOrLevel = true;
+    activeUsername = '';
+    safeSetStorage(ACTIVE_USER_STORAGE_KEY, '');
+    studentName = nextName;
+    playerAvatar = nextAvatar;
     applyPlayerDataToGlobals(finalData);
     isLoadingAccountOrLevel = false;
 
     await docRef.set({
-      displayName: studentName || user.displayName || user.email || 'Player',
+      displayName: studentName,
       email: user.email || '',
+      avatar: playerAvatar || '',
       updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
       gameData: finalData,
     }, { merge: true });
 
     const targetIdx = Math.max(0, Math.min(LEVELS.length - 1, Number(finalData.lastLevelIndex) || 0));
-    renderSavedCustomLevelsList();
-    updateHeaderCounters();
-    updatePlayerHeaderUI();
-    loadLevel(targetIdx);
+    if (typeof refreshAppAfterAccountChange === 'function') {
+      refreshAppAfterAccountChange(targetIdx);
+    } else {
+      renderSavedCustomLevelsList();
+      updateHeaderCounters();
+      updatePlayerHeaderUI();
+      loadLevel(targetIdx);
+    }
     updateCloudStatusBadge('synced');
   } catch (err) {
     console.warn('Cloud pull error:', err);
@@ -235,7 +280,7 @@ async function pullAndMergeCloudUserData(user) {
 }
 
 function scheduleCloudSync() {
-  if (!isCloudSignedIn() || !fbDb || fbIsPulling || isLoadingAccountOrLevel) return;
+  if (!isCloudSignedIn() || !fbDb || fbIsPulling || isLoadingAccountOrLevel || fbSigningOut) return;
   updateCloudStatusBadge('syncing');
   clearTimeout(fbSyncTimer);
   fbSyncTimer = setTimeout(() => {
@@ -245,12 +290,13 @@ function scheduleCloudSync() {
 
 async function flushCloudSync() {
   clearTimeout(fbSyncTimer);
-  if (!isCloudSignedIn() || !fbDb || fbIsPulling) return;
+  if (!isCloudSignedIn() || !fbDb || fbIsPulling || fbSigningOut) return;
   try {
     const snap = snapshotCurrentPlayerData();
     await fbDb.collection('users').doc(fbUser.uid).set({
       displayName: studentName || fbUser.displayName || fbUser.email || 'Player',
       email: fbUser.email || '',
+      avatar: playerAvatar || '',
       updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
       gameData: snap,
     }, { merge: true });
@@ -291,14 +337,28 @@ async function firebaseResetPassword(email) {
 }
 
 async function firebaseSignOut() {
-  if (isCloudSignedIn()) {
-    await flushCloudSync();
+  clearTimeout(fbSyncTimer);
+  fbSigningOut = true;
+  try {
+    if (isCloudSignedIn() && fbDb && !fbIsPulling) {
+      const snap = snapshotCurrentPlayerData();
+      await fbDb.collection('users').doc(fbUser.uid).set({
+        displayName: studentName || fbUser.displayName || fbUser.email || 'Player',
+        email: fbUser.email || '',
+        avatar: playerAvatar || '',
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+        gameData: snap,
+      }, { merge: true });
+    }
+    if (fbAuth) await fbAuth.signOut();
+  } finally {
+    fbUser = null;
+    fbPrevUid = null;
+    fbSigningOut = false;
+    updateCloudStatusBadge('local');
+    updateFirebaseUIState();
+    if (typeof updatePlayerHeaderUI === 'function') updatePlayerHeaderUI();
   }
-  if (fbAuth) await fbAuth.signOut();
-  fbUser = null;
-  updateCloudStatusBadge('local');
-  updateFirebaseUIState();
-  updatePlayerHeaderUI();
 }
 
 // --- حفظ إعدادات Firebase من الواجهة (اختياري للمالك للاختبار السريع) ---
@@ -374,6 +434,11 @@ async function handleCloudGoogleLogin() {
     return;
   }
   try {
+    if (activeUsername) {
+      flushAutoSave();
+      activeUsername = '';
+      safeSetStorage(ACTIVE_USER_STORAGE_KEY, '');
+    }
     await firebaseSignInGoogle();
     if (typeof closeWelcomeScreen === 'function') closeWelcomeScreen();
     if (typeof closeAccountModal === 'function') closeAccountModal();
@@ -393,6 +458,11 @@ async function handleCloudEmailSubmit(mode, emailId, passId, nameId, statusFn) {
     return;
   }
   try {
+    if (activeUsername) {
+      flushAutoSave();
+      activeUsername = '';
+      safeSetStorage(ACTIVE_USER_STORAGE_KEY, '');
+    }
     if (mode === 'register') {
       await firebaseSignUpEmail(name || email.split('@')[0], email, pass);
     } else {
