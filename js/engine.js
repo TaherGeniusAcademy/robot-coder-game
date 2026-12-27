@@ -606,9 +606,20 @@ function handleStepOnTile(prevR, prevC) {
         updateStatusHUD();
         return { status: 'error', message: t('msg_fell_ice') };
       }
-      if (nt === 4) { gridState[robot.r][robot.c] = 0; collectedGems++; playSound('gem'); }
-      if (nt === 7) { gridState[robot.r][robot.c] = 0; hasKey = true; playSound('key'); }
-      if (nt === 17) { gridState[robot.r][robot.c] = 0; jumpUnlocked = true; playSound('key'); }
+      if (nt === 4) {
+        gridState[robot.r][robot.c] = 0; collectedGems++; playSound('gem');
+        if (typeof trigger3DEffect === 'function') trigger3DEffect('gem', robot.r, robot.c);
+      }
+      if (nt === 7) {
+        gridState[robot.r][robot.c] = 0; hasKey = true; playSound('key');
+        if (typeof trigger3DEffect === 'function') trigger3DEffect('key', robot.r, robot.c);
+        showFeedback(t('msg_got_key'), 'ok');
+      }
+      if (nt === 17) {
+        gridState[robot.r][robot.c] = 0; jumpUnlocked = true; playSound('key');
+        if (typeof trigger3DEffect === 'function') trigger3DEffect('boots', robot.r, robot.c);
+        showFeedback(t('msg_got_boots'), 'ok');
+      }
       if (nt === 9 || nt === 3 || nt === 14) break;
     }
     tile = gridState[robot.r][robot.c];
