@@ -15,7 +15,7 @@
   <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/bold/style.css" />
   <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css" />
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
-  <link rel="stylesheet" href="styles.css?v=19" />
+  <link rel="stylesheet" href="styles.css?v=20" />
 </head>
 <body class="pb-16 sm:pb-12">
   <canvas id="confetti-canvas" class="fixed inset-0 pointer-events-none z-50"></canvas>
@@ -35,15 +35,11 @@
       </div>
 
       <div class="flex flex-wrap items-center gap-1 sm:gap-2">
-        <!-- اختيار اللغة: العربية / الفرنسية / الإنجليزية / الصينية / اليابانية / التركية -->
-        <select id="lang-select" onchange="setLanguage(this.value)" title="Language / Langue / اللغة" aria-label="Language" class="px-2 py-1 sm:py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-[11px] sm:text-xs font-black text-slate-800 cursor-pointer transition">
-          <option value="ar">AR العربية</option>
-          <option value="fr">FR Français</option>
-          <option value="en">EN English</option>
-          <option value="zh">ZH 中文</option>
-          <option value="ja">JA 日本語</option>
-          <option value="tr">TR Türkçe</option>
-        </select>
+        <!-- مبدّل اللغة البارز بالأعلام الحقيقية: العربية / الفرنسية / الإنجليزية / الصينية / اليابانية / التركية -->
+        <div class="lang-switcher-wrap relative shrink-0">
+          <button id="lang-switcher-btn" type="button" onclick="toggleLangMenu('lang-switcher-menu', event)" title="Language / Langue / اللغة" aria-label="Language" class="px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl bg-white hover:bg-indigo-50 border-2 border-indigo-300 hover:border-indigo-500 shadow-sm text-[11px] sm:text-xs font-black text-slate-900 cursor-pointer transition inline-flex items-center gap-1.5 sm:gap-2"></button>
+          <div id="lang-switcher-menu" class="hidden absolute top-full mt-2 z-50 w-48 bg-white rounded-2xl shadow-2xl border border-slate-200 p-1.5 space-y-1"></div>
+        </div>
 
         <button id="btn-open-welcome" onclick="openWelcomeScreen()" class="px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-[11px] sm:text-xs font-extrabold transition inline-flex items-center gap-1">
           <i data-lucide="home" class="w-3.5 h-3.5"></i><span data-i18n="header_home" class="hidden sm:inline">الرئيسية</span>
@@ -946,14 +942,10 @@
         <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/20 text-amber-300 text-xs font-black">
           <span data-i18n="welcome_badge">🎓 إنتاج أكاديمية العبقري Genius Academy</span>
         </div>
-        <select id="welcome-lang-select" onchange="setLanguage(this.value)" class="px-3 py-1.5 rounded-xl bg-white/95 text-slate-900 border border-white/40 text-xs font-black shadow cursor-pointer">
-          <option value="ar">AR العربية</option>
-          <option value="fr">FR Français</option>
-          <option value="en">EN English</option>
-          <option value="zh">ZH 中文</option>
-          <option value="ja">JA 日本語</option>
-          <option value="tr">TR Türkçe</option>
-        </select>
+        <div class="lang-switcher-wrap relative shrink-0">
+          <button id="welcome-lang-btn" type="button" onclick="toggleLangMenu('welcome-lang-menu', event)" title="Language / Langue / اللغة" aria-label="Language" class="px-3.5 py-2 rounded-2xl bg-white hover:bg-indigo-50 text-slate-900 border-2 border-amber-300 shadow-xl text-xs sm:text-sm font-black cursor-pointer transition inline-flex items-center gap-2"></button>
+          <div id="welcome-lang-menu" class="hidden absolute top-full mt-2 z-50 w-52 bg-white rounded-2xl shadow-2xl border border-slate-200 p-1.5 space-y-1"></div>
+        </div>
       </div>
 
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
@@ -1167,20 +1159,20 @@
   <!-- محرك Three.js للعرض ثلاثي الأبعاد الاحترافي (مع بديل CSS 3D تلقائي عند عدم توفر الإنترنت) -->
   <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
   <!-- الوحدات البرمجية بالترتيب (تعمل مباشرة عبر file:// أو HTTP/HTTPS) -->
-  <script src="js/utils.js?v=19"></script>
-  <script src="js/levels.js?v=19"></script>
-  <script src="js/data.js?v=19"></script>
-  <script src="js/state.js?v=19"></script>
-  <script src="js/i18n.js?v=19"></script>
-  <script src="js/i18n_langs.js?v=19"></script>
-  <script src="js/firebase-sync.js?v=19"></script>
-  <script src="js/account.js?v=19"></script>
-  <script src="js/social.js?v=19"></script>
-  <script src="js/renderer3d.js?v=19"></script>
-  <script src="js/engine.js?v=19"></script>
-  <script src="js/workspace.js?v=19"></script>
-  <script src="js/modals.js?v=19"></script>
-  <script src="js/editor.js?v=19"></script>
-  <script src="js/main.js?v=19"></script>
+  <script src="js/utils.js?v=20"></script>
+  <script src="js/levels.js?v=20"></script>
+  <script src="js/data.js?v=20"></script>
+  <script src="js/state.js?v=20"></script>
+  <script src="js/i18n.js?v=20"></script>
+  <script src="js/i18n_langs.js?v=20"></script>
+  <script src="js/firebase-sync.js?v=20"></script>
+  <script src="js/account.js?v=20"></script>
+  <script src="js/social.js?v=20"></script>
+  <script src="js/renderer3d.js?v=20"></script>
+  <script src="js/engine.js?v=20"></script>
+  <script src="js/workspace.js?v=20"></script>
+  <script src="js/modals.js?v=20"></script>
+  <script src="js/editor.js?v=20"></script>
+  <script src="js/main.js?v=20"></script>
 </body>
 </html>
