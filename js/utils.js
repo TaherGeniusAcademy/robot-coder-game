@@ -139,11 +139,19 @@ function playSound(type) {
   } catch (e) {}
 }
 
+function updateSoundButtonIcon() {
+  const btn = document.getElementById('btn-sound');
+  if (!btn) return;
+  btn.innerHTML = soundEnabled
+    ? '<i data-lucide="volume-2" class="w-4 h-4 text-slate-700"></i>'
+    : '<i data-lucide="volume-x" class="w-4 h-4 text-rose-600"></i>';
+  if (typeof refreshLucideIcons === 'function') refreshLucideIcons();
+}
+
 function toggleSound() {
   soundEnabled = !soundEnabled;
   safeSetStorage('robot_coder_v4_sound', soundEnabled);
-  const btn = document.getElementById('btn-sound');
-  if (btn) btn.textContent = soundEnabled ? '🔊' : '🔇';
+  updateSoundButtonIcon();
   if (soundEnabled) playSound('click');
 }
 
