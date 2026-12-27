@@ -10,6 +10,11 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
+  <!-- Free Vector Icon Libraries: Material Symbols + Phosphor Icons + Lucide Icons -->
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400..700,0..1,0" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/bold/style.css" />
+  <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css" />
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body class="pb-16 sm:pb-12">
@@ -40,60 +45,62 @@
           <option value="tr">TR Türkçe</option>
         </select>
 
-        <button id="btn-open-welcome" onclick="openWelcomeScreen()" class="px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-[11px] sm:text-xs font-extrabold transition flex items-center gap-1">
-          <span>🏠</span><span data-i18n="header_home" class="hidden sm:inline">الرئيسية</span>
+        <button id="btn-open-welcome" onclick="openWelcomeScreen()" class="px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-[11px] sm:text-xs font-extrabold transition inline-flex items-center gap-1">
+          <i data-lucide="home" class="w-3.5 h-3.5"></i><span data-i18n="header_home" class="hidden sm:inline">الرئيسية</span>
         </button>
 
-        <button id="btn-share-progress" onclick="openShareProgressModal()" class="px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 text-[11px] sm:text-xs font-extrabold transition flex items-center gap-1">
-          <span>📤</span><span data-i18n="header_share" class="hidden sm:inline">مشاركة</span>
+        <button id="btn-share-progress" onclick="openShareProgressModal()" class="px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 text-[11px] sm:text-xs font-extrabold transition inline-flex items-center gap-1">
+          <i data-lucide="share-2" class="w-3.5 h-3.5"></i><span data-i18n="header_share" class="hidden sm:inline">مشاركة</span>
         </button>
 
         <!-- تبديل وضع اللعب / المحرر -->
         <div class="bg-slate-100 p-0.5 sm:p-1 rounded-xl flex items-center gap-0.5 sm:gap-1 border border-slate-200">
-          <button id="btn-mode-play" onclick="setMode('play')" class="px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg text-[11px] sm:text-sm font-bold transition bg-white text-indigo-700 shadow-sm">
-            🎮 <span data-i18n="mode_play" class="hidden sm:inline">اللعب</span>
+          <button id="btn-mode-play" onclick="setMode('play')" class="px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg text-[11px] sm:text-sm font-bold transition bg-white text-indigo-700 shadow-sm inline-flex items-center gap-1">
+            <i data-lucide="gamepad-2" class="w-3.5 h-3.5"></i><span data-i18n="mode_play" class="hidden sm:inline">اللعب</span>
           </button>
-          <button id="btn-mode-editor" onclick="setMode('editor')" class="px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg text-[11px] sm:text-sm font-bold transition text-slate-600 hover:text-slate-900">
-            🛠️ <span data-i18n="mode_editor" class="hidden sm:inline">صمّم مرحلتك</span><span data-i18n="mode_editor_short" class="sm:hidden">محرر</span>
+          <button id="btn-mode-editor" onclick="setMode('editor')" class="px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg text-[11px] sm:text-sm font-bold transition text-slate-600 hover:text-slate-900 inline-flex items-center gap-1">
+            <i data-lucide="wrench" class="w-3.5 h-3.5"></i><span data-i18n="mode_editor" class="hidden sm:inline">صمّم مرحلتك</span><span data-i18n="mode_editor_short" class="sm:hidden">محرر</span>
           </button>
         </div>
 
         <button id="btn-account" data-i18n-title="tt_account" onclick="openAccountModal()" title="تسجيل الدخول أو إنشاء حساب لاعب بالاسم وكلمة السر" class="px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-[11px] sm:text-sm font-extrabold transition flex items-center gap-1 max-w-[140px] sm:max-w-[180px]">
-          <span>👤</span>
+          <i data-lucide="user-circle-2" class="w-4 h-4 shrink-0"></i>
           <span id="header-player-name" class="truncate">دخول اللاعب</span>
         </button>
+
+        <span id="cloud-sync-badge" class="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-100 text-slate-600 border border-slate-200 text-[10px] font-extrabold"><i data-lucide="hard-drive" class="w-3.5 h-3.5"></i><span>حفظ محلي</span></span>
 
         <span id="autosave-indicator" class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-extrabold">✓ حفظ آلي</span>
 
         <button id="btn-open-map" onclick="openLevelMap()" class="px-2 sm:px-3 py-1 sm:py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-[11px] sm:text-sm font-extrabold transition flex items-center gap-1">
-          <span>🗺️</span>
+          <i data-lucide="map" class="w-3.5 h-3.5"></i>
           <span data-i18n="header_map" class="hidden sm:inline">الخريطة</span>
-          <span id="total-stars-badge" class="bg-amber-400/25 text-amber-800 px-1.5 py-0.5 rounded-lg text-[10px] sm:text-[11px]">⭐ 0/120</span>
-          <span id="total-fast-badge" data-i18n-title="tt_fast_badge" class="hidden sm:inline bg-orange-400/20 text-orange-800 px-1.5 py-0.5 rounded-lg text-[10px] sm:text-[11px]" title="شارات كفاءة التنفيذ">⚡ 0/40</span>
+          <span id="total-stars-badge" class="bg-amber-400/25 text-amber-800 px-1.5 py-0.5 rounded-lg text-[10px] sm:text-[11px] inline-flex items-center gap-0.5"><i class="ph-fill ph-star text-amber-500"></i> 0/120</span>
+          <span id="total-fast-badge" data-i18n-title="tt_fast_badge" class="hidden sm:inline-flex items-center gap-0.5 bg-orange-400/20 text-orange-800 px-1.5 py-0.5 rounded-lg text-[10px] sm:text-[11px]" title="شارات كفاءة التنفيذ"><i class="ph-fill ph-lightning text-orange-500"></i> 0/40</span>
         </button>
 
         <button id="btn-tbot" data-i18n-title="tt_tbot" onclick="openTbotModal()" title="حفظ واسترداد وتقارير الطلاب بملف .TBOT" class="px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] sm:text-sm font-extrabold transition flex items-center gap-1">
-          <span>💾</span>
+          <i data-lucide="save" class="w-3.5 h-3.5"></i>
           <span>.TBOT</span>
         </button>
 
-        <button id="btn-live-python" data-i18n-title="tt_live_py" onclick="toggleLivePythonPanel()" title="عارض Python الحي المتزامن مع التنفيذ" class="px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-emerald-300 text-[11px] sm:text-sm font-extrabold transition">
-          &lt;/&gt;<span class="hidden sm:inline"> <span data-i18n="live_btn">حي</span></span>
+        <button id="btn-live-python" data-i18n-title="tt_live_py" onclick="toggleLivePythonPanel()" title="عارض Python الحي المتزامن مع التنفيذ" class="px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-emerald-300 text-[11px] sm:text-sm font-extrabold transition inline-flex items-center gap-1">
+          <i data-lucide="code-2" class="w-3.5 h-3.5"></i><span data-i18n="live_btn" class="hidden sm:inline">حي</span>
         </button>
 
-        <button id="btn-python" data-i18n-title="tt_py_modal" onclick="openPythonModal()" title="معاينة كود Python الكامل" class="px-2 py-1 sm:py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 text-[11px] sm:text-xs font-extrabold transition">
-          📄<span class="hidden sm:inline"> Python</span>
+        <button id="btn-python" data-i18n-title="tt_py_modal" onclick="openPythonModal()" title="معاينة كود Python الكامل" class="px-2 py-1 sm:py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 text-[11px] sm:text-xs font-extrabold transition inline-flex items-center gap-1">
+          <i data-lucide="file-code-2" class="w-3.5 h-3.5"></i><span class="hidden sm:inline">Python</span>
         </button>
 
         <button id="btn-badges" data-i18n-title="tt_badges" onclick="openBadgesModal()" title="الأوسمة والإنجازات" class="px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-[11px] sm:text-sm font-extrabold transition flex items-center gap-1">
-          <span>🏅</span>
+          <i data-lucide="award" class="w-3.5 h-3.5 text-amber-600"></i>
           <span id="badges-count-badge">0/12</span>
         </button>
 
         <!-- تحكم متقدم بالصوت والموسيقى -->
         <div id="audio-controls-wrap" class="relative flex items-center gap-0.5">
-          <button id="btn-sound" data-i18n-title="tt_sound" onclick="toggleSound()" title="كتم/تشغيل الصوت" class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 flex items-center justify-center text-sm sm:text-base transition">
-            🔊
+          <button id="btn-sound" data-i18n-title="tt_sound" onclick="toggleSound()" title="كتم/تشغيل الصوت" class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 flex items-center justify-center transition">
+            <i data-lucide="volume-2" class="w-4 h-4 text-slate-700"></i>
           </button>
           <button data-i18n-title="tt_audio_menu" onclick="toggleAudioMenu()" title="إعدادات الصوت والموسيقى" class="w-6 h-8 sm:h-9 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-200 flex items-center justify-center text-[10px] font-black text-slate-600 transition">
             ▾
@@ -401,18 +408,18 @@
       </div>
 
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs sm:text-sm">
-        <div class="p-4 rounded-2xl bg-indigo-50/70 border border-indigo-100 space-y-1.5">
-          <div class="text-2xl">1️⃣</div>
+        <div class="p-4 rounded-2xl bg-indigo-50/70 border border-indigo-100 space-y-2">
+          <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white inline-flex items-center justify-center shadow-sm"><i class="ph-bold ph-puzzle-piece text-xl"></i></div>
           <h3 data-i18n="guide_c1_t" class="font-black text-indigo-900">اسحب اللبنات وتراجع بحرية</h3>
           <p data-i18n="guide_c1_d" class="text-slate-600 leading-relaxed">اسحب الأوامر أو انقر عليها، واستخدم «إذا ... وإلا» وF1/F2 وأزرار التراجع والإعادة (Ctrl+Z / Ctrl+Y) لبناء خوارزميتك بأمان.</p>
         </div>
-        <div class="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-100 space-y-1.5">
-          <div class="text-2xl">2️⃣</div>
+        <div class="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-100 space-y-2">
+          <div class="w-9 h-9 rounded-xl bg-emerald-600 text-white inline-flex items-center justify-center shadow-sm"><i data-lucide="code-2" class="w-5 h-5"></i></div>
           <h3 data-i18n="guide_c2_t" class="font-black text-emerald-900">تتبّع المسار وكود Python الحي</h3>
           <p data-i18n="guide_c2_d" class="text-slate-600 leading-relaxed">شغّل البرنامج (Space) أو خطوة بخطوة (S)، وافتح زر &lt;/&gt; حي لرؤية سطر Python يتظلل لحظياً مع أثر خطوات الروبوت.</p>
         </div>
-        <div class="p-4 rounded-2xl bg-amber-50/70 border border-amber-100 space-y-1.5">
-          <div class="text-2xl">3️⃣</div>
+        <div class="p-4 rounded-2xl bg-amber-50/70 border border-amber-100 space-y-2">
+          <div class="w-9 h-9 rounded-xl bg-amber-500 text-white inline-flex items-center justify-center shadow-sm"><i class="ph-fill ph-lightbulb text-xl"></i></div>
           <h3 data-i18n="guide_c3_t" class="font-black text-amber-900">تلميحات متدرجة و3 نجوم (⭐⭐⭐)</h3>
           <p data-i18n="guide_c3_d" class="text-slate-600 leading-relaxed">استخدم نظام التلميح من 3 مستويات لتتعلم تدريجياً دون كشف الحل مباشرة، وحقق العدد المثالي لجمع 120 نجمة و11 وساماً!</p>
         </div>
@@ -421,43 +428,43 @@
       <div class="space-y-3">
         <h3 data-i18n="guide_legend_title" class="text-base sm:text-lg font-black text-slate-800">🗺️ رموز وعناصر ساحة اللعب</h3>
         <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5 text-xs">
-          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
-            <div class="text-lg">🏁 💎</div>
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+            <div class="flex items-center gap-1.5 text-xl"><i class="ph-fill ph-flag-checkered text-emerald-600"></i><i class="ph-fill ph-diamond text-cyan-500"></i></div>
             <div data-i18n="lg_1_t" class="font-extrabold">الهدف والجواهر</div>
             <div data-i18n="lg_1_d" class="text-slate-500">اجمع كل الجواهر الموجودة في المرحلة ثم صل إلى العلم.</div>
           </div>
-          <div class="p-3 rounded-xl bg-sky-50 border border-sky-200 space-y-1">
-            <div class="text-lg">🌊 🥾</div>
+          <div class="p-3 rounded-xl bg-sky-50 border border-sky-200 space-y-1.5">
+            <div class="flex items-center gap-1.5 text-xl"><i class="ph-bold ph-waves text-sky-600"></i><i class="ph-fill ph-sneaker-move text-emerald-600"></i></div>
             <div data-i18n="lg_2_t" class="font-extrabold">الفجوة وحذاء القفز</div>
-            <div data-i18n="lg_2_d" class="text-slate-600">القفز مخصّص لعبور الفجوات المائية 🌊 فقط (ومقفل حتى تلتقط 🥾 إن وُجد).</div>
+            <div data-i18n="lg_2_d" class="text-slate-600">القفز مخصّص لعبور الفجوات المائية فقط (ومقفل حتى تلتقط الحذاء إن وُجد).</div>
           </div>
-          <div class="p-3 rounded-xl bg-purple-50 border border-purple-200 space-y-1">
-            <div class="text-lg">🔘⚡ 🔑🔒</div>
+          <div class="p-3 rounded-xl bg-purple-50 border border-purple-200 space-y-1.5">
+            <div class="flex items-center gap-1.5 text-xl"><i class="ph-fill ph-toggle-right text-purple-600"></i><i class="ph-fill ph-lightning text-rose-500"></i><i class="ph-fill ph-key text-amber-500"></i><i class="ph-fill ph-lock text-amber-700"></i></div>
             <div data-i18n="lg_3_t" class="font-extrabold">تفرعات الزر والمفتاح</div>
             <div data-i18n="lg_3_d" class="text-slate-600">ادخل التفرع الجانبي لتفعيل الزر وإطفاء الليزر أو التقاط المفتاح لفتح الباب المقفل.</div>
           </div>
-          <div class="p-3 rounded-xl bg-indigo-50 border border-indigo-200 space-y-1">
-            <div class="text-lg">🌀 ❄️ 🟫</div>
+          <div class="p-3 rounded-xl bg-indigo-50 border border-indigo-200 space-y-1.5">
+            <div class="flex items-center gap-1.5 text-xl"><i class="ph-bold ph-spiral text-indigo-600"></i><i class="ph-bold ph-snowflake text-cyan-500"></i><i class="ph-fill ph-squares-four text-amber-700"></i></div>
             <div data-i18n="lg_4_t" class="font-extrabold">بوابة، جليد، متصدع</div>
             <div data-i18n="lg_4_d" class="text-slate-600">البوابة تنقلك فوراً، الجليد يجعلك تنزلق حتى نهايته، والمتصدع ينهار خلفك فور مغادرته.</div>
           </div>
-          <div class="p-3 rounded-xl bg-orange-50 border border-orange-200 space-y-1">
-            <div class="text-lg">🌉↻</div>
+          <div class="p-3 rounded-xl bg-orange-50 border border-orange-200 space-y-1.5">
+            <div class="flex items-center gap-1.5 text-xl"><i class="ph-bold ph-bridge text-orange-600"></i><i class="ph-bold ph-arrows-clockwise text-amber-600"></i></div>
             <div data-i18n="lg_5_t" class="font-extrabold">الجسر الدوّار</div>
-            <div data-i18n="lg_5_d" class="text-slate-600">يدور 90° مع كل نبضة. استخدم ⏳ انتظار لضبط محاذاته ثم اعبر!</div>
+            <div data-i18n="lg_5_d" class="text-slate-600">يدور 90° مع كل نبضة. استخدم انتظار لضبط محاذاته ثم اعبر!</div>
           </div>
-          <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 space-y-1">
-            <div class="text-lg">⚙️↻</div>
+          <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 space-y-1.5">
+            <div class="flex items-center gap-1.5 text-xl"><i class="ph-fill ph-gear-six text-amber-600"></i><i class="ph-bold ph-arrows-clockwise text-orange-500"></i></div>
             <div data-i18n="lg_6_t" class="font-extrabold">القرص الدوّار</div>
-            <div data-i18n="lg_6_d" class="text-slate-600">يدوّر الروبوت 90° لليمين عند دخوله ومع كل ⏳ انتظار فوقه.</div>
+            <div data-i18n="lg_6_d" class="text-slate-600">يدوّر الروبوت 90° لليمين عند دخوله ومع كل انتظار فوقه.</div>
           </div>
-          <div class="p-3 rounded-xl bg-rose-50 border border-rose-200 space-y-1">
-            <div class="text-lg">🔴🟢⚡</div>
+          <div class="p-3 rounded-xl bg-rose-50 border border-rose-200 space-y-1.5">
+            <div class="flex items-center gap-1.5 text-xl"><i class="ph-fill ph-circle text-rose-500 text-sm"></i><i class="ph-fill ph-circle text-emerald-500 text-sm"></i><i class="ph-fill ph-lightning text-rose-600"></i></div>
             <div data-i18n="lg_7_t" class="font-extrabold">الليزر المتقطع</div>
             <div data-i18n="lg_7_d" class="text-slate-600">يتبدل بين مغلق ومفتوح كل نبضة (لا يمكن القفز فوقه).</div>
           </div>
-          <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 space-y-1">
-            <div class="text-lg">⏳ ⌛</div>
+          <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 space-y-1.5">
+            <div class="flex items-center gap-1.5 text-xl"><span class="material-symbols-rounded text-emerald-600">hourglass_top</span><span class="material-symbols-rounded text-teal-600">timer</span></div>
             <div data-i18n="lg_8_t" class="font-extrabold">لبنات الانتظار</div>
             <div data-i18n="lg_8_d" class="text-slate-600">«انتظار» يمرر نبضة واحدة، و«انتظر حتى يُفتح الطريق» ينتظر تلقائياً أمام العوائق الزمنية.</div>
           </div>
@@ -477,26 +484,23 @@
           <div data-i18n="dev_role" class="text-[11px] text-slate-300 font-semibold">تصميم وتطوير اللعبة • تعليم البرمجة والخوارزميات</div>
           <div class="pt-1">
             <a href="https://www.facebook.com/GeniusAcademy.DZ" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-black shadow transition">
-              <span>📘</span>
+              <i class="ph-fill ph-facebook-logo text-base"></i>
               <span data-i18n="dev_fb">زيارة صفحة Facebook</span>
             </a>
           </div>
         </div>
       </div>
 
-      <!-- بطاقة قائمة البلدان التي تمت زيارة اللعبة منها -->
+      <!-- بطاقة قائمة البلدان التي تمت زيارة اللعبة منها (تلقائية بالكامل مع أعلام حقيقية) -->
       <div class="lg:col-span-7 bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80 space-y-3">
-        <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center justify-between gap-2">
           <div>
-            <h3 data-i18n="countries_title" class="text-sm sm:text-base font-black text-slate-900">🌍 البلدان التي تمت زيارة اللعبة منها</h3>
-            <p data-i18n="countries_note" class="text-[10px] sm:text-[11px] font-semibold text-slate-500">إحصاء محلي لهذا الجهاز/الشبكة — للعدّ العالمي المباشر يلزم ربط خادم سحابي</p>
+            <h3 class="text-sm sm:text-base font-black text-slate-900 inline-flex items-center gap-2"><i class="ph-bold ph-globe-hemisphere-west text-indigo-600 text-lg"></i><span data-i18n="countries_title">البلدان التي تمت زيارة اللعبة منها</span></h3>
+            <p data-i18n="countries_note" class="text-[10px] sm:text-[11px] font-semibold text-slate-500">يتم التعرّف على بلد الزائر تلقائياً وعرض علمه دون تدخل اللاعب</p>
           </div>
-          <div class="flex items-center gap-1.5">
-            <select id="footer-country-select" class="country-manual-select px-2 py-1 rounded-lg border border-slate-300 bg-slate-50 text-xs font-bold"></select>
-            <button data-i18n="countries_add_btn" type="button" onclick="addManualCountryVisit('footer-country-select')" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold">➕ تسجيل</button>
-          </div>
+          <i data-lucide="globe" class="w-5 h-5 text-indigo-500 shrink-0"></i>
         </div>
-        <div id="footer-countries-list" class="flex flex-wrap gap-1.5 min-h-[36px]"></div>
+        <div id="footer-countries-list" class="flex flex-wrap gap-2 min-h-[36px]"></div>
       </div>
     </section>
   </main>
@@ -821,6 +825,22 @@
             <button data-i18n="acc_update_pass" type="submit" class="w-full py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-black">تحديث كلمة السر</button>
           </form>
 
+          <!-- لوحة إعدادات المزامنة السحابية Firebase داخل نافذة الحساب -->
+          <div class="pt-1 border-t border-slate-100 space-y-2">
+            <div class="flex items-center justify-between">
+              <button type="button" onclick="toggleCloudConfigPanel()" class="inline-flex items-center gap-1.5 text-[11px] font-extrabold text-sky-700 hover:text-sky-900 underline">
+                <i data-lucide="cloud" class="w-3.5 h-3.5"></i>
+                <span>Firebase Cloud Settings</span>
+              </button>
+              <span id="cloud-user-email" dir="ltr" class="text-[10px] font-mono text-slate-500"></span>
+            </div>
+            <div id="fb-config-box" class="hidden p-3 rounded-xl bg-sky-50 border border-sky-200 space-y-2">
+              <p class="text-[10px] font-bold text-sky-900 leading-relaxed">Paste your <code>firebaseConfig</code> JSON from Firebase Console to enable cloud sync across all devices & global country flags:</p>
+              <textarea id="fb-config-textarea" rows="4" dir="ltr" placeholder='{"apiKey":"...","authDomain":"...","projectId":"...","appId":"..."}' class="w-full rounded-lg border border-sky-300 bg-white p-2 font-mono text-[10px]"></textarea>
+              <button type="button" onclick="applyCloudConfigFromModal()" class="w-full py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-black">Connect Firebase</button>
+            </div>
+          </div>
+
           <!-- حذف الحساب -->
           <div class="pt-1 border-t border-slate-100">
             <button data-i18n="acc_delete_link" type="button" onclick="toggleDeleteAccountConfirm(true)" class="text-[11px] font-extrabold text-rose-600 hover:text-rose-800 underline">
@@ -871,23 +891,20 @@
           </div>
 
           <div class="grid grid-cols-2 gap-2.5 text-xs font-extrabold">
-            <div class="p-3 rounded-2xl bg-white/10 border border-white/15 flex items-center gap-2"><span>🗺️</span><span data-i18n="welcome_f1">40 مرحلة • 8 عوالم</span></div>
-            <div class="p-3 rounded-2xl bg-white/10 border border-white/15 flex items-center gap-2"><span>🧊</span><span data-i18n="welcome_f2">عرض 3D احترافي / 2D</span></div>
-            <div class="p-3 rounded-2xl bg-white/10 border border-white/15 flex items-center gap-2"><span>&lt;/&gt;</span><span data-i18n="welcome_f3">Python حي + محرر مراحل</span></div>
-            <div class="p-3 rounded-2xl bg-white/10 border border-white/15 flex items-center gap-2"><span>👥</span><span data-i18n="welcome_f4">حسابات متعددة محلياً</span></div>
+            <div class="p-3 rounded-2xl bg-white/10 border border-white/15 flex items-center gap-2"><i class="ph-fill ph-map-trifold text-sky-300 text-lg"></i><span data-i18n="welcome_f1">40 مرحلة • 8 عوالم</span></div>
+            <div class="p-3 rounded-2xl bg-white/10 border border-white/15 flex items-center gap-2"><span class="material-symbols-rounded text-amber-300">view_in_ar</span><span data-i18n="welcome_f2">عرض 3D احترافي / 2D</span></div>
+            <div class="p-3 rounded-2xl bg-white/10 border border-white/15 flex items-center gap-2"><i data-lucide="code-2" class="w-4 h-4 text-emerald-300"></i><span data-i18n="welcome_f3">Python حي + محرر مراحل</span></div>
+            <div class="p-3 rounded-2xl bg-white/10 border border-white/15 flex items-center gap-2"><i data-lucide="cloud" class="w-4 h-4 text-indigo-300"></i><span data-i18n="welcome_f4">مزامنة سحابية + محلية</span></div>
           </div>
 
-          <!-- البلدان التي تمت زيارة اللعبة منها -->
+          <!-- البلدان التي تمت زيارة اللعبة منها (تلقائية بالكامل بأعلام حقيقية) -->
           <div class="p-3.5 rounded-2xl bg-slate-950/40 border border-white/15 space-y-2">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div data-i18n="countries_title" class="text-xs font-black text-amber-300">🌍 البلدان التي تمت زيارة اللعبة منها</div>
-              <div class="flex items-center gap-1">
-                <select id="welcome-country-select" class="country-manual-select px-2 py-1 rounded-lg bg-white text-slate-900 text-[11px] font-bold"></select>
-                <button data-i18n="countries_add_btn" type="button" onclick="addManualCountryVisit('welcome-country-select')" class="px-2 py-1 rounded-lg bg-indigo-500 hover:bg-indigo-400 text-white text-[11px] font-extrabold">➕ تسجيل</button>
-              </div>
+            <div class="flex items-center justify-between gap-2">
+              <div class="text-xs font-black text-amber-300 inline-flex items-center gap-1.5"><i class="ph-bold ph-globe-hemisphere-west text-sm"></i><span data-i18n="countries_title">البلدان التي تمت زيارة اللعبة منها</span></div>
+              <i data-lucide="radar" class="w-4 h-4 text-sky-300"></i>
             </div>
             <div id="welcome-countries-list" class="flex flex-wrap gap-1.5"></div>
-            <div data-i18n="countries_note" class="text-[10px] text-slate-300/80 font-semibold">إحصاء محلي لهذا الجهاز/الشبكة</div>
+            <div data-i18n="countries_note" class="text-[10px] text-slate-300/80 font-semibold">يتم رصد بلد الزائر تلقائياً دون تدخل اللاعب</div>
           </div>
 
           <!-- شريط المطوّر المصغّر -->
@@ -896,8 +913,8 @@
               <div data-i18n="dev_academy" class="font-black text-amber-300">أكاديمية العبقري — Genius Academy</div>
               <div data-i18n="dev_author" class="text-[11px] text-sky-200 font-bold">عبد الكريم محمد الطاهر — Abdelkrim Mohamed Tahar</div>
             </div>
-            <a href="https://www.facebook.com/GeniusAcademy.DZ" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-[11px] font-black shadow transition">
-              📘 <span data-i18n="dev_fb">زيارة صفحة Facebook</span>
+            <a href="https://www.facebook.com/GeniusAcademy.DZ" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-[11px] font-black shadow transition inline-flex items-center gap-1.5">
+              <i class="ph-fill ph-facebook-logo text-sm"></i><span data-i18n="dev_fb">زيارة صفحة Facebook</span>
             </a>
           </div>
         </div>
@@ -924,7 +941,28 @@
               </button>
             </div>
 
-            <!-- نماذج الدخول والتسجيل -->
+            <!-- تسجيل الدخول السحابي عبر Firebase (Google + بريد إلكتروني) -->
+            <div class="fb-cloud-only hidden p-3 rounded-2xl bg-sky-50 border border-sky-200 space-y-2">
+              <div class="text-[11px] font-black text-sky-900 inline-flex items-center gap-1.5"><i data-lucide="cloud" class="w-4 h-4 text-sky-600"></i><span>Firebase Cloud Sync</span></div>
+              <button type="button" onclick="handleCloudGoogleLogin()" class="w-full py-2 px-3 rounded-xl bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 text-xs font-black shadow-sm inline-flex items-center justify-center gap-2 transition">
+                <i class="ph-bold ph-google-logo text-rose-500 text-base"></i>
+                <span>Google Sign-In</span>
+              </button>
+              <form onsubmit="event.preventDefault(); handleCloudEmailSubmit('login', 'w-cloud-email', 'w-cloud-pass', null, showWelcomeStatus)" class="space-y-1.5">
+                <input id="w-cloud-email" type="email" required placeholder="Email" class="w-full px-3 py-2 rounded-xl border border-sky-200 bg-white text-xs font-bold" />
+                <input id="w-cloud-pass" type="password" required minlength="6" placeholder="Password (6+)" class="w-full px-3 py-2 rounded-xl border border-sky-200 bg-white text-xs font-bold" />
+                <div class="grid grid-cols-2 gap-1.5">
+                  <button type="submit" class="py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-black">Sign In</button>
+                  <button type="button" onclick="handleCloudEmailSubmit('register', 'w-cloud-email', 'w-cloud-pass', null, showWelcomeStatus)" class="py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black">Sign Up</button>
+                </div>
+              </form>
+            </div>
+
+            <div class="fb-setup-banner flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-sky-50 border border-sky-200 text-[11px] font-bold text-sky-900">
+              <span class="inline-flex items-center gap-1.5"><i data-lucide="cloud-off" class="w-3.5 h-3.5 text-sky-600"></i><span>Firebase Cloud</span></span>
+              <button type="button" onclick="closeWelcomeScreen(); openAccountModal(); toggleCloudConfigPanel();" class="text-sky-700 hover:text-sky-900 font-black underline">Setup</button>
+            </div>
+
             <div id="welcome-forms-wrap" class="space-y-3">
               <div id="welcome-accounts-wrap" class="hidden space-y-1.5 bg-slate-50 border border-slate-200 rounded-2xl p-2.5">
                 <div data-i18n="acc_saved_on_device" class="text-[11px] font-extrabold text-slate-600">حسابات مسجّلة على هذا الجهاز:</div>
@@ -977,15 +1015,19 @@
         </div>
         <textarea id="share-progress-text" rows="5" readonly class="w-full rounded-xl border border-slate-300 bg-slate-50 p-3 text-xs font-bold text-slate-800"></textarea>
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-          <button data-i18n="share_dl_img" type="button" onclick="downloadShareCardImage()" class="py-2.5 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black transition">⬇️ PNG</button>
-          <button data-i18n="share_copy_txt" type="button" onclick="copyShareProgressText()" class="py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-black transition">📋 نسخ</button>
-          <button data-i18n="share_native" type="button" onclick="nativeShareProgress()" class="py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black transition">🔗 مشاركة</button>
-          <button data-i18n="share_fb" type="button" onclick="shareProgressToFacebook()" class="py-2.5 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black transition">📘 Facebook</button>
+          <button type="button" onclick="downloadShareCardImage()" class="py-2.5 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black transition inline-flex items-center justify-center gap-1.5"><i data-lucide="download" class="w-3.5 h-3.5"></i><span data-i18n="share_dl_img">PNG</span></button>
+          <button type="button" onclick="copyShareProgressText()" class="py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-black transition inline-flex items-center justify-center gap-1.5"><i data-lucide="copy" class="w-3.5 h-3.5"></i><span data-i18n="share_copy_txt">نسخ</span></button>
+          <button type="button" onclick="nativeShareProgress()" class="py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black transition inline-flex items-center justify-center gap-1.5"><i data-lucide="share-2" class="w-3.5 h-3.5"></i><span data-i18n="share_native">مشاركة</span></button>
+          <button type="button" onclick="shareProgressToFacebook()" class="py-2.5 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black transition inline-flex items-center justify-center gap-1.5"><i class="ph-fill ph-facebook-logo text-base"></i><span data-i18n="share_fb">Facebook</span></button>
         </div>
       </div>
     </div>
   </div>
 
+  <!-- Firebase Compat SDK (Auth + Firestore للمزامنة السحابية عبر جميع الأجهزة وعداد البلدان العالمي) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
   <!-- محرك Three.js للعرض ثلاثي الأبعاد الاحترافي (مع بديل CSS 3D تلقائي عند عدم توفر الإنترنت) -->
   <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
   <!-- الوحدات البرمجية بالترتيب (تعمل مباشرة عبر file:// أو HTTP/HTTPS) -->
@@ -995,6 +1037,7 @@
   <script src="js/state.js"></script>
   <script src="js/i18n.js"></script>
   <script src="js/i18n_langs.js"></script>
+  <script src="js/firebase-sync.js"></script>
   <script src="js/account.js"></script>
   <script src="js/social.js"></script>
   <script src="js/renderer3d.js"></script>
