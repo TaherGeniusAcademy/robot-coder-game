@@ -8,12 +8,12 @@
  * أو احفظها مؤقتاً من لوحة «إعدادات السحابة» داخل نافذة الحساب.
  *****************************************************************/
 const FIREBASE_CONFIG = {
-  apiKey: '',
-  authDomain: '',
-  projectId: '',
-  storageBucket: '',
-  messagingSenderId: '',
-  appId: '',
+  apiKey: 'AIzaSyC0fsn0nTrlL-Eb86A49dUGznVlZ__nnrc',
+  authDomain: 'robotgeniusacademy.firebaseapp.com',
+  projectId: 'robotgeniusacademy',
+  storageBucket: 'robotgeniusacademy.firebasestorage.app',
+  messagingSenderId: '1080405334246',
+  appId: '1:1080405334246:web:53129eb44c6d17514b0327',
 };
 
 const FIREBASE_CUSTOM_CFG_KEY = 'robot_coder_v5_firebase_config';
