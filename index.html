@@ -15,7 +15,7 @@
   <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/bold/style.css" />
   <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css" />
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
-  <link rel="stylesheet" href="styles.css?v=17" />
+  <link rel="stylesheet" href="styles.css?v=18" />
 </head>
 <body class="pb-16 sm:pb-12">
   <canvas id="confetti-canvas" class="fixed inset-0 pointer-events-none z-50"></canvas>
@@ -252,9 +252,11 @@
               ▦ 2D كلاسيكي
             </button>
           </div>
-          <div id="camera-3d-controls" class="flex items-center gap-1">
-            <button data-i18n="cam_iso" data-i18n-title="tt_cam_iso" type="button" onclick="setCamera3DPreset('iso')" title="منظور ثلاثي الأبعاد مائل" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-indigo-100 text-slate-700 hover:text-indigo-800 border border-slate-200 text-[10px] font-extrabold transition">🎥 مائل</button>
-            <button data-i18n="cam_top" data-i18n-title="tt_cam_top" type="button" onclick="setCamera3DPreset('top')" title="منظور علوي" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-indigo-100 text-slate-700 hover:text-indigo-800 border border-slate-200 text-[10px] font-extrabold transition">⬇️ علوي</button>
+          <div id="camera-3d-controls" class="flex flex-wrap items-center gap-1">
+            <button id="btn-cam-iso" data-i18n="cam_iso" data-i18n-title="tt_cam_iso" type="button" onclick="setCamera3DPreset('iso')" title="منظور ثلاثي الأبعاد مائل" class="px-2 py-1 rounded-lg bg-indigo-600 text-white border border-indigo-700 text-[10px] font-extrabold transition shadow-sm">🎥 مائل</button>
+            <button id="btn-cam-top" data-i18n="cam_top" data-i18n-title="tt_cam_top" type="button" onclick="setCamera3DPreset('top')" title="منظور علوي" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-indigo-100 text-slate-700 hover:text-indigo-800 border border-slate-200 text-[10px] font-extrabold transition">⬇️ علوي</button>
+            <button id="btn-cam-pov" data-i18n="cam_pov" data-i18n-title="tt_cam_pov" type="button" onclick="setCamera3DPreset('pov')" title="ماذا يرى الروبوت (منظور الشخص الأول)" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-indigo-100 text-slate-700 hover:text-indigo-800 border border-slate-200 text-[10px] font-extrabold transition">🤖 الروبوت</button>
+            <button id="btn-cam-pip" data-i18n="cam_pip" data-i18n-title="tt_cam_pip" type="button" onclick="toggleRobotPipCam()" title="إظهار نافذة عين الروبوت المصغّرة أثناء السير" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-emerald-100 text-slate-700 hover:text-emerald-800 border border-slate-200 text-[10px] font-extrabold transition">👁️ عين</button>
             <button data-i18n-title="tt_zoom_in" type="button" onclick="zoom3DCamera(-1.2)" title="تكبير" class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-200 text-xs font-black text-slate-700 transition">+</button>
             <button data-i18n-title="tt_zoom_out" type="button" onclick="zoom3DCamera(1.2)" title="تصغير" class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-200 text-xs font-black text-slate-700 transition">−</button>
           </div>
@@ -263,6 +265,31 @@
         <!-- الشبكة التفاعلية (2D + 3D WebGL) -->
         <div id="board-container" dir="ltr" class="relative w-full aspect-square max-w-[340px] sm:max-w-[420px] lg:max-w-[450px] mx-auto bg-slate-900 p-1.5 sm:p-2 rounded-2xl shadow-lg overflow-hidden border border-slate-700/50">
           <div id="board-3d-wrap" class="hidden absolute inset-0 z-10 w-full h-full"></div>
+          <!-- إطار كاميرا الروبوت بملء الشاشة (POV Visor HUD) -->
+          <div id="robot-pov-hud" class="hidden absolute inset-0 z-20 pointer-events-none flex flex-col justify-between p-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="px-2 py-0.5 rounded-full bg-slate-950/75 border border-cyan-400/70 text-cyan-300 text-[10px] font-black tracking-wide inline-flex items-center gap-1">
+                <i class="ph-fill ph-video-camera text-emerald-400"></i>
+                <span data-i18n="cam_pov_badge">ROBOT EYE</span>
+              </span>
+              <span id="robot-pov-status" class="px-2.5 py-0.5 rounded-full bg-slate-950/80 border border-white/25 text-white text-[10px] font-extrabold truncate max-w-[70%]"></span>
+            </div>
+            <div class="self-center w-6 h-6 rounded-full border-2 border-cyan-300/65 flex items-center justify-center">
+              <span class="w-1.5 h-1.5 rounded-full bg-cyan-300"></span>
+            </div>
+            <div class="flex items-center justify-between">
+              <span class="w-5 h-5 border-b-2 border-l-2 border-cyan-400/75 rounded-bl-md"></span>
+              <span class="w-5 h-5 border-b-2 border-r-2 border-cyan-400/75 rounded-br-md"></span>
+            </div>
+          </div>
+          <!-- إطار نافذة «عين الروبوت» المصغّرة (PiP) فوق WebGL Scissor -->
+          <div id="robot-pip-frame" class="hidden absolute z-20 pointer-events-none rounded-xl border-2 border-emerald-400/90 shadow-lg flex flex-col justify-between overflow-hidden">
+            <div class="flex items-center justify-between px-1.5 py-0.5 bg-slate-950/70 text-[9px] font-black text-emerald-300">
+              <span class="inline-flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse"></span><span>CAM</span></span>
+              <span>POV</span>
+            </div>
+            <div id="robot-pip-label" class="px-1.5 py-0.5 bg-slate-950/75 text-[9px] font-extrabold text-white truncate text-center"></div>
+          </div>
           <div id="game-board" class="w-full h-full grid gap-0.5 sm:gap-1 relative"></div>
 
           <!-- كائن الروبوت -->
@@ -1140,20 +1167,20 @@
   <!-- محرك Three.js للعرض ثلاثي الأبعاد الاحترافي (مع بديل CSS 3D تلقائي عند عدم توفر الإنترنت) -->
   <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
   <!-- الوحدات البرمجية بالترتيب (تعمل مباشرة عبر file:// أو HTTP/HTTPS) -->
-  <script src="js/utils.js?v=17"></script>
-  <script src="js/levels.js?v=17"></script>
-  <script src="js/data.js?v=17"></script>
-  <script src="js/state.js?v=17"></script>
-  <script src="js/i18n.js?v=17"></script>
-  <script src="js/i18n_langs.js?v=17"></script>
-  <script src="js/firebase-sync.js?v=17"></script>
-  <script src="js/account.js?v=17"></script>
-  <script src="js/social.js?v=17"></script>
-  <script src="js/renderer3d.js?v=17"></script>
-  <script src="js/engine.js?v=17"></script>
-  <script src="js/workspace.js?v=17"></script>
-  <script src="js/modals.js?v=17"></script>
-  <script src="js/editor.js?v=17"></script>
-  <script src="js/main.js?v=17"></script>
+  <script src="js/utils.js?v=18"></script>
+  <script src="js/levels.js?v=18"></script>
+  <script src="js/data.js?v=18"></script>
+  <script src="js/state.js?v=18"></script>
+  <script src="js/i18n.js?v=18"></script>
+  <script src="js/i18n_langs.js?v=18"></script>
+  <script src="js/firebase-sync.js?v=18"></script>
+  <script src="js/account.js?v=18"></script>
+  <script src="js/social.js?v=18"></script>
+  <script src="js/renderer3d.js?v=18"></script>
+  <script src="js/engine.js?v=18"></script>
+  <script src="js/workspace.js?v=18"></script>
+  <script src="js/modals.js?v=18"></script>
+  <script src="js/editor.js?v=18"></script>
+  <script src="js/main.js?v=18"></script>
 </body>
 </html>
