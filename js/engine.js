@@ -220,9 +220,9 @@ function updateStatusHUD() {
 function updateHeaderCounters() {
   const totalStars = Object.values(progress).reduce((a, b) => a + (Number(b) || 0), 0);
   const totalFast = Object.values(fastRecords).filter((r) => r && r.achieved).length;
-  document.getElementById('total-stars-badge').textContent = `⭐ ${totalStars}/${LEVELS.length * 3}`;
+  document.getElementById('total-stars-badge').innerHTML = `<i class="ph-fill ph-star text-amber-500"></i> ${totalStars}/${LEVELS.length * 3}`;
   const fastBadge = document.getElementById('total-fast-badge');
-  if (fastBadge) fastBadge.textContent = `⚡ ${totalFast}/${LEVELS.length}`;
+  if (fastBadge) fastBadge.innerHTML = `<i class="ph-fill ph-lightning text-orange-500"></i> ${totalFast}/${LEVELS.length}`;
   document.getElementById('badges-count-badge').textContent = `${earnedBadges.length}/${BADGES_DEF.length}`;
 }
 
