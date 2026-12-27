@@ -19,11 +19,30 @@ const PRESET_AVATARS = [
   { id: 'bot-emerald', label: 'Bot Green', src: makePresetSvgUri('#059669', '#06b6d4', '<rect x="30" y="40" width="68" height="52" rx="16" fill="#ecfdf5"/><rect x="40" y="51" width="48" height="28" rx="9" fill="#064e3b"/><path d="M50 65h8M70 65h8" stroke="#6ee7b7" stroke-width="6" stroke-linecap="round"/><path d="M54 74q10 6 20 0" stroke="#34d399" stroke-width="3.5" fill="none" stroke-linecap="round"/><circle cx="64" cy="26" r="8" fill="#fde047"/>') },
   { id: 'bot-amber', label: 'Bot Gold', src: makePresetSvgUri('#f59e0b', '#ea580c', '<polygon points="64,18 96,44 86,92 42,92 32,44" fill="#fffbeb"/><rect x="42" y="50" width="44" height="24" rx="10" fill="#1e293b"/><circle cx="54" cy="62" r="5.5" fill="#fbbf24"/><circle cx="74" cy="62" r="5.5" fill="#fbbf24"/><path d="M52 84h24" stroke="#f59e0b" stroke-width="4" stroke-linecap="round"/>') },
   { id: 'bot-violet', label: 'Bot Violet', src: makePresetSvgUri('#7c3aed', '#ec4899', '<circle cx="64" cy="66" r="34" fill="#faf5ff"/><rect x="40" y="50" width="48" height="28" rx="12" fill="#2e1065"/><circle cx="54" cy="64" r="6" fill="#f472b6"/><circle cx="74" cy="64" r="6" fill="#a78bfa"/><polygon points="48,30 64,16 80,30" fill="#fde047"/>') },
+  { id: 'cat-bot', label: 'Cat Bot', src: makePresetSvgUri('#ec4899', '#8b5cf6', '<polygon points="34,54 44,24 58,44" fill="#ffffff"/><polygon points="94,54 84,24 70,44" fill="#ffffff"/><rect x="30" y="42" width="68" height="52" rx="22" fill="#fff1f2"/><rect x="40" y="54" width="48" height="24" rx="10" fill="#1e1b4b"/><circle cx="54" cy="66" r="5" fill="#f472b6"/><circle cx="74" cy="66" r="5" fill="#f472b6"/><path d="M58 84l6 4 6-4" stroke="#ec4899" stroke-width="3.5" fill="none" stroke-linecap="round"/>') },
+  { id: 'astronaut', label: 'Astronaut', src: makePresetSvgUri('#0c4a6e', '#312e81', '<circle cx="64" cy="64" r="38" fill="#f8fafc"/><circle cx="64" cy="62" r="24" fill="#0f172a"/><ellipse cx="55" cy="54" rx="8" ry="5" fill="#38bdf8" opacity="0.65" transform="rotate(-25 55 54)"/><circle cx="94" cy="34" r="5" fill="#fde047"/><circle cx="32" cy="40" r="3.5" fill="#e0f2fe"/><circle cx="88" cy="96" r="3" fill="#7dd3fc"/>') },
   { id: 'rocket-sky', label: 'Rocket', src: makePresetSvgUri('#0284c7', '#1d4ed8', '<path d="M64 20c18 14 22 36 22 52l-22 14-22-14c0-16 4-38 22-52z" fill="#ffffff"/><circle cx="64" cy="52" r="10" fill="#38bdf8" stroke="#0f172a" stroke-width="3"/><path d="M42 64l-12 18 16-4zM86 64l12 18-16-4z" fill="#facc15"/><path d="M54 88l10 18 10-18z" fill="#fb923c"/>') },
   { id: 'star-crown', label: 'Crown', src: makePresetSvgUri('#1e293b', '#4338ca', '<path d="M26 84l8-42 22 20 8-30 8 30 22-20 8 42z" fill="#facc15" stroke="#fef08a" stroke-width="3" stroke-linejoin="round"/><rect x="30" y="88" width="68" height="12" rx="6" fill="#f59e0b"/><circle cx="64" cy="70" r="6" fill="#38bdf8"/>') },
   { id: 'gem-cyan', label: 'Gem', src: makePresetSvgUri('#0f766e', '#0ea5e9', '<polygon points="64,22 98,50 64,104 30,50" fill="#67e8f9" stroke="#ecfeff" stroke-width="4" stroke-linejoin="round"/><polygon points="64,22 80,50 64,104 48,50" fill="#22d3ee"/><polygon points="30,50 98,50 64,22" fill="#cffafe" opacity="0.55"/>') },
+  { id: 'trophy-gold', label: 'Trophy', src: makePresetSvgUri('#78350f', '#d97706', '<path d="M38 28h52v24c0 16-12 28-26 28s-26-12-26-28V28z" fill="#facc15"/><path d="M38 38H24c0 12 6 20 14 20M90 38h14c0 12-6 20-14 20" stroke="#fde047" stroke-width="5" fill="none" stroke-linecap="round"/><rect x="58" y="78" width="12" height="16" fill="#eab308"/><rect x="44" y="92" width="40" height="10" rx="4" fill="#fef08a"/>') },
+  { id: 'gear-orange', label: 'Gear', src: makePresetSvgUri('#c2410c', '#f59e0b', '<circle cx="64" cy="64" r="28" fill="#fff7ed" stroke="#fed7aa" stroke-width="10" stroke-dasharray="12 10"/><circle cx="64" cy="64" r="14" fill="#ea580c"/><circle cx="64" cy="64" r="6" fill="#fef3c7"/>') },
   { id: 'code-dark', label: 'Coder', src: makePresetSvgUri('#0f172a', '#334155', '<circle cx="64" cy="64" r="44" fill="#1e293b" stroke="#38bdf8" stroke-width="4"/><path d="M48 48l-16 16 16 16M80 48l16 16-16 16M69 44l-10 40" stroke="#4ade80" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>') },
 ];
+
+// --- حالة أداة قص وتعديل مساحة عرض صورة الحساب ---
+const avatarCropState = {
+  img: null,
+  scale: 1,
+  minScale: 1,
+  maxScale: 4,
+  offsetX: 0,
+  offsetY: 0,
+  rotation: 0, // 0, 90, 180, 270
+  dragging: false,
+  lastX: 0,
+  lastY: 0,
+  bound: false,
+};
 
 function resolveAvatarUrl(avatarVal) {
   const val = String(avatarVal || '').trim();
@@ -131,36 +150,249 @@ function handleAvatarFileUpload(event) {
   const reader = new FileReader();
   reader.onload = () => {
     const img = new Image();
-    img.onload = () => {
-      try {
-        const size = 128;
-        const canvas = document.createElement('canvas');
-        canvas.width = size;
-        canvas.height = size;
-        const ctx = canvas.getContext('2d');
-        const minSide = Math.min(img.width, img.height);
-        const sx = (img.width - minSide) / 2;
-        const sy = (img.height - minSide) / 2;
-        ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
-        const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
-        if (dataUrl.length > 90000) {
-          showAccountStatus(t('avatar_too_large'), 'warn');
-          return;
-        }
-        playerAvatar = dataUrl;
-        persistAvatarChange();
-        showAccountStatus(t('avatar_updated'), 'ok');
-        playSound('gem');
-      } catch (err) {
-        showAccountStatus(t('avatar_invalid'), 'error');
-      }
-    };
+    img.onload = () => openAvatarCropModal(img);
     img.onerror = () => showAccountStatus(t('avatar_invalid'), 'error');
     img.src = String(reader.result || '');
   };
   reader.onerror = () => showAccountStatus(t('avatar_invalid'), 'error');
   reader.readAsDataURL(file);
   event.target.value = '';
+}
+
+function openAvatarCropModal(img) {
+  const modal = document.getElementById('avatar-crop-modal');
+  const canvas = document.getElementById('avatar-crop-canvas');
+  if (!modal || !canvas) return;
+
+  avatarCropState.img = img;
+  avatarCropState.rotation = 0;
+  avatarCropState.offsetX = 0;
+  avatarCropState.offsetY = 0;
+  computeAvatarCropBounds();
+  avatarCropState.scale = avatarCropState.minScale;
+
+  const slider = document.getElementById('avatar-crop-zoom');
+  if (slider) {
+    slider.min = String(avatarCropState.minScale);
+    slider.max = String(avatarCropState.minScale * 4);
+    slider.step = '0.01';
+    slider.value = String(avatarCropState.scale);
+  }
+
+  bindAvatarCropEvents();
+  drawAvatarCropPreview();
+  modal.classList.remove('hidden');
+  if (typeof refreshLucideIcons === 'function') refreshLucideIcons();
+  playSound('click');
+}
+
+function closeAvatarCropModal() {
+  const modal = document.getElementById('avatar-crop-modal');
+  if (modal) modal.classList.add('hidden');
+  avatarCropState.img = null;
+}
+
+function computeAvatarCropBounds() {
+  const canvas = document.getElementById('avatar-crop-canvas');
+  const size = canvas ? canvas.width : 260;
+  const img = avatarCropState.img;
+  if (!img) return;
+  const rot = Math.abs(avatarCropState.rotation % 180) === 90;
+  const effW = rot ? img.height : img.width;
+  const effH = rot ? img.width : img.height;
+  // أصغر تكبير بحيث تغطي الصورة كامل دائرة العرض بدون فراغات
+  avatarCropState.minScale = Math.max(size / Math.max(1, effW), size / Math.max(1, effH));
+  avatarCropState.maxScale = avatarCropState.minScale * 4;
+  if (avatarCropState.scale < avatarCropState.minScale) {
+    avatarCropState.scale = avatarCropState.minScale;
+  }
+  clampAvatarCropOffsets();
+}
+
+function clampAvatarCropOffsets() {
+  const canvas = document.getElementById('avatar-crop-canvas');
+  const size = canvas ? canvas.width : 260;
+  const img = avatarCropState.img;
+  if (!img) return;
+  const rot = Math.abs(avatarCropState.rotation % 180) === 90;
+  const drawW = (rot ? img.height : img.width) * avatarCropState.scale;
+  const drawH = (rot ? img.width : img.height) * avatarCropState.scale;
+  const maxX = Math.max(0, (drawW - size) / 2);
+  const maxY = Math.max(0, (drawH - size) / 2);
+  avatarCropState.offsetX = Math.max(-maxX, Math.min(maxX, avatarCropState.offsetX));
+  avatarCropState.offsetY = Math.max(-maxY, Math.min(maxY, avatarCropState.offsetY));
+}
+
+function drawAvatarCropPreview() {
+  const canvas = document.getElementById('avatar-crop-canvas');
+  const img = avatarCropState.img;
+  if (!canvas || !img) return;
+  const ctx = canvas.getContext('2d');
+  const size = canvas.width;
+  const half = size / 2;
+
+  ctx.clearRect(0, 0, size, size);
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(0, 0, size, size);
+
+  ctx.save();
+  ctx.translate(half + avatarCropState.offsetX, half + avatarCropState.offsetY);
+  ctx.rotate((avatarCropState.rotation * Math.PI) / 180);
+  const dw = img.width * avatarCropState.scale;
+  const dh = img.height * avatarCropState.scale;
+  ctx.drawImage(img, -dw / 2, -dh / 2, dw, dh);
+  ctx.restore();
+
+  // قناع دائري يوضح المساحة المرئية النهائية
+  ctx.save();
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.56)';
+  ctx.beginPath();
+  ctx.rect(0, 0, size, size);
+  ctx.arc(half, half, half - 8, 0, Math.PI * 2, true);
+  ctx.fill('evenodd');
+  ctx.strokeStyle = '#6366f1';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(half, half, half - 8, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+
+  const zoomLbl = document.getElementById('avatar-crop-zoom-lbl');
+  if (zoomLbl) {
+    const ratio = avatarCropState.minScale > 0 ? (avatarCropState.scale / avatarCropState.minScale) : 1;
+    zoomLbl.textContent = `${ratio.toFixed(1)}×`;
+  }
+}
+
+function setAvatarCropZoom(val) {
+  const num = Number(val);
+  if (!Number.isFinite(num) || !avatarCropState.img) return;
+  avatarCropState.scale = Math.max(avatarCropState.minScale, Math.min(avatarCropState.maxScale, num));
+  clampAvatarCropOffsets();
+  drawAvatarCropPreview();
+}
+
+function nudgeAvatarCropZoom(factor) {
+  if (!avatarCropState.img) return;
+  const next = avatarCropState.scale * factor;
+  setAvatarCropZoom(next);
+  const slider = document.getElementById('avatar-crop-zoom');
+  if (slider) slider.value = String(avatarCropState.scale);
+}
+
+function rotateAvatarCrop(deg = 90) {
+  if (!avatarCropState.img) return;
+  avatarCropState.rotation = (avatarCropState.rotation + deg + 360) % 360;
+  avatarCropState.offsetX = 0;
+  avatarCropState.offsetY = 0;
+  computeAvatarCropBounds();
+  const slider = document.getElementById('avatar-crop-zoom');
+  if (slider) {
+    slider.min = String(avatarCropState.minScale);
+    slider.max = String(avatarCropState.maxScale);
+    slider.value = String(avatarCropState.scale);
+  }
+  drawAvatarCropPreview();
+  playSound('click');
+}
+
+function resetAvatarCrop() {
+  if (!avatarCropState.img) return;
+  avatarCropState.rotation = 0;
+  avatarCropState.offsetX = 0;
+  avatarCropState.offsetY = 0;
+  computeAvatarCropBounds();
+  avatarCropState.scale = avatarCropState.minScale;
+  const slider = document.getElementById('avatar-crop-zoom');
+  if (slider) {
+    slider.min = String(avatarCropState.minScale);
+    slider.max = String(avatarCropState.maxScale);
+    slider.value = String(avatarCropState.scale);
+  }
+  drawAvatarCropPreview();
+}
+
+function applyAvatarCrop() {
+  const previewCanvas = document.getElementById('avatar-crop-canvas');
+  const img = avatarCropState.img;
+  if (!previewCanvas || !img) return;
+
+  try {
+    const outSize = 160;
+    const pSize = previewCanvas.width;
+    const cropDiam = pSize - 16; // يطابق دائرة القناع (half - 8) * 2
+    const scaleFactor = outSize / cropDiam;
+
+    const outCanvas = document.createElement('canvas');
+    outCanvas.width = outSize;
+    outCanvas.height = outSize;
+    const ctx = outCanvas.getContext('2d');
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(0, 0, outSize, outSize);
+
+    ctx.save();
+    ctx.translate(outSize / 2 + avatarCropState.offsetX * scaleFactor, outSize / 2 + avatarCropState.offsetY * scaleFactor);
+    ctx.rotate((avatarCropState.rotation * Math.PI) / 180);
+    const dw = img.width * avatarCropState.scale * scaleFactor;
+    const dh = img.height * avatarCropState.scale * scaleFactor;
+    ctx.drawImage(img, -dw / 2, -dh / 2, dw, dh);
+    ctx.restore();
+
+    let dataUrl = outCanvas.toDataURL('image/jpeg', 0.84);
+    if (dataUrl.length > 90000) dataUrl = outCanvas.toDataURL('image/jpeg', 0.68);
+    if (dataUrl.length > 95000) {
+      showAccountStatus(t('avatar_too_large'), 'warn');
+      return;
+    }
+
+    playerAvatar = dataUrl;
+    persistAvatarChange();
+    closeAvatarCropModal();
+    showAccountStatus(t('avatar_updated'), 'ok');
+    playSound('gem');
+  } catch (err) {
+    showAccountStatus(t('avatar_invalid'), 'error');
+  }
+}
+
+function bindAvatarCropEvents() {
+  if (avatarCropState.bound) return;
+  const canvas = document.getElementById('avatar-crop-canvas');
+  if (!canvas) return;
+  avatarCropState.bound = true;
+
+  canvas.addEventListener('pointerdown', (e) => {
+    if (!avatarCropState.img) return;
+    avatarCropState.dragging = true;
+    avatarCropState.lastX = e.clientX;
+    avatarCropState.lastY = e.clientY;
+    canvas.style.cursor = 'grabbing';
+    try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!avatarCropState.dragging || !avatarCropState.img) return;
+    const dx = e.clientX - avatarCropState.lastX;
+    const dy = e.clientY - avatarCropState.lastY;
+    avatarCropState.lastX = e.clientX;
+    avatarCropState.lastY = e.clientY;
+    avatarCropState.offsetX += dx;
+    avatarCropState.offsetY += dy;
+    clampAvatarCropOffsets();
+    drawAvatarCropPreview();
+  });
+  const endDrag = (e) => {
+    avatarCropState.dragging = false;
+    canvas.style.cursor = 'grab';
+    try { if (e && e.pointerId != null) canvas.releasePointerCapture(e.pointerId); } catch (_) {}
+  };
+  canvas.addEventListener('pointerup', endDrag);
+  canvas.addEventListener('pointercancel', endDrag);
+  canvas.addEventListener('pointerleave', endDrag);
+  canvas.addEventListener('wheel', (e) => {
+    if (!avatarCropState.img) return;
+    e.preventDefault();
+    nudgeAvatarCropZoom(e.deltaY < 0 ? 1.08 : 0.92);
+  }, { passive: false });
 }
 
 let autoSaveTimer = null;
