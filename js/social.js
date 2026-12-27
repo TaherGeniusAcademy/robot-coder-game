@@ -126,32 +126,55 @@ async function detectAndRecordVisitorCountry() {
     }
   } catch (e) {}
 
-  let recorded = false;
+  let detectedCode = '';
+  let detectedName = '';
+
+  // 1) ipapi.co
   try {
     if (navigator.onLine !== false && (location.protocol === 'http:' || location.protocol === 'https:')) {
       const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 3500);
+      const timer = setTimeout(() => ctrl.abort(), 3200);
       const res = await fetch('https://ipapi.co/json/', { signal: ctrl.signal });
       clearTimeout(timer);
       if (res.ok) {
         const data = await res.json();
         if (data && data.country_code) {
-          recordVisitedCountry(data.country_code, data.country_name || '');
-          recorded = true;
+          detectedCode = String(data.country_code).toUpperCase();
+          detectedName = data.country_name || '';
         }
       }
     }
   } catch (e) {}
 
-  if (!recorded) {
-    const inferred = inferCountryFromBrowser();
-    if (inferred) {
-      recordVisitedCountry(inferred);
-      recorded = true;
-    }
+  // 2) بديل تلقائي ipwho.is إذا لم يرد الأول
+  if (!detectedCode) {
+    try {
+      if (navigator.onLine !== false && (location.protocol === 'http:' || location.protocol === 'https:')) {
+        const ctrl2 = new AbortController();
+        const timer2 = setTimeout(() => ctrl2.abort(), 3200);
+        const res2 = await fetch('https://ipwho.is/', { signal: ctrl2.signal });
+        clearTimeout(timer2);
+        if (res2.ok) {
+          const d2 = await res2.json();
+          if (d2 && d2.success !== false && d2.country_code) {
+            detectedCode = String(d2.country_code).toUpperCase();
+            detectedName = d2.country || '';
+          }
+        }
+      }
+    } catch (e) {}
   }
 
-  if (recorded) {
+  // 3) بديل احتياطي محلي بدون إنترنت عبر المنطقة الزمنية/اللغة
+  if (!detectedCode) {
+    detectedCode = inferCountryFromBrowser();
+  }
+
+  if (detectedCode) {
+    recordVisitedCountry(detectedCode, detectedName);
+    if (typeof recordCountryVisitCloud === 'function') {
+      recordCountryVisitCloud(detectedCode, detectedName);
+    }
     try {
       if (window.sessionStorage) window.sessionStorage.setItem('robot_coder_v5_country_recorded', '1');
     } catch (e) {}
@@ -187,24 +210,35 @@ function addManualCountryVisit(selectId) {
   showToast(`${meta.flag} ${getLocalizedCountryName(meta)} ✓`, 1600);
 }
 
+function buildCountryFlagImg(code, name) {
+  const lower = String(code || '').toLowerCase();
+  if (!/^[a-z]{2}$/.test(lower)) {
+    return '<i class="ph-bold ph-globe text-sm text-indigo-500"></i>';
+  }
+  return `<img src="https://flagcdn.com/w40/${lower}.png" srcset="https://flagcdn.com/w80/${lower}.png 2x" alt="${escapeHtml(name || code)}" loading="lazy" class="w-6 h-4 object-cover rounded-[3px] border border-slate-200 shadow-sm shrink-0" onerror="this.outerHTML='<span>${countryCodeToFlag(code)}</span>'" />`;
+}
+
 function renderVisitedCountriesPanels() {
   populateCountrySelects();
-  const map = loadVisitedCountries();
-  const entries = Object.values(map).sort((a, b) => (b.visits || 0) - (a.visits || 0));
+  // الأولوية للإحصاء العالمي من Firebase عند توفره، مع بديل تلقائي محلي
+  const hasGlobal = typeof fbGlobalCountries !== 'undefined' && fbGlobalCountries && Object.keys(fbGlobalCountries).length > 0;
+  const map = hasGlobal ? fbGlobalCountries : loadVisitedCountries();
+  const entries = Object.values(map).filter((e) => e && e.code).sort((a, b) => (Number(b.visits) || 0) - (Number(a.visits) || 0));
 
   ['welcome-countries-list', 'footer-countries-list'].forEach((id) => {
     const el = document.getElementById(id);
     if (!el) return;
     if (entries.length === 0) {
-      el.innerHTML = `<div class="text-[11px] font-bold text-slate-400">${t('countries_empty')}</div>`;
+      el.innerHTML = `<div class="text-[11px] font-bold text-slate-400 inline-flex items-center gap-1.5"><i class="ph-bold ph-globe-hemisphere-west"></i><span>${t('countries_empty')}</span></div>`;
       return;
     }
     el.innerHTML = entries.map((e) => {
       const meta = getCountryMeta(e.code, e.name);
-      return `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-white border border-slate-200 shadow-sm text-[11px] font-extrabold text-slate-800">` +
-        `<span>${meta.flag}</span>` +
-        `<span>${escapeHtml(getLocalizedCountryName(meta))}</span>` +
-        `<span class="px-1.5 py-0.2 rounded-md bg-indigo-50 text-indigo-700 text-[10px]">${e.visits}</span>` +
+      const label = getLocalizedCountryName(meta);
+      return `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-white border border-slate-200 shadow-sm text-[11px] font-extrabold text-slate-800" title="${escapeHtml(label)}">` +
+        buildCountryFlagImg(meta.code, label) +
+        `<span>${escapeHtml(label)}</span>` +
+        `<span class="px-1.5 py-0.5 rounded-md bg-indigo-50 text-indigo-700 text-[10px] font-black">${Number(e.visits) || 1}</span>` +
         `</span>`;
     }).join('');
   });
