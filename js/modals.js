@@ -52,7 +52,7 @@ function handleWin() {
       const restoreBtn = document.getElementById('btn-load-saved-solution');
       if (restoreBtn) {
         restoreBtn.classList.remove('hidden');
-        restoreBtn.textContent = `📂 طريقتي المحفوظة (${used} لبنات)`;
+        restoreBtn.textContent = t('saved_sol_btn', { n: used });
       }
     }
 
@@ -61,11 +61,15 @@ function handleWin() {
       stateChanged = true;
     }
 
-    checkAndAwardBadges();
-    if (stateChanged) flushAutoSave({ includeDraft: false });
-    else scheduleAutoSave({ includeDraft: false });
-    renderQuickLevelBar();
-    updateHeaderCounters();
+    try {
+      checkAndAwardBadges();
+      if (stateChanged) flushAutoSave({ includeDraft: false });
+      else scheduleAutoSave({ includeDraft: false });
+      renderQuickLevelBar();
+      updateHeaderCounters();
+    } catch (saveErr) {
+      console.error('Win save error:', saveErr);
+    }
   }
 
   let subtitle = '';
