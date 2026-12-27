@@ -1,0 +1,444 @@
+/*****************************************************************
+ * مزامنة السحابة عبر Firebase (Auth + Firestore)
+ * - تسجيل الدخول بالبريد/كلمة السر أو بحساب Google من أي جهاز
+ * - حفظ ومزامنة التقدم، النجوم، الحلول، المسودات، الأوسمة، والمراحل
+ * - عدّاد بلدان الزوار العالمي الحقيقي (stats/visitedCountries)
+ *
+ * للتفعيل: الصق إعدادات مشروعك من Firebase Console داخل FIREBASE_CONFIG أدناه
+ * أو احفظها مؤقتاً من لوحة «إعدادات السحابة» داخل نافذة الحساب.
+ *****************************************************************/
+const FIREBASE_CONFIG = {
+  apiKey: '',
+  authDomain: '',
+  projectId: '',
+  storageBucket: '',
+  messagingSenderId: '',
+  appId: '',
+};
+
+const FIREBASE_CUSTOM_CFG_KEY = 'robot_coder_v5_firebase_config';
+
+let fbApp = null;
+let fbAuth = null;
+let fbDb = null;
+let fbEnabled = false;
+let fbUser = null;
+let fbSyncTimer = null;
+let fbIsPulling = false;
+let fbCountriesUnsub = null;
+let fbGlobalCountries = null;
+
+function getEffectiveFirebaseConfig() {
+  if (FIREBASE_CONFIG && FIREBASE_CONFIG.apiKey && FIREBASE_CONFIG.projectId && FIREBASE_CONFIG.appId) {
+    return FIREBASE_CONFIG;
+  }
+  const saved = safeGetStorage(FIREBASE_CUSTOM_CFG_KEY, null);
+  if (saved && saved.apiKey && saved.projectId && saved.appId) {
+    return saved;
+  }
+  return null;
+}
+
+function isFirebaseConfigured() {
+  return !!getEffectiveFirebaseConfig();
+}
+
+function isCloudSignedIn() {
+  return !!(fbEnabled && fbUser);
+}
+
+function updateCloudStatusBadge(state = 'local') {
+  const el = document.getElementById('cloud-sync-badge');
+  if (!el) return;
+  const labels = {
+    ar: { synced: 'سحابي متزامن', syncing: 'جاري المزامنة...', error: 'خطأ مزامنة', local: 'حفظ محلي' },
+    fr: { synced: 'Cloud synchro', syncing: 'Synchro...', error: 'Erreur cloud', local: 'Local' },
+    en: { synced: 'Cloud Synced', syncing: 'Syncing...', error: 'Sync Error', local: 'Local Save' },
+    zh: { synced: '云端已同步', syncing: '同步中...', error: '同步失败', local: '本地保存' },
+    ja: { synced: 'クラウド同期済', syncing: '同期中...', error: '同期エラー', local: 'ローカル' },
+    tr: { synced: 'Bulut Senkron', syncing: 'Senkron...', error: 'Hata', local: 'Yerel Kayıt' },
+  };
+  const l = labels[currentLang] || labels.en;
+
+  if (state === 'synced') {
+    el.className = 'hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-sky-50 text-sky-700 border border-sky-200 text-[10px] font-extrabold';
+    el.innerHTML = `<i data-lucide="cloud" class="w-3.5 h-3.5"></i><span>${l.synced}</span>`;
+  } else if (state === 'syncing') {
+    el.className = 'hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-50 text-amber-700 border border-amber-200 text-[10px] font-extrabold';
+    el.innerHTML = `<i data-lucide="refresh-cw" class="w-3.5 h-3.5 animate-spin"></i><span>${l.syncing}</span>`;
+  } else if (state === 'error') {
+    el.className = 'hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 text-[10px] font-extrabold';
+    el.innerHTML = `<i data-lucide="cloud-off" class="w-3.5 h-3.5"></i><span>${l.error}</span>`;
+  } else {
+    el.className = 'hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-100 text-slate-600 border border-slate-200 text-[10px] font-extrabold';
+    el.innerHTML = `<i data-lucide="hard-drive" class="w-3.5 h-3.5"></i><span>${l.local}</span>`;
+  }
+  refreshLucideIcons();
+}
+
+function initFirebaseSync() {
+  const cfg = getEffectiveFirebaseConfig();
+  if (!cfg || typeof window.firebase === 'undefined' || !window.firebase.initializeApp) {
+    fbEnabled = false;
+    updateCloudStatusBadge('local');
+    updateFirebaseUIState();
+    return false;
+  }
+
+  try {
+    fbApp = (firebase.apps && firebase.apps.length > 0) ? firebase.apps[0] : firebase.initializeApp(cfg);
+    fbAuth = firebase.auth();
+    fbDb = firebase.firestore();
+    fbEnabled = true;
+
+    subscribeGlobalCountries();
+
+    fbAuth.onAuthStateChanged(async (user) => {
+      fbUser = user || null;
+      if (fbUser) {
+        updateCloudStatusBadge('syncing');
+        await pullAndMergeCloudUserData(fbUser);
+      } else {
+        updateCloudStatusBadge('local');
+      }
+      updateFirebaseUIState();
+      if (typeof updatePlayerHeaderUI === 'function') updatePlayerHeaderUI();
+    });
+
+    updateCloudStatusBadge(fbUser ? 'synced' : 'local');
+    updateFirebaseUIState();
+    return true;
+  } catch (err) {
+    console.warn('Firebase init error:', err);
+    fbEnabled = false;
+    updateCloudStatusBadge('error');
+    updateFirebaseUIState();
+    return false;
+  }
+}
+
+function updateFirebaseUIState() {
+  const configured = isFirebaseConfigured() && fbEnabled;
+  document.querySelectorAll('.fb-cloud-only').forEach((el) => el.classList.toggle('hidden', !configured));
+  document.querySelectorAll('.fb-setup-banner').forEach((el) => el.classList.toggle('hidden', configured));
+
+  const userEmailEl = document.getElementById('cloud-user-email');
+  const cloudProfileBox = document.getElementById('cloud-profile-box');
+  if (cloudProfileBox) cloudProfileBox.classList.toggle('hidden', !isCloudSignedIn());
+  if (userEmailEl && fbUser) userEmailEl.textContent = fbUser.email || fbUser.displayName || '';
+}
+
+function mergeTwoPlayerData(localData, cloudData) {
+  const a = localData || createEmptyPlayerData();
+  const b = cloudData || createEmptyPlayerData();
+  const mergedProgress = { ...(a.progress || {}) };
+  Object.entries(b.progress || {}).forEach(([k, v]) => {
+    const num = Number(v) || 0;
+    if (num > (Number(mergedProgress[k]) || 0)) mergedProgress[k] = num;
+  });
+
+  const mergedFast = JSON.parse(JSON.stringify(a.fastRecords || {}));
+  Object.entries(b.fastRecords || {}).forEach(([k, rec]) => {
+    const cur = mergedFast[k];
+    if (!cur || (rec && rec.achieved && !cur.achieved) || (rec && rec.ops > 0 && rec.ops < cur.ops)) {
+      mergedFast[k] = rec;
+    }
+  });
+
+  const mergedSolutions = JSON.parse(JSON.stringify(a.savedSolutions || {}));
+  Object.entries(b.savedSolutions || {}).forEach(([k, sol]) => {
+    const cur = mergedSolutions[k];
+    if (!cur || sol.stars > cur.stars || (sol.stars === cur.stars && sol.blocksUsed < cur.blocksUsed)) {
+      mergedSolutions[k] = sol;
+    }
+  });
+
+  const mergedBadges = Array.from(new Set([...(a.earnedBadges || []), ...(b.earnedBadges || [])]));
+
+  // دمج المراحل المصممة بدون تكرار
+  const sigs = new Set();
+  const mergedCustom = [];
+  [...(a.savedCustomLevels || []), ...(b.savedCustomLevels || [])].forEach((lvl) => {
+    if (!lvl || !lvl.grid || !lvl.start) return;
+    const sig = JSON.stringify({ t: lvl.title, s: lvl.start, g: lvl.grid });
+    if (!sigs.has(sig)) {
+      sigs.add(sig);
+      mergedCustom.push(lvl);
+    }
+  });
+
+  // المسودات: نحتفظ بالأحدث زمنياً لكل مرحلة
+  const mergedDrafts = { ...(a.savedDrafts || {}) };
+  Object.entries(b.savedDrafts || {}).forEach(([k, dr]) => {
+    const cur = mergedDrafts[k];
+    if (!cur || String(dr.updatedAt || '') >= String(cur.updatedAt || '')) {
+      mergedDrafts[k] = dr;
+    }
+  });
+
+  const lastIdx = Math.max(Number(a.lastLevelIndex) || 0, Number(b.lastLevelIndex) || 0);
+  return {
+    progress: mergedProgress,
+    fastRecords: mergedFast,
+    earnedBadges: mergedBadges,
+    savedSolutions: mergedSolutions,
+    savedCustomLevels: mergedCustom.slice(0, 100),
+    savedDrafts: mergedDrafts,
+    lastLevelIndex: Math.max(0, Math.min(LEVELS.length - 1, lastIdx)),
+    unlockAllBlocks: a.unlockAllBlocks !== undefined ? !!a.unlockAllBlocks : !!b.unlockAllBlocks,
+    lastSavedAt: new Date().toISOString(),
+  };
+}
+
+async function pullAndMergeCloudUserData(user) {
+  if (!fbDb || !user) return;
+  fbIsPulling = true;
+  try {
+    const docRef = fbDb.collection('users').doc(user.uid);
+    const snap = await docRef.get();
+    const localSnap = snapshotCurrentPlayerData();
+    let finalData = localSnap;
+
+    if (snap.exists) {
+      const cloudDoc = snap.data() || {};
+      const cloudData = cloudDoc.gameData || createEmptyPlayerData();
+      finalData = mergeTwoPlayerData(localSnap, cloudData);
+      if (cloudDoc.displayName && !studentName) studentName = cloudDoc.displayName;
+    }
+    if (user.displayName && (!studentName || studentName === 'غير محدد')) {
+      studentName = user.displayName;
+    }
+
+    isLoadingAccountOrLevel = true;
+    applyPlayerDataToGlobals(finalData);
+    isLoadingAccountOrLevel = false;
+
+    await docRef.set({
+      displayName: studentName || user.displayName || user.email || 'Player',
+      email: user.email || '',
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+      gameData: finalData,
+    }, { merge: true });
+
+    const targetIdx = Math.max(0, Math.min(LEVELS.length - 1, Number(finalData.lastLevelIndex) || 0));
+    renderSavedCustomLevelsList();
+    updateHeaderCounters();
+    updatePlayerHeaderUI();
+    loadLevel(targetIdx);
+    updateCloudStatusBadge('synced');
+  } catch (err) {
+    console.warn('Cloud pull error:', err);
+    updateCloudStatusBadge('error');
+  } finally {
+    fbIsPulling = false;
+  }
+}
+
+function scheduleCloudSync() {
+  if (!isCloudSignedIn() || !fbDb || fbIsPulling || isLoadingAccountOrLevel) return;
+  updateCloudStatusBadge('syncing');
+  clearTimeout(fbSyncTimer);
+  fbSyncTimer = setTimeout(() => {
+    flushCloudSync();
+  }, 650);
+}
+
+async function flushCloudSync() {
+  clearTimeout(fbSyncTimer);
+  if (!isCloudSignedIn() || !fbDb || fbIsPulling) return;
+  try {
+    const snap = snapshotCurrentPlayerData();
+    await fbDb.collection('users').doc(fbUser.uid).set({
+      displayName: studentName || fbUser.displayName || fbUser.email || 'Player',
+      email: fbUser.email || '',
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+      gameData: snap,
+    }, { merge: true });
+    updateCloudStatusBadge('synced');
+  } catch (err) {
+    console.warn('Cloud sync error:', err);
+    updateCloudStatusBadge('error');
+  }
+}
+
+// --- تسجيل الدخول / إنشاء حساب / Google / إعادة تعيين كلمة السر ---
+async function firebaseSignInEmail(email, password) {
+  if (!fbEnabled || !fbAuth) throw new Error('Firebase is not configured');
+  const cred = await fbAuth.signInWithEmailAndPassword(String(email).trim(), String(password));
+  return cred.user;
+}
+
+async function firebaseSignUpEmail(displayName, email, password) {
+  if (!fbEnabled || !fbAuth) throw new Error('Firebase is not configured');
+  const cred = await fbAuth.createUserWithEmailAndPassword(String(email).trim(), String(password));
+  if (displayName && cred.user && cred.user.updateProfile) {
+    await cred.user.updateProfile({ displayName: String(displayName).trim() });
+  }
+  studentName = String(displayName || '').trim() || studentName;
+  return cred.user;
+}
+
+async function firebaseSignInGoogle() {
+  if (!fbEnabled || !fbAuth) throw new Error('Firebase is not configured');
+  const provider = new firebase.auth.GoogleAuthProvider();
+  const cred = await fbAuth.signInWithPopup(provider);
+  return cred.user;
+}
+
+async function firebaseResetPassword(email) {
+  if (!fbEnabled || !fbAuth) throw new Error('Firebase is not configured');
+  await fbAuth.sendPasswordResetEmail(String(email).trim());
+}
+
+async function firebaseSignOut() {
+  if (isCloudSignedIn()) {
+    await flushCloudSync();
+  }
+  if (fbAuth) await fbAuth.signOut();
+  fbUser = null;
+  updateCloudStatusBadge('local');
+  updateFirebaseUIState();
+  updatePlayerHeaderUI();
+}
+
+// --- حفظ إعدادات Firebase من الواجهة (اختياري للمالك للاختبار السريع) ---
+function saveFirebaseConfigFromInput(rawText) {
+  try {
+    let txt = String(rawText || '').trim();
+    if (!txt) {
+      safeSetStorage(FIREBASE_CUSTOM_CFG_KEY, null);
+      showToast('Firebase config cleared', 1600);
+      return false;
+    }
+    // يسمح بلصق كائن JSON أو نص JS مباشرة من Firebase Console
+    const jsonMatch = txt.match(/\{[\s\S]*\}/);
+    if (jsonMatch) txt = jsonMatch[0];
+    const normalized = txt
+      .replace(/(['"])?([a-zA-Z0-9_]+)(['"])?\s*:/g, '"$2":')
+      .replace(/'/g, '"')
+      .replace(/,\s*}/g, '}');
+    const parsed = JSON.parse(normalized);
+    if (!parsed.apiKey || !parsed.projectId || !parsed.appId) {
+      throw new Error('Missing required fields');
+    }
+    safeSetStorage(FIREBASE_CUSTOM_CFG_KEY, parsed);
+    initFirebaseSync();
+    showToast('✅ Firebase connected!', 2000);
+    return true;
+  } catch (e) {
+    showToast('⚠️ Invalid Firebase config format', 2200);
+    return false;
+  }
+}
+
+// --- عدّاد البلدان العالمي الحقيقي في Firestore ---
+function subscribeGlobalCountries() {
+  if (!fbDb || fbCountriesUnsub) return;
+  try {
+    fbCountriesUnsub = fbDb.collection('stats').doc('visitedCountries').onSnapshot((doc) => {
+      if (doc && doc.exists) {
+        fbGlobalCountries = doc.data() || {};
+        if (typeof renderVisitedCountriesPanels === 'function') renderVisitedCountriesPanels();
+      }
+    }, (err) => {
+      console.warn('Global countries listener warning:', err);
+    });
+  } catch (e) {}
+}
+
+async function recordCountryVisitCloud(countryCode, countryName = '') {
+  if (!fbEnabled || !fbDb) return false;
+  const code = String(countryCode || '').toUpperCase();
+  if (!/^[A-Z]{2}$/.test(code)) return false;
+  try {
+    const ref = fbDb.collection('stats').doc('visitedCountries');
+    await ref.set({
+      [code]: {
+        code,
+        name: countryName || code,
+        visits: firebase.firestore.FieldValue.increment(1),
+        lastAt: new Date().toISOString(),
+      },
+    }, { merge: true });
+    return true;
+  } catch (err) {
+    console.warn('recordCountryVisitCloud warning:', err);
+    return false;
+  }
+}
+
+// --- معالجات واجهة تسجيل الدخول السحابي داخل نافذة الترحيب ونافذة الحساب ---
+async function handleCloudGoogleLogin() {
+  if (!fbEnabled) {
+    showToast('⚠️ Paste your Firebase config first in Account → Cloud Settings.', 2600);
+    return;
+  }
+  try {
+    await firebaseSignInGoogle();
+    if (typeof closeWelcomeScreen === 'function') closeWelcomeScreen();
+    if (typeof closeAccountModal === 'function') closeAccountModal();
+    playSound('win');
+  } catch (err) {
+    showToast(`⚠️ ${err.message || 'Google sign-in failed'}`, 2600);
+    playSound('error');
+  }
+}
+
+async function handleCloudEmailSubmit(mode, emailId, passId, nameId, statusFn) {
+  const email = (document.getElementById(emailId)?.value || '').trim();
+  const pass = String(document.getElementById(passId)?.value || '');
+  const name = nameId ? (document.getElementById(nameId)?.value || '').trim() : '';
+  if (!email || !pass) {
+    statusFn('⚠️ Please enter email and password.', 'warn');
+    return;
+  }
+  try {
+    if (mode === 'register') {
+      await firebaseSignUpEmail(name || email.split('@')[0], email, pass);
+    } else {
+      await firebaseSignInEmail(email, pass);
+    }
+    if (typeof closeWelcomeScreen === 'function') closeWelcomeScreen();
+    if (typeof closeAccountModal === 'function') closeAccountModal();
+    playSound('win');
+  } catch (err) {
+    statusFn(`❌ ${err.message || 'Authentication error'}`, 'error');
+    playSound('error');
+  }
+}
+
+async function handleCloudResetPassword(emailId, statusFn) {
+  const email = (document.getElementById(emailId)?.value || '').trim();
+  if (!email) {
+    statusFn('⚠️ Enter your email first.', 'warn');
+    return;
+  }
+  try {
+    await firebaseResetPassword(email);
+    statusFn('✅ Password reset email sent!', 'ok');
+  } catch (err) {
+    statusFn(`❌ ${err.message || 'Could not send reset email'}`, 'error');
+  }
+}
+
+function toggleCloudConfigPanel() {
+  const box = document.getElementById('fb-config-box');
+  if (box) box.classList.toggle('hidden');
+}
+
+function applyCloudConfigFromModal() {
+  const txt = document.getElementById('fb-config-textarea')?.value || '';
+  if (saveFirebaseConfigFromInput(txt)) {
+    const box = document.getElementById('fb-config-box');
+    if (box) box.classList.add('hidden');
+  }
+}
+
+// --- إعادة تفعيل أيقونات Lucide بعد أي تحديث ديناميكي ---
+function refreshLucideIcons() {
+  try {
+    if (window.lucide && typeof window.lucide.createIcons === 'function') {
+      window.lucide.createIcons();
+    }
+  } catch (e) {}
+}
