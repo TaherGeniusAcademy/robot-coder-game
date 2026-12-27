@@ -1485,6 +1485,87 @@ function getEditorToolLabel(id, fallback) {
   return fallback;
 }
 
+const LANG_OPTIONS = [
+  { code: 'ar', short: 'AR', name: 'العربية', flag: 'dz', emoji: '🇩🇿' },
+  { code: 'fr', short: 'FR', name: 'Français', flag: 'fr', emoji: '🇫🇷' },
+  { code: 'en', short: 'EN', name: 'English', flag: 'gb', emoji: '🇬🇧' },
+  { code: 'zh', short: 'ZH', name: '中文', flag: 'cn', emoji: '🇨🇳' },
+  { code: 'ja', short: 'JA', name: '日本語', flag: 'jp', emoji: '🇯🇵' },
+  { code: 'tr', short: 'TR', name: 'Türkçe', flag: 'tr', emoji: '🇹🇷' },
+];
+
+function buildLangFlagImg(opt, sizeClass = 'w-6 h-4') {
+  return `<img src="https://flagcdn.com/w40/${opt.flag}.png" srcset="https://flagcdn.com/w80/${opt.flag}.png 2x" alt="${opt.short}" class="${sizeClass} object-cover rounded-[3px] border border-slate-300/80 shadow-sm shrink-0" onerror="this.outerHTML='<span class=\\'text-sm leading-none\\'>${opt.emoji}</span>'" />`;
+}
+
+function renderLangSwitchers() {
+  const cur = LANG_OPTIONS.find((l) => l.code === currentLang) || LANG_OPTIONS[0];
+  const isRtl = currentLang === 'ar';
+
+  const configs = [
+    { btnId: 'lang-switcher-btn', menuId: 'lang-switcher-menu', compact: true },
+    { btnId: 'welcome-lang-btn', menuId: 'welcome-lang-menu', compact: false },
+  ];
+
+  configs.forEach(({ btnId, menuId, compact }) => {
+    const btn = document.getElementById(btnId);
+    const menu = document.getElementById(menuId);
+    if (btn) {
+      btn.innerHTML = compact
+        ? `${buildLangFlagImg(cur, 'w-5 h-3.5 sm:w-6 sm:h-4')}<span class="font-black text-slate-900">${cur.name}</span><span class="hidden sm:inline px-1.5 py-0.5 rounded-md bg-indigo-50 text-indigo-700 text-[10px] font-black">${cur.short}</span><i data-lucide="chevron-down" class="w-3.5 h-3.5 text-slate-500 shrink-0"></i>`
+        : `${buildLangFlagImg(cur, 'w-6 h-4')}<span class="font-black text-slate-900">${cur.name}</span><span class="px-1.5 py-0.5 rounded-md bg-indigo-50 text-indigo-700 text-[10px] font-black">${cur.short}</span><i data-lucide="chevron-down" class="w-4 h-4 text-slate-500 shrink-0"></i>`;
+    }
+    if (menu) {
+      menu.style.left = isRtl ? '0' : 'auto';
+      menu.style.right = isRtl ? 'auto' : '0';
+      menu.innerHTML = LANG_OPTIONS.map((opt) => {
+        const active = opt.code === currentLang;
+        return `<button type="button" onclick="setLanguage('${opt.code}')" class="w-full flex items-center justify-between gap-2.5 px-3 py-2 rounded-xl text-xs font-extrabold transition ${
+          active
+            ? 'bg-indigo-50 text-indigo-800 border border-indigo-200 shadow-sm'
+            : 'text-slate-700 hover:bg-slate-100 border border-transparent'
+        }">
+          <span class="flex items-center gap-2.5 min-w-0">
+            ${buildLangFlagImg(opt, 'w-6 h-4')}
+            <span class="truncate">${opt.name}</span>
+          </span>
+          <span class="flex items-center gap-1 shrink-0">
+            <span class="text-[10px] font-mono font-bold text-slate-400">${opt.short}</span>
+            ${active ? '<i data-lucide="check" class="w-3.5 h-3.5 text-indigo-600"></i>' : ''}
+          </span>
+        </button>`;
+      }).join('');
+    }
+  });
+}
+
+function toggleLangMenu(menuId, event) {
+  if (event) event.stopPropagation();
+  const target = document.getElementById(menuId);
+  if (!target) return;
+  const willOpen = target.classList.contains('hidden');
+  closeAllLangMenus();
+  if (willOpen) {
+    renderLangSwitchers();
+    target.classList.remove('hidden');
+    if (typeof refreshLucideIcons === 'function') refreshLucideIcons();
+  }
+}
+
+function closeAllLangMenus() {
+  ['lang-switcher-menu', 'welcome-lang-menu'].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.classList.add('hidden');
+  });
+}
+
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('.lang-switcher-wrap')) closeAllLangMenus();
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') closeAllLangMenus();
+});
+
 function applyTranslationsToDOM() {
   const isRtl = currentLang === 'ar';
   document.documentElement.lang = currentLang;
@@ -1495,6 +1576,7 @@ function applyTranslationsToDOM() {
   if (sel && sel.value !== currentLang) sel.value = currentLang;
   const wsel = document.getElementById('welcome-lang-select');
   if (wsel && wsel.value !== currentLang) wsel.value = currentLang;
+  renderLangSwitchers();
 
   document.querySelectorAll('[data-i18n]').forEach((el) => {
     const key = el.dataset.i18n;
@@ -1593,6 +1675,7 @@ function setLanguage(lang) {
   if (!['ar', 'fr', 'en', 'zh', 'ja', 'tr'].includes(lang)) return;
   currentLang = lang;
   safeSetStorage('robot_coder_v4_lang', lang);
+  closeAllLangMenus();
   applyTranslationsToDOM();
   playSound('click');
 }
