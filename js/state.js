@@ -13,6 +13,7 @@ let savedSolutions = safeGetStorage('robot_coder_v4_solutions', {});
 let savedCustomLevels = safeGetStorage('robot_coder_v4_custom_levels', []);
 let savedDrafts = safeGetStorage('robot_coder_v5_guest_drafts', {});
 let studentName = safeGetStorage('robot_coder_v4_student_name', '');
+let playerAvatar = safeGetStorage('robot_coder_v5_guest_avatar', '');
 let activeUsername = '';
 let lastSavedLevelIndex = safeGetStorage('robot_coder_v5_guest_last_level', 0);
 let lastAutoSaveTime = null;
