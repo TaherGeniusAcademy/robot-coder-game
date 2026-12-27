@@ -1099,11 +1099,25 @@ async function handleLogoutClick() {
   isLoadingAccountOrLevel = false;
 
   try {
-    if (window.sessionStorage) window.sessionStorage.setItem(GUEST_ACK_SESSION_KEY, '1');
+    if (window.sessionStorage) {
+      window.sessionStorage.removeItem(GUEST_ACK_SESSION_KEY);
+      if (typeof WELCOME_SHOWN_SESSION_KEY !== 'undefined') {
+        window.sessionStorage.removeItem(WELCOME_SHOWN_SESSION_KEY);
+      }
+    }
   } catch (e) {}
 
-  refreshAppAfterAccountChange(lastSavedLevelIndex || 0, t('acc_logged_out_msg'));
+  refreshAppAfterAccountChange(0);
   closeAccountModal();
+  if (typeof openWelcomeScreen === 'function') {
+    openWelcomeScreen();
+    if (typeof showWelcomeStatus === 'function') {
+      showWelcomeStatus(t('acc_logged_out_msg'), 'ok');
+    }
+  } else {
+    openAccountModal(Object.keys(loadAccountsMap()).length > 0 ? 'login' : 'register');
+    showAccountStatus(t('acc_logged_out_msg'), 'ok');
+  }
   playSound('click');
 }
 
