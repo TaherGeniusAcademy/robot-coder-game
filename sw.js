@@ -1,4 +1,4 @@
-const CACHE_NAME = 'robot-coder-v16';
+const CACHE_NAME = 'robot-coder-v17';
 const APP_ASSETS = [
   './',
   './index.html',
@@ -38,8 +38,28 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
+// استراتيجية Network-First لملفات التطبيق لضمان وصول التحديثات فوراً بدون تعلّق في الكاش القديم
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
+  const url = new URL(event.request.url);
+  const isSameOrigin = url.origin === self.location.origin;
+
+  if (isSameOrigin) {
+    event.respondWith(
+      fetch(event.request, { cache: 'no-cache' })
+        .then((res) => {
+          if (res && res.status === 200) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy)).catch(() => {});
+          }
+          return res;
+        })
+        .catch(() => caches.match(event.request))
+    );
+    return;
+  }
+
+  // للمكتبات الخارجية والصور: Cache-First مع تحديث في الخلفية
   event.respondWith(
     caches.match(event.request).then((cached) => {
       const networkFetch = fetch(event.request)
