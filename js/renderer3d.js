@@ -953,7 +953,7 @@ function trigger3DEffect(kind, r, c) {
   const palette = {
     gem: [0x22d3ee, 0x67e8f9, 0xffffff],
     key: [0xfacc15, 0xfde047, 0xf59e0b],
-    boots: [0x10b981, 0x6ee7b7, 0xfacc15],
+    boots: [0x10b981, 0x34d399, 0xfacc15, 0xffffff],
     portal: [0x818cf8, 0xe879f9, 0x38bdf8],
     switch: [0xa855f7, 0x22c55e, 0xffffff],
     win: [0xfacc15, 0x10b981, 0x38bdf8, 0xf43f5e, 0xa855f7],
@@ -963,23 +963,41 @@ function trigger3DEffect(kind, r, c) {
   const colors = palette[kind];
   if (!colors) return;
 
-  const count = kind === 'win' ? 32 : (kind === 'jump' ? 8 : 16);
+  const isBigPop = kind === 'win' || kind === 'boots' || kind === 'key' || kind === 'gem';
+  const count = kind === 'win' ? 36 : (kind === 'boots' ? 28 : (kind === 'jump' ? 10 : 18));
   for (let i = 0; i < count; i++) {
     const col = colors[i % colors.length];
-    const geo = new THREE.OctahedronGeometry(kind === 'win' ? 0.08 : 0.055, 0);
+    const geo = new THREE.OctahedronGeometry(isBigPop ? 0.085 : 0.06, 0);
     const mat = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 1 });
     const mesh = new THREE.Mesh(geo, mat);
-    mesh.position.set(pos.x, 0.35 + Math.random() * 0.2, pos.z);
-    const ang = Math.random() * Math.PI * 2;
-    const spd = (kind === 'win' ? 2.2 : 1.4) + Math.random() * 1.4;
+    mesh.position.set(pos.x, 0.36 + Math.random() * 0.22, pos.z);
+    const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.35;
+    const spd = (isBigPop ? 2.1 : 1.4) + Math.random() * 1.6;
     r3d.particlesGroup.add(mesh);
     r3d.particles.push({
       mesh,
       vx: Math.cos(ang) * spd,
-      vy: (kind === 'win' ? 2.6 : 1.8) + Math.random() * 1.8,
+      vy: (isBigPop ? 2.5 : 1.8) + Math.random() * 2.0,
       vz: Math.sin(ang) * spd,
       life: 0,
-      maxLife: kind === 'win' ? 1.15 : 0.65,
+      maxLife: kind === 'win' ? 1.2 : (kind === 'boots' ? 0.95 : 0.72),
+      scale: 1,
+    });
+  }
+  if (kind === 'boots' || kind === 'key' || kind === 'gem') {
+    const ringGeo = new THREE.TorusGeometry(0.28, 0.05, 8, 28);
+    const ringMat = new THREE.MeshBasicMaterial({ color: colors[0], transparent: true, opacity: 0.95 });
+    const ring = new THREE.Mesh(ringGeo, ringMat);
+    ring.rotation.x = Math.PI / 2;
+    ring.position.set(pos.x, 0.24, pos.z);
+    r3d.particlesGroup.add(ring);
+    r3d.particles.push({
+      mesh: ring,
+      vx: 0,
+      vy: 1.9,
+      vz: 0,
+      life: 0,
+      maxLife: 0.65,
       scale: 1,
     });
   }
