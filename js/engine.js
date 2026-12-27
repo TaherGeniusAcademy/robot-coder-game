@@ -442,6 +442,7 @@ function renderGrid() {
 
   positionRobotSprite(rows, cols);
   if (typeof sync3DBoard === 'function') sync3DBoard();
+  if (typeof updateRobotPovHud === 'function') updateRobotPovHud();
 }
 
 function positionRobotSprite(rows, cols) {
