@@ -63,8 +63,8 @@
           </button>
         </div>
 
-        <button id="btn-account" data-i18n-title="tt_account" onclick="openAccountModal()" title="تسجيل الدخول أو إنشاء حساب لاعب بالاسم وكلمة السر" class="px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-[11px] sm:text-sm font-extrabold transition flex items-center gap-1 max-w-[140px] sm:max-w-[180px]">
-          <i data-lucide="user-circle-2" class="w-4 h-4 shrink-0"></i>
+        <button id="btn-account" data-i18n-title="tt_account" onclick="openAccountModal()" title="تسجيل الدخول أو إنشاء حساب لاعب بالاسم وكلمة السر" class="px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-[11px] sm:text-sm font-extrabold transition flex items-center gap-1.5 max-w-[155px] sm:max-w-[195px]">
+          <span id="header-player-avatar" class="inline-flex items-center justify-center shrink-0"><i data-lucide="user-circle-2" class="w-4 h-4 shrink-0"></i></span>
           <span id="header-player-name" class="truncate">دخول اللاعب</span>
         </button>
 
@@ -706,6 +706,26 @@
 
         <!-- عرض تسجيل الدخول / إنشاء حساب جديد -->
         <div id="account-auth-view" class="space-y-4">
+          <!-- دخول سحابي عبر Firebase (Google / Email) -->
+          <div class="fb-cloud-only hidden p-3 rounded-2xl bg-sky-50 border border-sky-200 space-y-2">
+            <div class="text-[11px] font-black text-sky-900 inline-flex items-center gap-1.5">
+              <i data-lucide="cloud" class="w-4 h-4 text-sky-600"></i>
+              <span data-i18n="acc_cloud_box_title">Firebase Cloud Sync</span>
+            </div>
+            <button type="button" onclick="handleCloudGoogleLogin()" class="w-full py-2 px-3 rounded-xl bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 text-xs font-black shadow-sm inline-flex items-center justify-center gap-2 transition">
+              <i class="ph-bold ph-google-logo text-rose-500 text-base"></i>
+              <span>Google Sign-In</span>
+            </button>
+            <form onsubmit="event.preventDefault(); handleCloudEmailSubmit('login', 'acc-cloud-email', 'acc-cloud-pass', null, showAccountStatus)" class="space-y-1.5">
+              <input id="acc-cloud-email" type="email" required placeholder="Email" class="w-full px-3 py-1.5 rounded-xl border border-sky-200 bg-white text-xs font-bold" />
+              <input id="acc-cloud-pass" type="password" required minlength="6" placeholder="Password (6+)" class="w-full px-3 py-1.5 rounded-xl border border-sky-200 bg-white text-xs font-bold" />
+              <div class="grid grid-cols-2 gap-1.5">
+                <button type="submit" class="py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-black">Sign In</button>
+                <button type="button" onclick="handleCloudEmailSubmit('register', 'acc-cloud-email', 'acc-cloud-pass', null, showAccountStatus)" class="py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black">Sign Up</button>
+              </div>
+            </form>
+          </div>
+
           <div class="bg-slate-100 p-1 rounded-2xl flex items-center gap-1 border border-slate-200">
             <button id="acc-tab-login" data-i18n="acc_tab_login" type="button" onclick="switchAccountTab('login')" class="flex-1 py-2 rounded-xl text-xs sm:text-sm font-black bg-white text-indigo-700 shadow-sm transition">
               🔑 تسجيل الدخول
@@ -731,7 +751,7 @@
               <label for="login-password" data-i18n="acc_password" class="block text-xs font-extrabold text-slate-700">كلمة السر</label>
               <div class="relative flex items-center">
                 <input id="login-password" type="password" required autocomplete="current-password" placeholder="••••••••" class="w-full px-3 py-2 pl-10 rounded-xl border border-slate-300 text-xs sm:text-sm font-bold focus:outline-none focus:ring-2 focus:ring-indigo-400" />
-                <button type="button" data-i18n-title="tt_show_pass" onclick="togglePasswordVisibility('login-password', this)" class="absolute left-2 text-sm opacity-70 hover:opacity-100" title="إظهار/إخفاء">👁️</button>
+                <button type="button" data-i18n-title="tt_show_pass" onclick="togglePasswordVisibility('login-password', this)" class="absolute left-2 text-slate-500 hover:text-slate-800 inline-flex items-center" title="إظهار/إخفاء"><i data-lucide="eye" class="w-4 h-4"></i></button>
               </div>
             </div>
 
@@ -751,7 +771,7 @@
               <label for="reg-password" data-i18n="acc_password_reg" class="block text-xs font-extrabold text-slate-700">كلمة السر (4 أحرف أو أرقام على الأقل)</label>
               <div class="relative flex items-center">
                 <input id="reg-password" data-i18n-placeholder="ph_reg_pass" type="password" required minlength="4" autocomplete="new-password" placeholder="أدخل كلمة سر" class="w-full px-3 py-2 pl-10 rounded-xl border border-slate-300 text-xs sm:text-sm font-bold focus:outline-none focus:ring-2 focus:ring-emerald-400" />
-                <button type="button" data-i18n-title="tt_show_pass" onclick="togglePasswordVisibility('reg-password', this)" class="absolute left-2 text-sm opacity-70 hover:opacity-100" title="إظهار/إخفاء">👁️</button>
+                <button type="button" data-i18n-title="tt_show_pass" onclick="togglePasswordVisibility('reg-password', this)" class="absolute left-2 text-slate-500 hover:text-slate-800 inline-flex items-center" title="إظهار/إخفاء"><i data-lucide="eye" class="w-4 h-4"></i></button>
               </div>
             </div>
 
@@ -782,13 +802,36 @@
 
         <!-- عرض الملف الشخصي عند تسجيل الدخول -->
         <div id="account-profile-view" class="hidden space-y-4">
-          <div class="flex items-center justify-between gap-2 p-3 rounded-2xl bg-indigo-50/70 border border-indigo-100">
-            <div class="min-w-0">
+          <div class="flex items-center gap-3 p-3 rounded-2xl bg-indigo-50/70 border border-indigo-100">
+            <div id="profile-avatar-preview" class="w-16 h-16 rounded-2xl bg-indigo-600 text-white flex items-center justify-center shadow-md shrink-0 overflow-hidden border-2 border-white"></div>
+            <div class="min-w-0 flex-1">
               <div id="profile-display-name" class="text-base font-black text-slate-900 truncate"></div>
-              <div id="profile-username" dir="ltr" class="text-xs font-mono font-bold text-indigo-700"></div>
+              <div id="profile-username" dir="ltr" class="text-xs font-mono font-bold text-indigo-700 truncate"></div>
+              <div id="profile-type-badge"></div>
               <div id="profile-last-save" class="text-[10px] font-bold text-emerald-700 mt-0.5"></div>
             </div>
-            <span class="text-2xl shrink-0">🤖</span>
+          </div>
+
+          <!-- تغيير صورة الحساب (رفع صورة أو اختيار أيقونة جاهزة) -->
+          <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span data-i18n="avatar_title" class="text-xs font-extrabold text-slate-800 inline-flex items-center gap-1.5">
+                <i data-lucide="camera" class="w-3.5 h-3.5 text-indigo-600"></i>
+                <span>صورة الحساب</span>
+              </span>
+              <div class="flex items-center gap-1.5">
+                <button type="button" onclick="document.getElementById('profile-avatar-input').click()" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-black inline-flex items-center gap-1 transition">
+                  <i data-lucide="upload" class="w-3 h-3"></i>
+                  <span data-i18n="avatar_upload_btn">رفع صورة</span>
+                </button>
+                <button id="btn-avatar-remove" type="button" onclick="clearPlayerAvatar()" class="hidden px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-black inline-flex items-center gap-1 transition">
+                  <i data-lucide="trash-2" class="w-3 h-3"></i>
+                  <span data-i18n="avatar_remove_btn">إزالة</span>
+                </button>
+                <input id="profile-avatar-input" type="file" accept="image/*" onchange="handleAvatarFileUpload(event)" class="hidden" />
+              </div>
+            </div>
+            <div id="profile-avatar-presets" class="flex flex-wrap items-center justify-center gap-1.5 pt-0.5"></div>
           </div>
 
           <div id="profile-stats" class="grid grid-cols-4 gap-1.5 text-center"></div>
@@ -801,8 +844,9 @@
               📤 مشاركة إنجازي
             </button>
           </div>
-          <button data-i18n="acc_logout_btn" type="button" onclick="handleLogoutClick()" class="w-full py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 text-xs font-black transition">
-            🚪 تسجيل الخروج
+          <button type="button" onclick="handleLogoutClick()" class="w-full py-2 px-3 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200 text-xs font-black transition inline-flex items-center justify-center gap-1.5">
+            <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+            <span data-i18n="acc_logout_btn">تسجيل الخروج</span>
           </button>
 
           <!-- تعديل الاسم الظاهر -->
@@ -814,8 +858,16 @@
             </div>
           </div>
 
-          <!-- تغيير كلمة السر -->
-          <form onsubmit="handleChangePasswordSubmit(event)" class="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+          <!-- إعادة تعيين كلمة السر عبر البريد (للحساب السحابي بالبريد فقط) -->
+          <div id="account-cloud-reset-wrap" class="hidden p-3 rounded-2xl bg-sky-50 border border-sky-200 space-y-2">
+            <button type="button" onclick="handleCloudProfilePasswordReset()" class="w-full py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-black inline-flex items-center justify-center gap-1.5">
+              <i data-lucide="mail" class="w-3.5 h-3.5"></i>
+              <span data-i18n="cloud_reset_btn">إرسال رابط إعادة تعيين كلمة السر</span>
+            </button>
+          </div>
+
+          <!-- تغيير كلمة السر (للحساب المحلي فقط) -->
+          <form id="account-local-pass-form" onsubmit="handleChangePasswordSubmit(event)" class="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
             <div data-i18n="acc_change_pass" class="text-xs font-extrabold text-slate-700">🔒 تغيير كلمة السر</div>
             <input id="change-old-pass" data-i18n-placeholder="ph_old_pass" type="password" required placeholder="كلمة السر الحالية" class="w-full px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-bold" />
             <div class="grid grid-cols-2 gap-2">
@@ -841,8 +893,8 @@
             </div>
           </div>
 
-          <!-- حذف الحساب -->
-          <div class="pt-1 border-t border-slate-100">
+          <!-- حذف الحساب (للحساب المحلي فقط) -->
+          <div id="account-local-delete-wrap" class="pt-1 border-t border-slate-100">
             <button data-i18n="acc_delete_link" type="button" onclick="toggleDeleteAccountConfirm(true)" class="text-[11px] font-extrabold text-rose-600 hover:text-rose-800 underline">
               🗑️ حذف هذا الحساب من المتصفح
             </button>
@@ -931,14 +983,22 @@
 
             <!-- حالة وجود جلسة نشطة -->
             <div id="welcome-active-box" class="hidden p-4 rounded-2xl bg-indigo-50 border border-indigo-200 space-y-3 text-center">
+              <div id="welcome-active-avatar" class="flex justify-center"></div>
               <div data-i18n="welcome_active_user" class="text-xs font-bold text-indigo-700">مسجّل الدخول حالياً:</div>
               <div id="welcome-active-name" class="text-xl font-black text-slate-900"></div>
+              <div id="welcome-active-badge" class="flex justify-center"></div>
               <button data-i18n="welcome_enter_btn" type="button" onclick="closeWelcomeScreen()" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-sm shadow transition">
                 🚀 ابدأ المغامرة
               </button>
-              <button data-i18n="welcome_switch_btn" type="button" onclick="switchWelcomeAuthTab('login')" class="w-full py-2 rounded-xl bg-white hover:bg-slate-100 text-indigo-700 border border-indigo-200 text-xs font-black transition">
-                🔄 تبديل الحساب
-              </button>
+              <div class="grid grid-cols-2 gap-2">
+                <button data-i18n="welcome_switch_btn" type="button" onclick="switchWelcomeAuthTab('login')" class="py-2 rounded-xl bg-white hover:bg-slate-100 text-indigo-700 border border-indigo-200 text-xs font-black transition">
+                  🔄 تبديل الحساب
+                </button>
+                <button type="button" onclick="handleWelcomeSignOut()" class="py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-black transition inline-flex items-center justify-center gap-1">
+                  <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+                  <span data-i18n="acc_logout_btn">تسجيل الخروج</span>
+                </button>
+              </div>
             </div>
 
             <!-- تسجيل الدخول السحابي عبر Firebase (Google + بريد إلكتروني) -->
