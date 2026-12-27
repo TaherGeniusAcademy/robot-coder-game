@@ -4,8 +4,7 @@
 function initGame() {
   try {
     // مزامنة أيقونة الصوت ومستواه المحفوظين
-    const sBtn = document.getElementById('btn-sound');
-    if (sBtn) sBtn.textContent = soundEnabled ? '🔊' : '🔇';
+    if (typeof updateSoundButtonIcon === 'function') updateSoundButtonIcon();
     const vRange = document.getElementById('sound-volume-range');
     if (vRange) vRange.value = String(Math.round(soundVolume * 100));
     const vLbl = document.getElementById('sound-volume-label');
@@ -33,7 +32,9 @@ function initGame() {
     updatePlayerHeaderUI();
     if (typeof applyTranslationsToDOM === 'function') applyTranslationsToDOM();
     if (typeof init3DView === 'function') init3DView();
+    if (typeof initFirebaseSync === 'function') initFirebaseSync();
     if (typeof detectAndRecordVisitorCountry === 'function') detectAndRecordVisitorCountry();
+    if (typeof refreshLucideIcons === 'function') refreshLucideIcons();
 
     if (typeof shouldShowWelcomeOnStart === 'function' && shouldShowWelcomeOnStart()) {
       openWelcomeScreen();
