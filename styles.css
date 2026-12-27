@@ -1,0 +1,246 @@
+* {
+  font-family: 'Cairo', system-ui, -apple-system, sans-serif;
+  box-sizing: border-box;
+}
+
+html, body {
+  overflow-x: hidden;
+  max-width: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  background: linear-gradient(135deg, #f0f4ff 0%, #f8fafc 50%, #eef2ff 100%);
+  color: #0f172a;
+  min-height: 100vh;
+}
+
+/* مقبض السحب باللمس للهواتف دون تعطيل تمرير الصفحة */
+.touch-handle {
+  touch-action: none;
+  cursor: grab;
+}
+.touch-handle:active {
+  cursor: grabbing;
+}
+.touch-ghost {
+  position: fixed;
+  z-index: 9999;
+  pointer-events: none;
+  opacity: 0.92;
+  transform: translate(-50%, -50%) scale(1.03);
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.28);
+  max-width: 82vw;
+}
+
+/* تصميم لبنات سكراتش */
+.scratch-block {
+  position: relative;
+  border-radius: 12px;
+  border-bottom: 4px solid rgba(0, 0, 0, 0.22);
+  transition: transform 0.14s ease, box-shadow 0.14s ease, opacity 0.14s ease;
+  user-select: none;
+}
+.scratch-block:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 14px rgba(15, 23, 42, 0.12);
+}
+.scratch-block:active {
+  transform: translateY(1px);
+}
+.scratch-block.dragging {
+  opacity: 0.45;
+  transform: scale(0.97);
+}
+.scratch-block.executing {
+  outline: 3px solid #facc15;
+  box-shadow: 0 0 0 5px rgba(250, 204, 21, 0.4), 0 8px 18px rgba(15, 23, 42, 0.2);
+  transform: scale(1.02);
+  z-index: 15;
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* ألوان فئات اللبنات */
+.cat-motion { background: linear-gradient(135deg, #3b82f6, #2563eb); color: #fff; }
+.cat-logic  { background: linear-gradient(135deg, #10b981, #059669); color: #fff; }
+.cat-action { background: linear-gradient(135deg, #a855f7, #7e22ce); color: #fff; }
+.cat-timing { background: linear-gradient(135deg, #06b6d4, #0284c7); color: #fff; }
+.cat-control { background: linear-gradient(135deg, #f59e0b, #d97706); color: #fff; }
+.cat-func   { background: linear-gradient(135deg, #f43f5e, #e11d48); color: #fff; }
+
+/* مؤشر الإسقاط بين اللبنات */
+.drop-slot {
+  height: 10px;
+  border-radius: 999px;
+  transition: all 0.15s ease;
+  margin: 2px 0;
+}
+.drop-slot.active-drop {
+  height: 30px;
+  background: rgba(99, 102, 241, 0.18);
+  border: 2px dashed #4f46e5;
+  margin: 5px 0;
+}
+
+.container-drop-active {
+  background: rgba(251, 191, 36, 0.22) !important;
+  border-color: #d97706 !important;
+}
+
+/* أثر خطوات الروبوت البصري */
+.path-trail-dot {
+  position: absolute;
+  width: 22%;
+  height: 22%;
+  min-width: 7px;
+  min-height: 7px;
+  border-radius: 999px;
+  background: rgba(79, 70, 229, 0.35);
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.14);
+  pointer-events: none;
+  z-index: 2;
+}
+
+/* تظليل سطر Python النشط أثناء التنفيذ */
+.py-line {
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+.py-line-active {
+  background: rgba(250, 204, 21, 0.25);
+  color: #fef08a;
+  box-shadow: inset 3px 0 0 #facc15;
+  font-weight: 700;
+}
+
+/* حركات الروبوت والعناصر */
+#robot-sprite {
+  transition: top 0.24s cubic-bezier(0.34, 1.56, 0.64, 1),
+              left 0.24s cubic-bezier(0.34, 1.56, 0.64, 1);
+  pointer-events: none;
+}
+#robot-inner {
+  transition: transform 0.22s ease;
+}
+@keyframes robotJump {
+  0%   { transform: translateY(0) scale(1); }
+  45%  { transform: translateY(-28%) scale(1.22); }
+  100% { transform: translateY(0) scale(1); }
+}
+.robot-jumping {
+  animation: robotJump 0.34s ease;
+}
+
+@keyframes floatSlow {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}
+.animate-float {
+  animation: floatSlow 2s ease-in-out infinite;
+}
+
+@keyframes spinSlow {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+.animate-spin-slow {
+  animation: spinSlow 4.5s linear infinite;
+}
+
+@keyframes waitPop {
+  0%   { opacity: 0; transform: translate(-50%, 4px) scale(0.7); }
+  35%  { opacity: 1; transform: translate(-50%, -8px) scale(1.08); }
+  100% { opacity: 0; transform: translate(-50%, -18px) scale(0.95); }
+}
+.wait-bubble {
+  animation: waitPop 0.36s ease forwards;
+}
+
+/* الجسر الدوّار */
+.bridge-bar {
+  transition: transform 0.22s ease;
+}
+
+/* شريط التمرير */
+.custom-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.custom-scroll::-webkit-scrollbar-track {
+  background: #f1f5f9;
+  border-radius: 999px;
+}
+.custom-scroll::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 999px;
+}
+.custom-scroll::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+/* وضع 3D WebGL + بديل CSS 3D Isometric تلقائي (عند عدم توفر الإنترنت أو WebGL) */
+#board-container {
+  transition: background 0.35s ease;
+}
+#board-3d-wrap canvas {
+  border-radius: 12px;
+}
+
+.board-css3d-mode {
+  background: radial-gradient(circle at 30% 20%, #1e3a8a 0%, #0f172a 85%) !important;
+  perspective: 900px;
+}
+.board-css3d-mode #game-board {
+  transform: rotateX(48deg) rotateZ(-22deg) scale(0.84);
+  transform-style: preserve-3d;
+  box-shadow: 0 28px 42px rgba(2, 6, 23, 0.72), 0 12px 0 #1e293b;
+  border-radius: 14px;
+  background: #0f172a;
+  padding: 4px;
+  transition: transform 0.35s ease;
+}
+.board-css3d-mode #game-board > div {
+  transform-style: preserve-3d;
+  box-shadow: 0 4px 0 rgba(15, 23, 42, 0.35);
+}
+.board-css3d-mode #game-board > div.bg-slate-700 {
+  transform: translateZ(16px);
+  box-shadow: 0 16px 0 #334155, 0 20px 16px rgba(0, 0, 0, 0.45);
+}
+.board-css3d-mode #robot-sprite {
+  transform: translateZ(26px) rotateX(-25deg);
+  filter: drop-shadow(0 14px 10px rgba(0, 0, 0, 0.45));
+}
+
+/* مواءمة تلقائية لاتجاه النص LTR (الفرنسية والإنجليزية) */
+html[dir="ltr"] #audio-menu {
+  left: auto;
+  right: 0;
+}
+html[dir="ltr"] #btn-clear-workspace {
+  margin-right: 0;
+  margin-left: auto;
+}
+html[dir="ltr"] #teacher-report-box table {
+  text-align: left;
+}
+html[dir="ltr"] .container-drop-body {
+  margin-right: 0;
+  margin-left: 0.5rem;
+}
+html[dir="ltr"] #login-password,
+html[dir="ltr"] #reg-password {
+  padding-left: 0.75rem;
+  padding-right: 2.5rem;
+}
+html[dir="ltr"] #login-password + button,
+html[dir="ltr"] #reg-password + button {
+  left: auto;
+  right: 0.5rem;
+}
+html[dir="ltr"] .py-line-active {
+  box-shadow: inset -3px 0 0 #facc15;
+}

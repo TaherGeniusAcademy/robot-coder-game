@@ -1,0 +1,833 @@
+/*****************************************************************
+ * الفوز، الأوسمة، الخريطة، عارض Python الحي، ونظام .TBOT / تقارير المعلم
+ *****************************************************************/
+function handleWin() {
+  playSound('win');
+  launchConfetti();
+  if (typeof trigger3DEffect === 'function') trigger3DEffect('win', robot.r, robot.c);
+
+  const used = getTotalProgramBlocks();
+  const par = activeLevelData.par;
+  const optOps = getOptimalOps(activeLevelData);
+  const achievedFast = optOps != null && opsCount <= optOps;
+
+  const achievedPar = used <= par;
+  let stars = 1;
+  if (used <= par + 2 || (optOps != null && opsCount <= optOps + 2)) stars = 2;
+  if (achievedPar || achievedFast) stars = 3;
+
+  if (!isCustomLevelActive) {
+    let stateChanged = false;
+    if (stars > (progress[activeLevelData.id] || 0)) {
+      progress[activeLevelData.id] = stars;
+      stateChanged = true;
+    }
+
+    const prevFast = fastRecords[activeLevelData.id];
+    if (!prevFast || opsCount < prevFast.ops || (achievedFast && !prevFast.achieved)) {
+      fastRecords[activeLevelData.id] = {
+        ops: opsCount,
+        steps: stepCount,
+        checks: checkCount,
+        optimalOps: optOps,
+        achieved: achievedFast || !!(prevFast && prevFast.achieved),
+      };
+      stateChanged = true;
+    }
+
+    const existingSol = savedSolutions[activeLevelData.id];
+    if (!existingSol || stars > existingSol.stars || (stars === existingSol.stars && used <= existingSol.blocksUsed)) {
+      savedSolutions[activeLevelData.id] = {
+        mainBlocks: serializeBlocks(mainBlocks),
+        f1Blocks: serializeBlocks(f1Blocks),
+        f2Blocks: serializeBlocks(f2Blocks),
+        blocksUsed: used,
+        stars,
+        steps: stepCount,
+        checks: checkCount,
+        ops: opsCount,
+        savedAt: new Date().toISOString(),
+      };
+      stateChanged = true;
+      const restoreBtn = document.getElementById('btn-load-saved-solution');
+      if (restoreBtn) {
+        restoreBtn.classList.remove('hidden');
+        restoreBtn.textContent = `📂 طريقتي المحفوظة (${used} لبنات)`;
+      }
+    }
+
+    if (savedDrafts && savedDrafts[activeLevelData.id]) {
+      delete savedDrafts[activeLevelData.id];
+      stateChanged = true;
+    }
+
+    checkAndAwardBadges();
+    if (stateChanged) flushAutoSave({ includeDraft: false });
+    else scheduleAutoSave({ includeDraft: false });
+    renderQuickLevelBar();
+    updateHeaderCounters();
+  }
+
+  let subtitle = '';
+  if (achievedPar && achievedFast) {
+    subtitle = t('win_dual', { par, opt: optOps });
+  } else if (achievedFast) {
+    subtitle = t('win_fast', { par, ops: opsCount });
+  } else if (achievedPar && optOps != null) {
+    subtitle = t('win_par', { par, opt: optOps, ops: opsCount });
+  } else if (achievedPar) {
+    subtitle = t('win_par_noopt', { par });
+  } else {
+    subtitle = t('win_good', { par, opt: optOps != null ? `≤ ${optOps}` : stepCount });
+  }
+  document.getElementById('win-subtitle').textContent = subtitle;
+
+  document.getElementById('win-stars-display').innerHTML =
+    '⭐'.repeat(stars) + '<span class="opacity-25">⭐</span>'.repeat(3 - stars) +
+    (achievedFast ? ' <span class="inline-block text-2xl sm:text-3xl" title="Optimal Efficiency">⚡</span>' : '');
+
+  const whoStr = activeUsername ? ` (${escapeHtml(studentName || activeUsername)})` : '';
+  document.getElementById('win-stats').innerHTML = `
+    <div class="p-1.5 rounded-xl bg-white border border-slate-200/80">
+      <div class="text-[10px] text-slate-500">${t('win_stat_blocks')}</div>
+      <div class="text-sm font-black text-indigo-700">${used} <span class="text-[10px] text-emerald-600">${t('win_stat_opt_blocks', { par })}</span></div>
+    </div>
+    <div class="p-1.5 rounded-xl ${achievedFast ? 'bg-amber-50 border-amber-300' : 'bg-white border-slate-200/80'} border">
+      <div class="text-[10px] text-slate-500">${t('win_stat_ops')}</div>
+      <div class="text-sm font-black ${achievedFast ? 'text-amber-600' : 'text-slate-700'}">${opsCount} ${optOps != null ? `<span class="text-[10px] text-emerald-600">${t('win_stat_opt_ops', { opt: optOps })}</span>` : ''} ${achievedFast ? '⚡' : ''}</div>
+    </div>
+    <div class="col-span-2 text-[11px] text-slate-600 pt-1 border-t border-slate-200/70">
+      ${t('win_stat_detail', { steps: stepCount, checks: checkCount, ops: opsCount })}
+    </div>
+    <div class="col-span-2 text-[10px] text-slate-500">
+      ${t('win_stat_rule', { par, opt: optOps != null ? optOps : stepCount })}
+    </div>
+    ${!isCustomLevelActive ? `<div class="col-span-2 text-[11px] text-emerald-700 font-extrabold">${t('win_autosaved', { who: whoStr })}</div>` : ''}
+  `;
+
+  const nextBtn = document.getElementById('btn-next-level');
+  nextBtn.textContent = isCustomLevelActive
+    ? t('win_back_editor')
+    : currentLevelIndex >= LEVELS.length - 1
+      ? t('win_all_done')
+      : t('win_next');
+
+  document.getElementById('win-modal').classList.remove('hidden');
+}
+
+function closeWinModalAndReplay() {
+  document.getElementById('win-modal').classList.add('hidden');
+  resetBoardState();
+}
+
+function goNextLevel() {
+  document.getElementById('win-modal').classList.add('hidden');
+  if (isCustomLevelActive) {
+    setMode('editor');
+  } else if (currentLevelIndex < LEVELS.length - 1) {
+    loadLevel(currentLevelIndex + 1);
+  } else {
+    openLevelMap();
+  }
+}
+
+function awardBadge(id) {
+  if (!earnedBadges.includes(id)) {
+    earnedBadges.push(id);
+    flushAutoSave({ includeDraft: false });
+    updateHeaderCounters();
+  }
+}
+
+function checkAndAwardBadges() {
+  const done = (id) => (progress[id] || 0) > 0;
+  const rangeDone = (a, b) => {
+    for (let i = a; i <= b; i++) if (!done(i)) return false;
+    return true;
+  };
+  const threeStarCount = Object.values(progress).filter((s) => s >= 3).length;
+  const fastCount = Object.values(fastRecords).filter((r) => r && r.achieved).length;
+
+  const checks = {
+    first_win: Object.keys(progress).length >= 1,
+    starter_hero: rangeDone(1, 5),
+    loop_master: rangeDone(6, 10),
+    gem_hunter: rangeDone(11, 15),
+    ai_mind: rangeDone(16, 20),
+    portal_walker: rangeDone(21, 25),
+    func_master: rangeDone(26, 30),
+    time_lord: rangeDone(31, 35),
+    editor_creator: savedCustomLevels.length > 0 || earnedBadges.includes('editor_creator'),
+    speed_demon: fastCount >= 10,
+    perfectionist: threeStarCount >= 15,
+    grand_master: rangeDone(36, 40),
+  };
+
+  let changed = false;
+  Object.entries(checks).forEach(([id, ok]) => {
+    if (ok && !earnedBadges.includes(id)) {
+      earnedBadges.push(id);
+      changed = true;
+    }
+  });
+  if (changed) flushAutoSave({ includeDraft: false });
+}
+
+function openLevelMap() {
+  const content = document.getElementById('level-map-content');
+  content.innerHTML = '';
+
+  WORLDS.forEach((w) => {
+    const wLevels = LEVELS.filter((l) => l.world === w.id);
+    const wStars = wLevels.reduce((sum, l) => sum + (progress[l.id] || 0), 0);
+
+    const card = document.createElement('div');
+    card.className = 'rounded-2xl border border-slate-200 overflow-hidden bg-slate-50/50';
+    card.innerHTML = `
+      <div class="bg-gradient-to-l ${w.color} text-white px-3.5 sm:px-4 py-2 sm:py-2.5 flex items-center justify-between gap-2">
+        <div class="font-black text-xs sm:text-base">${w.icon} ${getWorldName(w)}</div>
+        <div class="text-[11px] sm:text-xs font-extrabold bg-black/20 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-lg shrink-0">⭐ ${wStars}/${wLevels.length * 3}</div>
+      </div>
+      <div class="p-2.5 sm:p-3 grid grid-cols-2 sm:grid-cols-5 gap-2"></div>
+    `;
+    const gridEl = card.querySelector('.grid');
+
+    wLevels.forEach((lvl) => {
+      const stars = progress[lvl.id] || 0;
+      const isFast = !!(fastRecords[lvl.id] && fastRecords[lvl.id].achieved);
+      const btn = document.createElement('button');
+      btn.className = `p-2.5 rounded-xl border text-right transition hover:shadow-sm ${
+        !isCustomLevelActive && LEVELS[currentLevelIndex].id === lvl.id
+          ? 'bg-indigo-50 border-indigo-400 ring-2 ring-indigo-200'
+          : 'bg-white border-slate-200 hover:border-indigo-300'
+      }`;
+      btn.onclick = () => {
+        document.getElementById('level-map-modal').classList.add('hidden');
+        setMode('play');
+        loadLevel(lvl.id - 1);
+      };
+      btn.innerHTML = `
+        <div class="flex items-center justify-between text-xs font-black text-slate-800">
+          <span>#${lvl.id}</span>
+          <span class="text-[11px]">${stars > 0 ? '⭐'.repeat(stars) : '☆☆☆'}${isFast ? '⚡' : ''}</span>
+        </div>
+        <div class="text-[11px] font-bold text-slate-600 truncate mt-1">${getLevelText(lvl).title}</div>
+        <div class="flex items-center justify-between text-[10px] mt-0.5">
+          <span class="text-emerald-600 font-bold">${t('map_blocks_par', { par: lvl.par })}</span>
+          ${savedSolutions[lvl.id] ? `<span class="text-indigo-600 font-extrabold">${t('map_saved')}</span>` : ''}
+        </div>
+      `;
+      gridEl.appendChild(btn);
+    });
+
+    content.appendChild(card);
+  });
+
+  document.getElementById('level-map-modal').classList.remove('hidden');
+}
+
+// --- ترجمة Python مع خريطة أرقام الأسطر للمزامنة الحية ---
+function blocksToPythonLines(blocks, indent = 0, lines = [], lineMap = {}) {
+  const pad = '    '.repeat(indent);
+  if (!blocks || blocks.length === 0) {
+    lines.push({ text: `${pad}pass`, blockId: null });
+    return;
+  }
+  for (const b of blocks) {
+    const startLine = lines.length;
+    if (b.type === 'move_forward') lines.push({ text: `${pad}robot.move_forward()`, blockId: b.id });
+    else if (b.type === 'turn_left') lines.push({ text: `${pad}robot.turn_left()`, blockId: b.id });
+    else if (b.type === 'turn_right') lines.push({ text: `${pad}robot.turn_right()`, blockId: b.id });
+    else if (b.type === 'jump_forward') lines.push({ text: `${pad}robot.jump_forward()`, blockId: b.id });
+    else if (b.type === 'toggle_switch') lines.push({ text: `${pad}robot.toggle_switch()`, blockId: b.id });
+    else if (b.type === 'wait') lines.push({ text: `${pad}robot.wait()`, blockId: b.id });
+    else if (b.type === 'wait_until_open') lines.push({ text: `${pad}robot.wait_until_open()`, blockId: b.id });
+    else if (b.type === 'move_if_possible') {
+      lines.push({ text: `${pad}if robot.path_open():`, blockId: b.id });
+      lines.push({ text: `${pad}    robot.move_forward()`, blockId: b.id });
+    } else if (b.type === 'if_blocked_right') {
+      lines.push({ text: `${pad}if robot.is_blocked():`, blockId: b.id });
+      lines.push({ text: `${pad}    robot.turn_right()`, blockId: b.id });
+    } else if (b.type === 'if_blocked_left') {
+      lines.push({ text: `${pad}if robot.is_blocked():`, blockId: b.id });
+      lines.push({ text: `${pad}    robot.turn_left()`, blockId: b.id });
+    } else if (b.type === 'if_pit_jump') {
+      lines.push({ text: `${pad}if robot.pit_ahead() and robot.can_jump():`, blockId: b.id });
+      lines.push({ text: `${pad}    robot.jump_forward()`, blockId: b.id });
+    } else if (b.type === 'call_f1') {
+      lines.push({ text: `${pad}f1()`, blockId: b.id });
+    } else if (b.type === 'call_f2') {
+      lines.push({ text: `${pad}f2()`, blockId: b.id });
+    } else if (b.type === 'repeat') {
+      lines.push({ text: `${pad}for _ in range(${b.count || 3}):`, blockId: b.id });
+      blocksToPythonLines(b.children, indent + 1, lines, lineMap);
+    } else if (b.type === 'repeat_until_goal') {
+      lines.push({ text: `${pad}while not robot.at_goal():`, blockId: b.id });
+      blocksToPythonLines(b.children, indent + 1, lines, lineMap);
+    } else if (b.type === 'if_cond') {
+      lines.push({ text: `${pad}if robot.check("${b.condition}"):`, blockId: b.id });
+      blocksToPythonLines(b.children, indent + 1, lines, lineMap);
+    } else if (b.type === 'if_else') {
+      lines.push({ text: `${pad}if robot.check("${b.condition}"):`, blockId: b.id });
+      blocksToPythonLines(b.children, indent + 1, lines, lineMap);
+      lines.push({ text: `${pad}else:`, blockId: b.id });
+      blocksToPythonLines(b.elseChildren, indent + 1, lines, lineMap);
+    }
+    if (b.id) lineMap[b.id] = startLine;
+  }
+}
+
+function buildPythonProgram() {
+  const lines = [{ text: t('py_comment'), blockId: null }];
+  const lineMap = {};
+  if (f1Blocks.length > 0) {
+    lines.push({ text: '', blockId: null });
+    lines.push({ text: 'def f1():', blockId: null });
+    blocksToPythonLines(f1Blocks, 1, lines, lineMap);
+  }
+  if (f2Blocks.length > 0) {
+    lines.push({ text: '', blockId: null });
+    lines.push({ text: 'def f2():', blockId: null });
+    blocksToPythonLines(f2Blocks, 1, lines, lineMap);
+  }
+  lines.push({ text: '', blockId: null });
+  lines.push({ text: 'def main():', blockId: null });
+  blocksToPythonLines(mainBlocks, 1, lines, lineMap);
+  lines.push({ text: '', blockId: null });
+  lines.push({ text: 'main()', blockId: null });
+
+  return { lines, lineMap, text: lines.map((l) => l.text).join('\n') };
+}
+
+function renderPythonInto(el, prefix) {
+  if (!el) return;
+  const { lines, lineMap } = buildPythonProgram();
+  currentPythonLineMap = lineMap;
+  el.innerHTML = lines.map((l, idx) =>
+    `<div id="${prefix}-line-${idx}" class="py-line px-2 rounded flex gap-3 ${l.blockId ? '' : 'opacity-80'}">` +
+    `<span class="text-slate-600 select-none w-5 text-right shrink-0">${idx + 1}</span>` +
+    `<span class="whitespace-pre">${escapeHtml(l.text || ' ')}</span></div>`
+  ).join('');
+  highlightPythonLineForBlock(currentExecutingBlockId);
+}
+
+function toggleLivePythonPanel() {
+  livePythonOpen = !livePythonOpen;
+  const panel = document.getElementById('live-python-panel');
+  const btn = document.getElementById('btn-live-python');
+  if (panel) panel.classList.toggle('hidden', !livePythonOpen);
+  if (btn) {
+    btn.className = livePythonOpen
+      ? 'px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-xl bg-emerald-600 text-white text-[11px] sm:text-sm font-extrabold transition'
+      : 'px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-emerald-300 text-[11px] sm:text-sm font-extrabold transition';
+  }
+  if (livePythonOpen) renderLivePython();
+  playSound('click');
+}
+
+function renderLivePython() {
+  if (livePythonOpen) {
+    renderPythonInto(document.getElementById('live-python-code'), 'lpy');
+  }
+  const modal = document.getElementById('python-modal');
+  if (modal && !modal.classList.contains('hidden')) {
+    renderPythonInto(document.getElementById('python-code-output'), 'mpy');
+  }
+}
+
+function highlightPythonLineForBlock(blockId) {
+  document.querySelectorAll('.py-line-active').forEach((el) => el.classList.remove('py-line-active'));
+  if (!blockId) return;
+  const lineIdx = currentPythonLineMap[blockId];
+  if (lineIdx === undefined) return;
+  ['lpy', 'mpy'].forEach((prefix) => {
+    const lineEl = document.getElementById(`${prefix}-line-${lineIdx}`);
+    if (lineEl) {
+      lineEl.classList.add('py-line-active');
+      lineEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+  });
+}
+
+function openPythonModal() {
+  renderPythonInto(document.getElementById('python-code-output'), 'mpy');
+  document.getElementById('python-modal').classList.remove('hidden');
+}
+
+async function copyPythonCode(btnId = 'btn-copy-python') {
+  const { text } = buildPythonProgram();
+  const btn = document.getElementById(btnId);
+  const ok = await copyTextSafe(text);
+  if (btn) {
+    const prev = btn.textContent;
+    btn.textContent = ok ? t('btn_copied') : t('btn_copy_fail');
+    setTimeout(() => { btn.textContent = prev; }, 1500);
+  }
+  playSound('click');
+}
+
+function openBadgesModal() {
+  const list = document.getElementById('badges-list');
+  list.innerHTML = '';
+  BADGES_DEF.forEach((b) => {
+    const unlocked = earnedBadges.includes(b.id);
+    const bt = getBadgeText(b);
+    const el = document.createElement('div');
+    el.className = `p-3.5 rounded-2xl border flex items-center gap-3 ${
+      unlocked ? 'bg-amber-50 border-amber-300' : 'bg-slate-50 border-slate-200 opacity-60'
+    }`;
+    el.innerHTML = `
+      <div class="text-3xl ${unlocked ? '' : 'grayscale'}">${b.icon}</div>
+      <div>
+        <div class="font-black text-sm text-slate-900">${bt.title} ${unlocked ? '✅' : '🔒'}</div>
+        <div class="text-xs text-slate-600 font-semibold">${bt.desc}</div>
+      </div>
+    `;
+    list.appendChild(el);
+  });
+  document.getElementById('badges-modal').classList.remove('hidden');
+}
+
+/*****************************************************************
+ * نظام حفظ واسترداد .TBOT (اسم الطالب + دمج/استبدال + تقارير المعلم)
+ *****************************************************************/
+function openTbotModal() {
+  document.getElementById('tbot-status-msg').classList.add('hidden');
+  document.getElementById('tbot-merge-box').classList.add('hidden');
+  pendingTbotImport = null;
+  const nameInp = document.getElementById('tbot-student-name');
+  if (nameInp) nameInp.value = studentName || '';
+  const fileInp = document.getElementById('tbot-filename-input');
+  if (fileInp && (!fileInp.value || fileInp.value === 'robot_progress') && studentName) {
+    fileInp.value = `تقدم_${sanitizeFileName(studentName, 'player')}`;
+  }
+  renderTbotModalContent();
+  document.getElementById('tbot-modal').classList.remove('hidden');
+  playSound('click');
+}
+
+function saveStudentName(val) {
+  studentName = String(val || '').trim();
+  if (activeUsername) {
+    const accounts = loadAccountsMap();
+    if (accounts[activeUsername] && studentName) {
+      accounts[activeUsername].displayName = studentName;
+      saveAccountsMap(accounts);
+    }
+  }
+  updatePlayerHeaderUI();
+  scheduleAutoSave({ includeDraft: false });
+}
+
+function showTbotStatus(message, type = 'ok') {
+  const box = document.getElementById('tbot-status-msg');
+  box.classList.remove(
+    'hidden',
+    'bg-emerald-50', 'text-emerald-800', 'border-emerald-200',
+    'bg-rose-50', 'text-rose-800', 'border-rose-200',
+    'bg-amber-50', 'text-amber-800', 'border-amber-200'
+  );
+  if (type === 'error') box.classList.add('bg-rose-50', 'text-rose-800', 'border-rose-200');
+  else if (type === 'warn') box.classList.add('bg-amber-50', 'text-amber-800', 'border-amber-200');
+  else box.classList.add('bg-emerald-50', 'text-emerald-800', 'border-emerald-200');
+  box.textContent = message;
+}
+
+function renderTbotModalContent() {
+  const completedIds = LEVELS.filter((l) => (progress[l.id] || 0) > 0).map((l) => l.id);
+  const totalStars = Object.values(progress).reduce((a, b) => a + (Number(b) || 0), 0);
+  const totalFast = Object.values(fastRecords).filter((r) => r && r.achieved).length;
+  const solutionsCount = Object.keys(savedSolutions).filter((id) => savedSolutions[id]).length;
+  const resumeIdx = getNextResumeLevelIndex();
+  const resumeLvl = LEVELS[resumeIdx];
+
+  document.getElementById('tbot-stats').innerHTML = `
+    <div class="bg-slate-50 rounded-xl p-2 border border-slate-200">
+      <div class="text-[10px] text-slate-500 font-bold">${t('tbot_stat_done')}</div>
+      <div class="text-sm font-black text-indigo-700">${completedIds.length} / ${LEVELS.length}</div>
+    </div>
+    <div class="bg-slate-50 rounded-xl p-2 border border-slate-200">
+      <div class="text-[10px] text-slate-500 font-bold">${t('tbot_stat_fast')}</div>
+      <div class="text-sm font-black text-amber-600">⚡ ${totalFast}/${LEVELS.length}</div>
+    </div>
+    <div class="bg-slate-50 rounded-xl p-2 border border-slate-200">
+      <div class="text-[10px] text-slate-500 font-bold">${t('tbot_stat_stars')}</div>
+      <div class="text-sm font-black text-amber-600">⭐ ${totalStars}/${LEVELS.length * 3}</div>
+    </div>
+    <div class="bg-slate-50 rounded-xl p-2 border border-slate-200">
+      <div class="text-[10px] text-slate-500 font-bold">${t('tbot_stat_resume')}</div>
+      <div class="text-sm font-black text-slate-800">#${resumeLvl.id} (${solutionsCount} 💾)</div>
+    </div>
+  `;
+
+  document.getElementById('tbot-solutions-count').textContent = `${completedIds.length}`;
+  const listEl = document.getElementById('tbot-solutions-list');
+  listEl.innerHTML = '';
+
+  if (completedIds.length === 0) {
+    listEl.innerHTML = `
+      <div class="text-center py-6 px-3 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-500">
+        ${t('tbot_empty_sols')}
+      </div>
+    `;
+    return;
+  }
+
+  completedIds.forEach((lvlId) => {
+    const lvl = LEVELS.find((l) => l.id === lvlId);
+    if (!lvl) return;
+    const stars = progress[lvlId] || 0;
+    const sol = savedSolutions[lvlId];
+    const row = document.createElement('div');
+    row.className = 'flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs';
+    row.innerHTML = `
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="px-2 py-0.5 rounded-lg bg-indigo-100 text-indigo-800 font-black">#${lvl.id}</span>
+        <span class="font-extrabold text-slate-800 truncate">${getLevelText(lvl).title}</span>
+        <span class="text-[11px]">${'⭐'.repeat(stars)}</span>
+        ${sol ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-extrabold">${sol.blocksUsed} 🧩</span>` : ''}
+      </div>
+      <button class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-[11px] transition shrink-0">
+        ${t('tbot_open_sol')}
+      </button>
+    `;
+    row.querySelector('button').onclick = () => openLevelWithSavedSolution(lvlId - 1);
+    listEl.appendChild(row);
+  });
+}
+
+function openLevelWithSavedSolution(levelIndex) {
+  document.getElementById('tbot-modal').classList.add('hidden');
+  setMode('play');
+  loadLevel(levelIndex, { loadSaved: true });
+  playSound('click');
+}
+
+function exportTbotFile() {
+  try {
+    const rawName = (document.getElementById('tbot-filename-input').value || 'robot_progress').trim();
+    const sName = (document.getElementById('tbot-student-name').value || studentName || '').trim();
+    saveStudentName(sName);
+    const safeName = sanitizeFileName(rawName.replace(/\.tbot$/i, ''), 'robot_progress');
+    const fileName = `${safeName}.TBOT`;
+    const includeCustomEl = document.getElementById('tbot-include-custom');
+    const includeCustom = includeCustomEl ? !!includeCustomEl.checked : true;
+
+    const resumeLevelIndex = getNextResumeLevelIndex();
+    const hasDraftOnUncompleted = !isCustomLevelActive &&
+      !(progress[LEVELS[currentLevelIndex].id] > 0) &&
+      (mainBlocks.length > 0 || f1Blocks.length > 0 || f2Blocks.length > 0);
+
+    const payload = {
+      format: 'TBOT_SAVE',
+      version: 3,
+      app: 'مغامرة الروبوت المبرمج',
+      studentName: sName || 'غير محدد',
+      username: activeUsername || undefined,
+      savedAt: new Date().toISOString(),
+      progress: { ...progress },
+      fastRecords: { ...fastRecords },
+      solutions: savedSolutions,
+      earnedBadges: [...earnedBadges],
+      currentLevelIndex: isCustomLevelActive ? resumeLevelIndex : currentLevelIndex,
+      resumeLevelIndex: hasDraftOnUncompleted ? currentLevelIndex : resumeLevelIndex,
+      currentDraft: hasDraftOnUncompleted ? {
+        levelId: LEVELS[currentLevelIndex].id,
+        mainBlocks: serializeBlocks(mainBlocks),
+        f1Blocks: serializeBlocks(f1Blocks),
+        f2Blocks: serializeBlocks(f2Blocks),
+      } : null,
+    };
+    if (includeCustom) {
+      payload.customLevels = savedCustomLevels || [];
+    }
+
+    const jsonStr = JSON.stringify(payload, null, 2);
+    downloadBlobFile(jsonStr, fileName, 'application/octet-stream');
+
+    playSound('win');
+    const customMsg = includeCustom && Array.isArray(payload.customLevels) && payload.customLevels.length > 0 ? ` (+ ${payload.customLevels.length} مرحلة مصممة)` : '';
+    showTbotStatus(`✅ تم حفظ التقدم وطرق الحل${customMsg} بنجاح في الملف: ${fileName}`, 'ok');
+  } catch (err) {
+    console.error('Export TBOT error:', err);
+    playSound('error');
+    showTbotStatus('حدث خطأ أثناء إنشاء ملف .TBOT، حاول مجدداً.', 'error');
+  }
+}
+
+function setupTbotDropzone() {
+  const dz = document.getElementById('tbot-dropzone');
+  if (!dz) return;
+  dz.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    dz.classList.add('bg-indigo-100', 'border-indigo-500');
+  });
+  dz.addEventListener('dragleave', () => {
+    dz.classList.remove('bg-indigo-100', 'border-indigo-500');
+  });
+  dz.addEventListener('drop', (e) => {
+    e.preventDefault();
+    dz.classList.remove('bg-indigo-100', 'border-indigo-500');
+    const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    if (file) processTbotFile(file);
+  });
+}
+
+function handleTbotFileInput(event) {
+  const file = event.target && event.target.files && event.target.files[0];
+  if (file) processTbotFile(file);
+  event.target.value = '';
+}
+
+function parseTbotObject(data) {
+  const restoredProgress = {};
+  if (data.progress && typeof data.progress === 'object') {
+    Object.entries(data.progress).forEach(([k, v]) => {
+      const lvlNum = Number(k);
+      const starsNum = Math.max(0, Math.min(3, Number(v) || 0));
+      if (lvlNum >= 1 && lvlNum <= LEVELS.length && starsNum > 0) {
+        restoredProgress[lvlNum] = starsNum;
+      }
+    });
+  }
+  const restoredSolutions = {};
+  if (data.solutions && typeof data.solutions === 'object') {
+    Object.entries(data.solutions).forEach(([k, sol]) => {
+      const lvlNum = Number(k);
+      if (lvlNum >= 1 && lvlNum <= LEVELS.length && sol && typeof sol === 'object') {
+        const cleanMain = serializeBlocks(sol.mainBlocks || []);
+        const cleanF1 = serializeBlocks(sol.f1Blocks || []);
+        const cleanF2 = serializeBlocks(sol.f2Blocks || []);
+        restoredSolutions[lvlNum] = {
+          mainBlocks: cleanMain,
+          f1Blocks: cleanF1,
+          f2Blocks: cleanF2,
+          blocksUsed: Number(sol.blocksUsed) || (
+            countBlocksRecursive(cleanMain) + countBlocksRecursive(cleanF1) + countBlocksRecursive(cleanF2)
+          ),
+          stars: Math.max(1, Math.min(3, Number(sol.stars) || restoredProgress[lvlNum] || 1)),
+          steps: Number(sol.steps) || 0,
+          checks: Number(sol.checks) || 0,
+          ops: Number(sol.ops) || (Number(sol.steps) || 0) + (Number(sol.checks) || 0),
+          savedAt: sol.savedAt || new Date().toISOString(),
+        };
+      }
+    });
+  }
+  const restoredFast = {};
+  if (data.fastRecords && typeof data.fastRecords === 'object') {
+    Object.entries(data.fastRecords).forEach(([k, rec]) => {
+      const lvlNum = Number(k);
+      if (lvlNum >= 1 && lvlNum <= LEVELS.length && rec && typeof rec === 'object') {
+        restoredFast[lvlNum] = {
+          ops: Number(rec.ops) || 0,
+          steps: Number(rec.steps) || 0,
+          checks: Number(rec.checks) || 0,
+          optimalOps: rec.optimalOps != null ? Number(rec.optimalOps) : null,
+          achieved: !!rec.achieved,
+        };
+      }
+    });
+  }
+  const validBadgeIds = new Set(BADGES_DEF.map((b) => b.id));
+  const restoredBadges = Array.isArray(data.earnedBadges)
+    ? data.earnedBadges.filter((id) => validBadgeIds.has(id))
+    : [];
+  const restoredCustomLevels = Array.isArray(data.customLevels)
+    ? data.customLevels.map((lvl, idx) => sanitizeCustomLevel(lvl, `مرحلة مستوردة ${idx + 1}`)).filter(Boolean)
+    : [];
+  return { restoredProgress, restoredFast, restoredSolutions, restoredBadges, restoredCustomLevels };
+}
+
+function processTbotFile(file) {
+  if (!file.name.toLowerCase().endsWith('.tbot')) {
+    playSound('error');
+    showTbotStatus('⚠️ يرجى اختيار ملف ينتهي بالامتداد .TBOT فقط.', 'warn');
+    return;
+  }
+
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const parsed = JSON.parse(String(reader.result || ''));
+      if (!parsed || (parsed.format !== 'TBOT_SAVE' && typeof parsed.progress !== 'object')) {
+        throw new Error('تنسيق غير صالح');
+      }
+      if (Object.keys(progress).length > 0 || (savedCustomLevels && savedCustomLevels.length > 0)) {
+        pendingTbotImport = { data: parsed, fileName: file.name };
+        const info = parseTbotObject(parsed);
+        const box = document.getElementById('tbot-merge-box');
+        const txt = document.getElementById('tbot-merge-text');
+        const sName = parsed.studentName ? ` (${parsed.studentName})` : '';
+        const customInfo = info.restoredCustomLevels.length > 0 ? ` و${info.restoredCustomLevels.length} مرحلة مصممة` : '';
+        txt.textContent = `الملف "${file.name}"${sName} يحتوي على ${Object.keys(info.restoredProgress).length} مرحلة مكتملة${customInfo}. هل تريد دمجه مع تقدمك الحالي (الاحتفاظ بالأفضل) أم استبداله بالكامل؟`;
+        box.classList.remove('hidden');
+        playSound('click');
+      } else {
+        applyTbotData(parsed, file.name, 'replace');
+      }
+    } catch (err) {
+      console.error('Import TBOT error:', err);
+      playSound('error');
+      showTbotStatus('❌ تعذر قراءة الملف — تأكد أنه ملف .TBOT سليم تم تصديره من اللعبة.', 'error');
+    }
+  };
+  reader.onerror = () => {
+    playSound('error');
+    showTbotStatus('❌ حدث خطأ أثناء قراءة الملف من الحاسوب.', 'error');
+  };
+  reader.readAsText(file, 'utf-8');
+}
+
+function confirmTbotImport(mode) {
+  if (!pendingTbotImport) return;
+  const { data, fileName } = pendingTbotImport;
+  pendingTbotImport = null;
+  document.getElementById('tbot-merge-box').classList.add('hidden');
+  applyTbotData(data, fileName, mode);
+}
+
+function cancelTbotImport() {
+  pendingTbotImport = null;
+  document.getElementById('tbot-merge-box').classList.add('hidden');
+}
+
+function applyTbotData(data, fileName, mode = 'replace') {
+  const { restoredProgress, restoredFast, restoredSolutions, restoredBadges, restoredCustomLevels } = parseTbotObject(data);
+
+  if (mode === 'merge') {
+    Object.entries(restoredProgress).forEach(([k, stars]) => {
+      if (stars > (progress[k] || 0)) progress[k] = stars;
+    });
+    Object.entries(restoredFast).forEach(([k, rec]) => {
+      const cur = fastRecords[k];
+      if (!cur || (rec.achieved && !cur.achieved) || (rec.ops > 0 && rec.ops < cur.ops)) {
+        fastRecords[k] = rec;
+      }
+    });
+    Object.entries(restoredSolutions).forEach(([k, sol]) => {
+      const cur = savedSolutions[k];
+      if (!cur || sol.stars > cur.stars || (sol.stars === cur.stars && sol.blocksUsed < cur.blocksUsed)) {
+        savedSolutions[k] = sol;
+      }
+    });
+    restoredBadges.forEach((b) => {
+      if (!earnedBadges.includes(b)) earnedBadges.push(b);
+    });
+    if (restoredCustomLevels.length > 0) {
+      mergeCustomLevelsIntoLibrary(restoredCustomLevels);
+    }
+  } else {
+    progress = restoredProgress;
+    fastRecords = restoredFast;
+    savedSolutions = restoredSolutions;
+    earnedBadges = restoredBadges;
+    if (Array.isArray(data.customLevels)) {
+      savedCustomLevels = restoredCustomLevels.slice(0, 100);
+    }
+  }
+
+  // لا نغيّر اسم الحساب المسجّل عند استيراد ملف طالب آخر
+  if (!activeUsername && data.studentName && data.studentName !== 'غير محدد') {
+    saveStudentName(data.studentName);
+  }
+
+  checkAndAwardBadges();
+  flushAutoSave({ includeDraft: false });
+
+  let targetIdx = getNextResumeLevelIndex();
+  let draftToLoad = null;
+
+  if (data.currentDraft && data.currentDraft.levelId >= 1 && data.currentDraft.levelId <= LEVELS.length) {
+    targetIdx = data.currentDraft.levelId - 1;
+    draftToLoad = {
+      mainBlocks: data.currentDraft.mainBlocks || [],
+      f1Blocks: data.currentDraft.f1Blocks || [],
+      f2Blocks: data.currentDraft.f2Blocks || [],
+    };
+  } else if (typeof data.resumeLevelIndex === 'number' && data.resumeLevelIndex >= 0 && data.resumeLevelIndex < LEVELS.length) {
+    targetIdx = data.resumeLevelIndex;
+  }
+
+  const completedCount = Object.keys(progress).length;
+  const savedSolCount = Object.keys(savedSolutions).length;
+  const actionLabel = mode === 'merge' ? 'دمج' : 'استرداد';
+
+  setMode('play');
+  renderSavedCustomLevelsList();
+  updateHeaderCounters();
+  updatePlayerHeaderUI();
+  renderTbotModalContent();
+
+  const customNote = restoredCustomLevels.length > 0 ? ` + ${restoredCustomLevels.length} مرحلة مصممة` : '';
+  const resumeMsg = `✅ تم ${actionLabel} الملف (${fileName}) بنجاح! المراحل المكتملة: ${completedCount} (مع ${savedSolCount} طريقة محفوظة${customNote}) — يمكنك المتابعة الآن من المرحلة ${targetIdx + 1}.`;
+  loadLevel(targetIdx, {
+    customBlocks: draftToLoad,
+    loadSaved: true,
+    feedbackMsg: resumeMsg,
+    feedbackType: 'ok',
+  });
+
+  document.getElementById('tbot-modal').classList.add('hidden');
+  playSound('win');
+}
+
+// --- تقرير المعلم / مقارنة عدة ملفات .TBOT ---
+async function handleTeacherFilesInput(event) {
+  const files = Array.from((event.target && event.target.files) || []);
+  event.target.value = '';
+  if (files.length === 0) return;
+
+  const rows = [];
+  for (const file of files) {
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      if (!parsed || (parsed.format !== 'TBOT_SAVE' && typeof parsed.progress !== 'object')) continue;
+      const { restoredProgress, restoredFast, restoredSolutions, restoredBadges } = parseTbotObject(parsed);
+      const completed = Object.keys(restoredProgress).length;
+      const stars = Object.values(restoredProgress).reduce((a, b) => a + b, 0);
+      const fastCount = Object.values(restoredFast).filter((r) => r && r.achieved).length;
+      const threeStars = Object.values(restoredProgress).filter((s) => s >= 3).length;
+      rows.push({
+        name: parsed.studentName && parsed.studentName !== 'غير محدد' ? parsed.studentName : file.name.replace(/\.tbot$/i, ''),
+        fileName: file.name,
+        completed,
+        stars,
+        fastCount,
+        threeStars,
+        solutions: Object.keys(restoredSolutions).length,
+        badges: restoredBadges.length,
+        savedAt: parsed.savedAt ? new Date(parsed.savedAt).toLocaleDateString('ar') : '—',
+      });
+    } catch (e) {}
+  }
+
+  rows.sort((a, b) => b.stars - a.stars || b.fastCount - a.fastCount || b.completed - a.completed);
+  const box = document.getElementById('teacher-report-box');
+  const tbody = document.getElementById('teacher-report-body');
+  if (!box || !tbody) return;
+
+  if (rows.length === 0) {
+    showTbotStatus('لم يُعثر على ملفات .TBOT صالحة للمقارنة.', 'warn');
+    box.classList.add('hidden');
+    return;
+  }
+
+  tbody.innerHTML = rows.map((r, i) => `
+    <tr class="border-b border-slate-100 hover:bg-slate-50">
+      <td class="p-2 font-black text-slate-600">${i + 1}</td>
+      <td class="p-2 font-extrabold text-slate-900">${escapeHtml(r.name)}</td>
+      <td class="p-2 font-bold text-indigo-700">${r.completed}/${LEVELS.length}</td>
+      <td class="p-2 font-black text-amber-600">⭐ ${r.stars}</td>
+      <td class="p-2 font-bold text-orange-600">⚡ ${r.fastCount}</td>
+      <td class="p-2 font-bold text-emerald-700">${r.threeStars}</td>
+      <td class="p-2 font-bold text-slate-700">${r.badges}/${BADGES_DEF.length}</td>
+      <td class="p-2 text-slate-500">${escapeHtml(r.savedAt)}</td>
+    </tr>
+  `).join('');
+
+  box.classList.remove('hidden');
+  showTbotStatus(`📊 تم إنشاء تقرير مقارنة لـ ${rows.length} ملف(ات) بنجاح.`, 'ok');
+  playSound('click');
+}

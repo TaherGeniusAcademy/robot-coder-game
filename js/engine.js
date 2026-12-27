@@ -1,0 +1,1026 @@
+/*****************************************************************
+ * محرك اللعبة: تحميل المراحل، رسم الشبكة والأثر، والتنفيذ المنطقي
+ *****************************************************************/
+function loadLevel(index, options = {}) {
+  stopExecution();
+  const wasLoading = isLoadingAccountOrLevel;
+  if (!wasLoading && activeLevelData && !isCustomLevelActive) {
+    syncCurrentDraftIntoMemory();
+  }
+  isLoadingAccountOrLevel = true;
+
+  currentLevelIndex = Math.max(0, Math.min(index, LEVELS.length - 1));
+  lastSavedLevelIndex = currentLevelIndex;
+  isCustomLevelActive = false;
+  activeLevelData = LEVELS[currentLevelIndex];
+
+  const world = WORLDS.find((w) => w.id === activeLevelData.world) || WORLDS[0];
+  const lt = getLevelText(activeLevelData);
+  document.getElementById('world-badge').textContent = `${world.icon} ${getWorldName(world)}`;
+  document.getElementById('level-badge').textContent = t('level_badge', { id: activeLevelData.id, total: LEVELS.length });
+  document.getElementById('level-title').textContent = lt.title;
+  document.getElementById('level-desc').textContent = lt.desc;
+  document.getElementById('status-optimal').textContent = `0/${activeLevelData.par}`;
+
+  // إعادة ضبط التلميح المتدرج
+  currentHintStage = 0;
+  updateHintBoxUI();
+  document.getElementById('btn-hint').classList.remove('hidden');
+  document.getElementById('btn-hint').textContent = t('hint_1');
+  document.getElementById('custom-level-indicator').classList.add('hidden');
+  document.getElementById('custom-level-indicator').classList.remove('flex');
+
+  const savedSol = savedSolutions[activeLevelData.id];
+  const savedDraft = savedDrafts && savedDrafts[activeLevelData.id];
+  const restoreBtn = document.getElementById('btn-load-saved-solution');
+  if (savedSol) {
+    restoreBtn.classList.remove('hidden');
+    const usedCount = savedSol.blocksUsed || (
+      countBlocksRecursive(savedSol.mainBlocks || []) +
+      countBlocksRecursive(savedSol.f1Blocks || []) +
+      countBlocksRecursive(savedSol.f2Blocks || [])
+    );
+    restoreBtn.textContent = t('saved_sol_btn', { n: usedCount });
+  } else {
+    restoreBtn.classList.add('hidden');
+  }
+
+  let loadedDraft = false;
+  if (options.customBlocks) {
+    mainBlocks = normalizeAndCloneBlocks(options.customBlocks.mainBlocks || []);
+    f1Blocks = normalizeAndCloneBlocks(options.customBlocks.f1Blocks || []);
+    f2Blocks = normalizeAndCloneBlocks(options.customBlocks.f2Blocks || []);
+  } else if (savedSol && options.loadSaved !== false) {
+    mainBlocks = normalizeAndCloneBlocks(savedSol.mainBlocks || []);
+    f1Blocks = normalizeAndCloneBlocks(savedSol.f1Blocks || []);
+    f2Blocks = normalizeAndCloneBlocks(savedSol.f2Blocks || []);
+  } else if (savedDraft && options.loadDraft !== false) {
+    mainBlocks = normalizeAndCloneBlocks(savedDraft.mainBlocks || []);
+    f1Blocks = normalizeAndCloneBlocks(savedDraft.f1Blocks || []);
+    f2Blocks = normalizeAndCloneBlocks(savedDraft.f2Blocks || []);
+    loadedDraft = getTotalProgramBlocks() > 0;
+  } else {
+    mainBlocks = [];
+    f1Blocks = [];
+    f2Blocks = [];
+  }
+
+  activeTab = 'main';
+  activeContainerId = null;
+  activeBranch = 'children';
+  resetWorkspaceHistory();
+
+  resetBoardState();
+  renderPalette();
+  renderQuickLevelBar();
+  renderWorkspace();
+
+  isLoadingAccountOrLevel = wasLoading;
+  if (!wasLoading) {
+    scheduleAutoSave({ includeDraft: false });
+  }
+
+  if (options.feedbackMsg) {
+    showFeedback(options.feedbackMsg, options.feedbackType || 'ok');
+  } else if (!options.customBlocks && savedSol && options.loadSaved !== false) {
+    showFeedback(t('msg_loaded_sol', { n: savedSol.blocksUsed || getTotalProgramBlocks() }), 'info');
+  } else if (loadedDraft) {
+    showFeedback(t('msg_loaded_draft'), 'info');
+  }
+}
+
+function restoreCurrentLevelSolution() {
+  if (isRunning || isCustomLevelActive || !activeLevelData) return;
+  const savedSol = savedSolutions[activeLevelData.id];
+  if (!savedSol) return;
+  pushWorkspaceUndo();
+  mainBlocks = normalizeAndCloneBlocks(savedSol.mainBlocks || []);
+  f1Blocks = normalizeAndCloneBlocks(savedSol.f1Blocks || []);
+  f2Blocks = normalizeAndCloneBlocks(savedSol.f2Blocks || []);
+  activeTab = 'main';
+  activeContainerId = null;
+  activeBranch = 'children';
+  resetBoardState();
+  renderWorkspace();
+  playSound('click');
+  showFeedback(t('msg_restored_sol', { id: activeLevelData.id }), 'ok');
+}
+
+function getNextResumeLevelIndex() {
+  let highestCompleted = 0;
+  LEVELS.forEach((lvl) => {
+    if ((progress[lvl.id] || 0) > 0 && lvl.id > highestCompleted) {
+      highestCompleted = lvl.id;
+    }
+  });
+  if (highestCompleted === 0) return 0;
+  if (highestCompleted >= LEVELS.length) return LEVELS.length - 1;
+  return highestCompleted;
+}
+
+function resetBoardState() {
+  gridState = activeLevelData.grid.map((row) => [...row]);
+  totalGems = 0;
+  levelHasJumpBoots = false;
+  for (const row of gridState) {
+    for (const cell of row) {
+      if (cell === 4) totalGems++;
+      if (cell === 17) levelHasJumpBoots = true;
+    }
+  }
+
+  robot = {
+    r: activeLevelData.start.r,
+    c: activeLevelData.start.c,
+    dir: activeLevelData.start.dir,
+    visualAngle: DIR_ANGLES[activeLevelData.start.dir],
+  };
+  pathTrail = [{ r: robot.r, c: robot.c }];
+  collectedGems = 0;
+  lasersOff = false;
+  hasKey = false;
+  jumpUnlocked = !levelHasJumpBoots;
+  stepCount = 0;
+  checkCount = 0;
+  opsCount = 0;
+  tickCount = 0;
+  currentExecutingBlockId = null;
+  stepGenerator = null;
+
+  const bubble = document.getElementById('robot-wait-bubble');
+  if (bubble) bubble.classList.add('hidden');
+  hideFeedback();
+  if (typeof r3d !== 'undefined') r3d.robotHasSnap = false;
+  renderGrid();
+  updateStatusHUD();
+  highlightExecutingBlock(null);
+}
+
+function recordTrailPoint(r, c) {
+  const last = pathTrail[pathTrail.length - 1];
+  if (!last || last.r !== r || last.c !== c) {
+    pathTrail.push({ r, c });
+    if (pathTrail.length > 250) pathTrail.shift();
+  }
+}
+
+function getOptimalOps(level) {
+  if (!level) return null;
+  if (level.id === 'custom') {
+    const res = solveCustomLevelBFS(level.grid, level.start);
+    return res.solvable ? res.steps : null;
+  }
+  if (optimalOpsCache[level.id] !== undefined) return optimalOpsCache[level.id];
+  const res = solveCustomLevelBFS(level.grid, level.start);
+  optimalOpsCache[level.id] = res.solvable ? res.steps : null;
+  return optimalOpsCache[level.id];
+}
+
+function updateStatusHUD() {
+  document.getElementById('status-tick').textContent = `⏱️ ${tickCount}`;
+  document.getElementById('status-gems').textContent = `💎 ${collectedGems}/${totalGems}`;
+  document.getElementById('status-key').textContent = hasKey ? t('hud_key_yes') : t('hud_key_no');
+  const jumpEl = document.getElementById('status-jump');
+  if (jumpUnlocked) {
+    jumpEl.textContent = t('hud_jump_ok');
+    jumpEl.className = 'text-xs sm:text-sm font-black text-emerald-600';
+  } else {
+    jumpEl.textContent = t('hud_jump_lock');
+    jumpEl.className = 'text-xs sm:text-sm font-black text-rose-600';
+  }
+  const usedBlocks = getTotalProgramBlocks();
+  const parBlocks = activeLevelData ? activeLevelData.par : 0;
+  const optOps = getOptimalOps(activeLevelData);
+
+  const stepsEl = document.getElementById('status-steps');
+  if (stepsEl) {
+    stepsEl.textContent = optOps != null ? `${opsCount}/${optOps}` : String(opsCount);
+    stepsEl.className = `text-xs sm:text-sm font-black ${
+      opsCount > 0 && optOps != null && opsCount <= optOps ? 'text-emerald-600' : 'text-indigo-600'
+    }`;
+  }
+
+  const optEl = document.getElementById('status-optimal');
+  if (optEl && activeLevelData) {
+    optEl.textContent = `${usedBlocks}/${parBlocks}`;
+    optEl.className = `text-xs sm:text-sm font-black ${
+      usedBlocks > 0 && usedBlocks <= parBlocks ? 'text-emerald-600' : 'text-slate-700'
+    }`;
+  }
+
+  const breakdownEl = document.getElementById('status-ops-breakdown');
+  if (breakdownEl && activeLevelData) {
+    const optPart = optOps != null ? ` / ≤ ${optOps}` : '';
+    breakdownEl.innerHTML = t('hud_breakdown', {
+      used: usedBlocks, par: parBlocks, ops: opsCount, optPart, steps: stepCount, checks: checkCount,
+    });
+  }
+}
+
+function updateHeaderCounters() {
+  const totalStars = Object.values(progress).reduce((a, b) => a + (Number(b) || 0), 0);
+  const totalFast = Object.values(fastRecords).filter((r) => r && r.achieved).length;
+  document.getElementById('total-stars-badge').textContent = `⭐ ${totalStars}/${LEVELS.length * 3}`;
+  const fastBadge = document.getElementById('total-fast-badge');
+  if (fastBadge) fastBadge.textContent = `⚡ ${totalFast}/${LEVELS.length}`;
+  document.getElementById('badges-count-badge').textContent = `${earnedBadges.length}/${BADGES_DEF.length}`;
+}
+
+function renderQuickLevelBar() {
+  const bar = document.getElementById('quick-level-bar');
+  bar.innerHTML = '';
+  LEVELS.forEach((lvl, idx) => {
+    const stars = progress[lvl.id] || 0;
+    const isFast = !!(fastRecords[lvl.id] && fastRecords[lvl.id].achieved);
+    const isActive = !isCustomLevelActive && idx === currentLevelIndex;
+    const btn = document.createElement('button');
+    btn.onclick = () => { playSound('click'); loadLevel(idx); };
+    btn.className = `shrink-0 px-2.5 py-1 rounded-xl text-xs font-extrabold border transition flex items-center gap-1 ${
+      isActive
+        ? 'bg-indigo-600 text-white border-indigo-700 shadow-sm'
+        : stars > 0
+          ? 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100'
+          : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+    }`;
+    btn.innerHTML = `<span>${lvl.id}</span>${stars > 0 ? `<span class="text-[10px]">${'⭐'.repeat(stars)}${isFast ? '⚡' : ''}</span>` : ''}`;
+    bar.appendChild(btn);
+  });
+}
+
+// --- التلميح المتدرج (3 مستويات) ---
+function toggleHint() {
+  const hints = getProgressiveHints(activeLevelData);
+  if (!hints.length) return;
+  if (currentHintStage >= hints.length) {
+    currentHintStage = 0;
+  } else {
+    currentHintStage += 1;
+  }
+  updateHintBoxUI();
+  playSound('click');
+}
+
+function setHintStage(stage) {
+  currentHintStage = stage;
+  updateHintBoxUI();
+  playSound('click');
+}
+
+function updateHintBoxUI() {
+  const box = document.getElementById('hint-box');
+  const btn = document.getElementById('btn-hint');
+  if (!box || !btn) return;
+  const hints = getProgressiveHints(activeLevelData);
+  if (currentHintStage === 0 || !hints.length) {
+    box.classList.add('hidden');
+    btn.textContent = t('hint_1');
+    return;
+  }
+
+  box.classList.remove('hidden');
+  btn.textContent = currentHintStage < 3 ? t('hint_next', { n: currentHintStage + 1 }) : t('hint_hide');
+
+  const lbls = [t('hint_label_1'), t('hint_label_2'), t('hint_label_3')];
+  let html = '<div class="flex flex-wrap items-center gap-1.5 mb-2">';
+  hints.forEach((h, i) => {
+    const s = i + 1;
+    const active = s <= currentHintStage;
+    const hLabel = lbls[i] || h.label;
+    html += `<button onclick="setHintStage(${s})" class="px-2 py-0.5 rounded-lg text-[11px] font-extrabold border transition ${
+      active
+        ? 'bg-amber-500 text-white border-amber-600'
+        : 'bg-white text-amber-800 border-amber-300 hover:bg-amber-100'
+    }">${hLabel}</button>`;
+  });
+  html += '</div><div class="space-y-1.5">';
+  for (let i = 0; i < currentHintStage; i++) {
+    const hLabel = lbls[i] || hints[i].label;
+    const hText = (i === 2 && currentLang !== 'ar') ? getLevelText(activeLevelData).hint : hints[i].text;
+    html += `<div class="p-2 rounded-lg bg-white/80 border border-amber-200/80"><span class="text-amber-700 font-black">${hLabel}:</span> ${escapeHtml(hText || hints[i].text)}</div>`;
+  }
+  html += '</div>';
+  box.innerHTML = html;
+}
+
+function showFeedback(message, type = 'info') {
+  const el = document.getElementById('feedback-banner');
+  el.classList.remove('hidden', 'bg-rose-50', 'text-rose-800', 'border-rose-200', 'bg-emerald-50', 'text-emerald-800', 'border-emerald-200', 'bg-amber-50', 'text-amber-800', 'border-amber-200', 'bg-sky-50', 'text-sky-800', 'border-sky-200');
+  if (type === 'error') el.classList.add('bg-rose-50', 'text-rose-800', 'border-rose-200');
+  else if (type === 'ok') el.classList.add('bg-emerald-50', 'text-emerald-800', 'border-emerald-200');
+  else if (type === 'warn') el.classList.add('bg-amber-50', 'text-amber-800', 'border-amber-200');
+  else el.classList.add('bg-sky-50', 'text-sky-800', 'border-sky-200');
+  el.textContent = message;
+}
+
+function hideFeedback() {
+  document.getElementById('feedback-banner').classList.add('hidden');
+}
+
+// --- رسم الشبكة والروبوت وأثر الخطوات ---
+function isBridgeHorizontal(tileCode, tick) {
+  return tileCode === 12 ? (tick % 2 === 0) : (tick % 2 === 1);
+}
+
+function isIntermittentLaserOpen(tileCode, tick) {
+  return tileCode === 15 ? (tick % 2 === 1) : (tick % 2 === 0);
+}
+
+function renderGrid() {
+  const board = document.getElementById('game-board');
+  const grid = currentMode === 'editor' ? editorGrid : gridState;
+  const rows = grid.length;
+  const cols = grid[0].length;
+  board.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
+  board.style.gridTemplateRows = `repeat(${rows}, minmax(0, 1fr))`;
+  board.innerHTML = '';
+
+  const activeTick = currentMode === 'editor' ? 0 : tickCount;
+  const cellTextClass = cols >= 7 ? 'text-xs sm:text-base' : 'text-sm sm:text-xl';
+
+  // بناء خريطة أثر الخطوات
+  const trailMap = new Map();
+  if (currentMode !== 'editor' && pathTrail.length > 1) {
+    pathTrail.forEach((pt, idx) => {
+      trailMap.set(`${pt.r},${pt.c}`, idx + 1);
+    });
+  }
+
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const t = grid[r][c];
+      const cell = document.createElement('div');
+      cell.className = `relative rounded-md sm:rounded-lg flex items-center justify-center ${cellTextClass} select-none overflow-hidden transition-colors`;
+
+      if (currentMode === 'editor') {
+        cell.classList.add('cursor-pointer', 'hover:ring-2', 'hover:ring-purple-400');
+        cell.onclick = () => onEditorCellClick(r, c);
+      }
+
+      if (t === 0) {
+        cell.classList.add('bg-slate-100', 'border', 'border-slate-200/80');
+      } else if (t === 1) {
+        cell.classList.add('bg-slate-700', 'border', 'border-slate-600');
+        cell.innerHTML = '<span class="opacity-80">🧱</span>';
+      } else if (t === 2) {
+        cell.classList.add('bg-sky-900', 'border', 'border-sky-700');
+        cell.innerHTML = '<span>🌊</span>';
+      } else if (t === 3) {
+        cell.classList.add('bg-emerald-100', 'border-2', 'border-emerald-400');
+        cell.innerHTML = '<span class="animate-float">🏁</span>';
+      } else if (t === 4) {
+        cell.classList.add('bg-slate-100', 'border', 'border-cyan-200');
+        cell.innerHTML = '<span class="animate-float">💎</span>';
+      } else if (t === 5) {
+        cell.classList.add('bg-purple-100', 'border', 'border-purple-300');
+        cell.innerHTML = `<span>🔘</span>${lasersOff && currentMode !== 'editor' ? '<span class="absolute top-0.5 right-0.5 text-[8px]">✅</span>' : ''}`;
+      } else if (t === 6) {
+        if (!lasersOff || currentMode === 'editor') {
+          cell.classList.add('bg-rose-950', 'border', 'border-rose-500');
+          cell.innerHTML = '<span class="animate-pulse">⚡</span>';
+        } else {
+          cell.classList.add('bg-emerald-50', 'border', 'border-emerald-200');
+          cell.innerHTML = '<span class="opacity-35 text-[10px]">⚡</span>';
+        }
+      } else if (t === 7) {
+        cell.classList.add('bg-amber-50', 'border', 'border-amber-300');
+        cell.innerHTML = '<span class="animate-float">🔑</span>';
+      } else if (t === 8) {
+        if (!hasKey || currentMode === 'editor') {
+          cell.classList.add('bg-amber-800', 'border', 'border-amber-600');
+          cell.innerHTML = '<span>🔒</span>';
+        } else {
+          cell.classList.add('bg-emerald-50', 'border', 'border-emerald-300');
+          cell.innerHTML = '<span class="opacity-60">🔓</span>';
+        }
+      } else if (t === 9) {
+        cell.classList.add('bg-indigo-100', 'border', 'border-indigo-300');
+        cell.innerHTML = '<span class="animate-spin-slow">🌀</span>';
+      } else if (t === 10) {
+        cell.classList.add('bg-cyan-100', 'border', 'border-cyan-300');
+        cell.innerHTML = '<span>❄️</span>';
+      } else if (t === 11) {
+        cell.classList.add('bg-amber-100', 'border', 'border-amber-400');
+        cell.innerHTML = '<span>🟫</span>';
+      } else if (t === 12 || t === 13) {
+        const horiz = isBridgeHorizontal(t, activeTick);
+        cell.classList.add('bg-sky-950', 'border', 'border-orange-400/70');
+        cell.innerHTML = `
+          <div class="bridge-bar w-[84%] h-[34%] rounded bg-gradient-to-r from-orange-400 via-amber-400 to-orange-500 border border-amber-200 shadow-sm" style="transform: rotate(${horiz ? 0 : 90}deg);"></div>
+          <span class="absolute top-0.5 right-0.5 text-[9px] font-black text-amber-300 leading-none">↻</span>
+        `;
+      } else if (t === 14) {
+        cell.classList.add('bg-amber-100', 'border-2', 'border-amber-400');
+        cell.innerHTML = `
+          <span class="animate-spin-slow">⚙️</span>
+          <span class="absolute top-0.5 right-0.5 text-[9px] font-black text-amber-800 leading-none">↻</span>
+        `;
+      } else if (t === 15 || t === 16) {
+        const isOpen = isIntermittentLaserOpen(t, activeTick);
+        if (isOpen) {
+          cell.classList.add('bg-emerald-100', 'border', 'border-emerald-400');
+          cell.innerHTML = '<span class="text-[11px] sm:text-sm">🟢</span>';
+        } else {
+          cell.classList.add('bg-rose-950', 'border', 'border-rose-500');
+          cell.innerHTML = '<span class="animate-pulse text-[11px] sm:text-sm">🔴⚡</span>';
+        }
+      } else if (t === 17) {
+        cell.classList.add('bg-emerald-50', 'border', 'border-emerald-300');
+        cell.innerHTML = '<span class="animate-float">🥾</span>';
+      }
+
+      // إضافة أثر الخطوات البصري الخفيف للروبوت
+      const trailStep = trailMap.get(`${r},${c}`);
+      if (trailStep && !(robot.r === r && robot.c === c) && t !== 1 && t !== 2) {
+        const dot = document.createElement('span');
+        dot.className = 'path-trail-dot';
+        cell.appendChild(dot);
+      }
+
+      board.appendChild(cell);
+    }
+  }
+
+  positionRobotSprite(rows, cols);
+  if (typeof sync3DBoard === 'function') sync3DBoard();
+}
+
+function positionRobotSprite(rows, cols) {
+  const sprite = document.getElementById('robot-sprite');
+  const inner = document.getElementById('robot-inner');
+  const boardContainer = document.getElementById('board-container');
+  const rObj = currentMode === 'editor'
+    ? { r: editorRobot.r, c: editorRobot.c, visualAngle: DIR_ANGLES[editorRobot.dir] }
+    : robot;
+
+  const pad = boardContainer ? (parseFloat(getComputedStyle(boardContainer).paddingLeft) || 8) : 8;
+  const cellW = `calc((100% - ${pad * 2}px) / ${cols})`;
+  const cellH = `calc((100% - ${pad * 2}px) / ${rows})`;
+  sprite.style.width = cellW;
+  sprite.style.height = cellH;
+  sprite.style.left = `calc(${pad}px + (${rObj.c}) * (100% - ${pad * 2}px) / ${cols})`;
+  sprite.style.top = `calc(${pad}px + (${rObj.r}) * (100% - ${pad * 2}px) / ${rows})`;
+  inner.style.transform = `rotate(${rObj.visualAngle}deg)`;
+  if (typeof sync3DRobot === 'function') sync3DRobot(true);
+}
+
+// --- التحقق من العوائق والشروط ---
+function isCellBlocked(r, c, dir) {
+  if (r < 0 || r >= gridState.length || c < 0 || c >= gridState[0].length) return true;
+  const t = gridState[r][c];
+  if (t === 1) return true;
+  if (t === 6 && !lasersOff) return true;
+  if (t === 8 && !hasKey) return true;
+  if (t === 12 || t === 13) {
+    const horiz = isBridgeHorizontal(t, tickCount);
+    const movingHoriz = (dir === 0 || dir === 2);
+    if (horiz !== movingHoriz) return true;
+  }
+  if (t === 15 || t === 16) {
+    if (!isIntermittentLaserOpen(t, tickCount)) return true;
+  }
+  return false;
+}
+
+function isCellSafeToWalk(r, c, dir) {
+  if (isCellBlocked(r, c, dir)) return false;
+  return gridState[r][c] !== 2;
+}
+
+function checkCondition(cond) {
+  const d = DIR_DELTAS[robot.dir];
+  const nr = robot.r + d.dr;
+  const nc = robot.c + d.dc;
+  const inBounds = nr >= 0 && nr < gridState.length && nc >= 0 && nc < gridState[0].length;
+
+  if (cond === 'on_switch') return gridState[robot.r][robot.c] === 5;
+  if (cond === 'on_spinner') return gridState[robot.r][robot.c] === 14;
+  if (cond === 'pit') return inBounds && gridState[nr][nc] === 2;
+  if (cond === 'blocked') return !isCellSafeToWalk(nr, nc, robot.dir);
+  if (cond === 'wall_ahead') return !inBounds || gridState[nr][nc] === 1;
+  if (cond === 'path_open') return isCellSafeToWalk(nr, nc, robot.dir);
+  if (cond === 'gem_ahead') return inBounds && gridState[nr][nc] === 4;
+  if (cond === 'has_key') return hasKey;
+  if (cond === 'can_jump') return jumpUnlocked;
+  if (cond === 'on_goal') return gridState[robot.r][robot.c] === 3;
+  return false;
+}
+
+function isGoalReached() {
+  return gridState[robot.r][robot.c] === 3 && collectedGems >= totalGems;
+}
+
+function showWaitBubble() {
+  const bubble = document.getElementById('robot-wait-bubble');
+  if (!bubble) return;
+  bubble.classList.remove('hidden', 'wait-bubble');
+  void bubble.offsetWidth;
+  bubble.classList.add('wait-bubble');
+  setTimeout(() => bubble.classList.add('hidden'), Math.min(360, runSpeedMs));
+  if (typeof trigger3DEffect === 'function') trigger3DEffect('wait', robot.r, robot.c);
+}
+
+function validateJump(d) {
+  if (!jumpUnlocked) {
+    return { ok: false, message: t('msg_jump_locked') };
+  }
+  const cur = gridState[robot.r][robot.c];
+  if (cur === 12 || cur === 13 || cur === 14) {
+    return { ok: false, message: t('msg_jump_rot_from') };
+  }
+  const mr = robot.r + d.dr, mc = robot.c + d.dc;
+  if (mr < 0 || mr >= gridState.length || mc < 0 || mc >= gridState[0].length) {
+    return { ok: false, message: t('msg_jump_oob') };
+  }
+  const mid = gridState[mr][mc];
+  if (mid === 1) return { ok: false, message: t('msg_jump_wall') };
+  if (mid === 6 && !lasersOff) return { ok: false, message: t('msg_jump_laser') };
+  if (mid === 8 && !hasKey) return { ok: false, message: t('msg_jump_door') };
+  if (mid === 12 || mid === 13) return { ok: false, message: t('msg_jump_bridge') };
+  if (mid === 14) return { ok: false, message: t('msg_jump_spinner') };
+  if (mid === 15 || mid === 16) return { ok: false, message: t('msg_jump_ilaser') };
+  if (mid !== 2) return { ok: false, message: t('msg_jump_water_only') };
+
+  const jr = robot.r + d.dr * 2, jc = robot.c + d.dc * 2;
+  if (jr < 0 || jr >= gridState.length || jc < 0 || jc >= gridState[0].length) {
+    return { ok: false, message: t('msg_jump_land_oob') };
+  }
+  const land = gridState[jr][jc];
+  if (land === 12 || land === 13 || land === 14) {
+    return { ok: false, message: t('msg_jump_rot_land') };
+  }
+  if (isCellBlocked(jr, jc, robot.dir)) {
+    return { ok: false, message: t('msg_jump_land_blocked') };
+  }
+  return { ok: true, jr, jc };
+}
+
+function handleStepOnTile(prevR, prevC) {
+  recordTrailPoint(robot.r, robot.c);
+
+  if ((prevR !== robot.r || prevC !== robot.c) && gridState[prevR][prevC] === 11) {
+    gridState[prevR][prevC] = 2;
+  }
+
+  let t = gridState[robot.r][robot.c];
+  if (t === 2) {
+    renderGrid();
+    updateStatusHUD();
+    return { status: 'error', message: t('msg_fell_pit') };
+  }
+
+  if (t === 4) {
+    gridState[robot.r][robot.c] = 0;
+    collectedGems++;
+    playSound('gem');
+    if (typeof trigger3DEffect === 'function') trigger3DEffect('gem', robot.r, robot.c);
+  }
+  if (t === 7) {
+    gridState[robot.r][robot.c] = 0;
+    hasKey = true;
+    playSound('key');
+    if (typeof trigger3DEffect === 'function') trigger3DEffect('key', robot.r, robot.c);
+    showFeedback(t('msg_got_key'), 'ok');
+  }
+  if (t === 17) {
+    gridState[robot.r][robot.c] = 0;
+    jumpUnlocked = true;
+    playSound('key');
+    if (typeof trigger3DEffect === 'function') trigger3DEffect('boots', robot.r, robot.c);
+    showFeedback(t('msg_got_boots'), 'ok');
+  }
+
+  if (t === 10) {
+    playSound('ice');
+    const d = DIR_DELTAS[robot.dir];
+    let guard = 0;
+    while (gridState[robot.r][robot.c] === 10 && guard < 20) {
+      guard++;
+      const nr = robot.r + d.dr, nc = robot.c + d.dc;
+      if (isCellBlocked(nr, nc, robot.dir)) break;
+      robot.r = nr;
+      robot.c = nc;
+      recordTrailPoint(robot.r, robot.c);
+      const nt = gridState[robot.r][robot.c];
+      if (nt === 2) {
+        renderGrid();
+        updateStatusHUD();
+        return { status: 'error', message: t('msg_fell_ice') };
+      }
+      if (nt === 4) { gridState[robot.r][robot.c] = 0; collectedGems++; playSound('gem'); }
+      if (nt === 7) { gridState[robot.r][robot.c] = 0; hasKey = true; playSound('key'); }
+      if (nt === 17) { gridState[robot.r][robot.c] = 0; jumpUnlocked = true; playSound('key'); }
+      if (nt === 9 || nt === 3 || nt === 14) break;
+    }
+    t = gridState[robot.r][robot.c];
+  }
+
+  if (t === 9) {
+    for (let r = 0; r < gridState.length; r++) {
+      for (let c = 0; c < gridState[0].length; c++) {
+        if (gridState[r][c] === 9 && (r !== robot.r || c !== robot.c)) {
+          robot.r = r;
+          robot.c = c;
+          recordTrailPoint(robot.r, robot.c);
+          playSound('portal');
+          if (typeof trigger3DEffect === 'function') trigger3DEffect('portal', r, c);
+          r = gridState.length;
+          break;
+        }
+      }
+    }
+  }
+
+  if (gridState[robot.r][robot.c] === 14) {
+    robot.dir = (robot.dir + 1) % 4;
+    robot.visualAngle += 90;
+    playSound('turn');
+  }
+
+  tickCount++;
+  stepCount++;
+  opsCount++;
+  renderGrid();
+  updateStatusHUD();
+
+  if (isGoalReached()) {
+    return { status: 'win' };
+  }
+  return { status: 'ok' };
+}
+
+function executeSingleBlock(block) {
+  const prevR = robot.r, prevC = robot.c;
+  const d = DIR_DELTAS[robot.dir];
+
+  if (block.type === 'move_forward') {
+    const nr = robot.r + d.dr, nc = robot.c + d.dc;
+    if (isCellBlocked(nr, nc, robot.dir)) {
+      return { status: 'error', message: t('msg_blocked') };
+    }
+    robot.r = nr;
+    robot.c = nc;
+    playSound('move');
+    return handleStepOnTile(prevR, prevC);
+  }
+
+  if (block.type === 'turn_left') {
+    robot.dir = (robot.dir + 3) % 4;
+    robot.visualAngle -= 90;
+    tickCount++;
+    stepCount++;
+    opsCount++;
+    playSound('turn');
+    renderGrid();
+    updateStatusHUD();
+    return { status: 'ok' };
+  }
+
+  if (block.type === 'turn_right') {
+    robot.dir = (robot.dir + 1) % 4;
+    robot.visualAngle += 90;
+    tickCount++;
+    stepCount++;
+    opsCount++;
+    playSound('turn');
+    renderGrid();
+    updateStatusHUD();
+    return { status: 'ok' };
+  }
+
+  if (block.type === 'wait') {
+    tickCount++;
+    stepCount++;
+    opsCount++;
+    if (gridState[robot.r][robot.c] === 14) {
+      robot.dir = (robot.dir + 1) % 4;
+      robot.visualAngle += 90;
+    }
+    showWaitBubble();
+    playSound('tick');
+    renderGrid();
+    updateStatusHUD();
+    return { status: 'ok' };
+  }
+
+  if (block.type === 'wait_until_open') {
+    let waited = 0;
+    while (waited < 4) {
+      const cd = DIR_DELTAS[robot.dir];
+      const cnr = robot.r + cd.dr, cnc = robot.c + cd.dc;
+      if (isCellSafeToWalk(cnr, cnc, robot.dir)) break;
+
+      const inBounds = cnr >= 0 && cnr < gridState.length && cnc >= 0 && cnc < gridState[0].length;
+      const frontTile = inBounds ? gridState[cnr][cnc] : -1;
+      const isTimedFront = frontTile === 12 || frontTile === 13 || frontTile === 15 || frontTile === 16;
+      const isOnSpinner = gridState[robot.r][robot.c] === 14;
+
+      if (!isTimedFront && !isOnSpinner) break;
+
+      waited++;
+      tickCount++;
+      stepCount++;
+      opsCount++;
+      if (isOnSpinner) {
+        robot.dir = (robot.dir + 1) % 4;
+        robot.visualAngle += 90;
+      }
+    }
+    if (waited === 0) {
+      checkCount++;
+      opsCount++;
+    } else {
+      showWaitBubble();
+      playSound('tick');
+    }
+    renderGrid();
+    updateStatusHUD();
+    return { status: 'ok' };
+  }
+
+  if (block.type === 'jump_forward') {
+    const jv = validateJump(d);
+    if (!jv.ok) return { status: 'error', message: jv.message };
+    robot.r = jv.jr;
+    robot.c = jv.jc;
+    playSound('jump');
+    if (typeof trigger3DEffect === 'function') trigger3DEffect('jump', jv.jr, jv.jc);
+    const sp = document.getElementById('robot-sprite');
+    sp.classList.remove('robot-jumping');
+    void sp.offsetWidth;
+    sp.classList.add('robot-jumping');
+    return handleStepOnTile(prevR, prevC);
+  }
+
+  if (block.type === 'toggle_switch') {
+    if (gridState[robot.r][robot.c] === 5) {
+      lasersOff = !lasersOff;
+      playSound('key');
+      if (typeof trigger3DEffect === 'function') trigger3DEffect('switch', robot.r, robot.c);
+      showFeedback(lasersOff ? t('msg_laser_off') : t('msg_laser_on'), 'ok');
+    } else {
+      playSound('click');
+    }
+    tickCount++;
+    stepCount++;
+    opsCount++;
+    renderGrid();
+    updateStatusHUD();
+    return { status: 'ok' };
+  }
+
+  if (block.type === 'move_if_possible') {
+    checkCount++;
+    opsCount++;
+    const nr = robot.r + d.dr, nc = robot.c + d.dc;
+    if (isCellSafeToWalk(nr, nc, robot.dir)) {
+      robot.r = nr;
+      robot.c = nc;
+      playSound('move');
+      return handleStepOnTile(prevR, prevC);
+    }
+    updateStatusHUD();
+    return { status: 'ok' };
+  }
+
+  if (block.type === 'if_blocked_right') {
+    checkCount++;
+    opsCount++;
+    const nr = robot.r + d.dr, nc = robot.c + d.dc;
+    if (!isCellSafeToWalk(nr, nc, robot.dir)) {
+      robot.dir = (robot.dir + 1) % 4;
+      robot.visualAngle += 90;
+      tickCount++;
+      stepCount++;
+      opsCount++;
+      playSound('turn');
+      renderGrid();
+    }
+    updateStatusHUD();
+    return { status: 'ok' };
+  }
+
+  if (block.type === 'if_blocked_left') {
+    checkCount++;
+    opsCount++;
+    const nr = robot.r + d.dr, nc = robot.c + d.dc;
+    if (!isCellSafeToWalk(nr, nc, robot.dir)) {
+      robot.dir = (robot.dir + 3) % 4;
+      robot.visualAngle -= 90;
+      tickCount++;
+      stepCount++;
+      opsCount++;
+      playSound('turn');
+      renderGrid();
+    }
+    updateStatusHUD();
+    return { status: 'ok' };
+  }
+
+  if (block.type === 'if_pit_jump') {
+    checkCount++;
+    opsCount++;
+    if (checkCondition('pit') && jumpUnlocked) {
+      const jv = validateJump(d);
+      if (!jv.ok) return { status: 'error', message: jv.message };
+      robot.r = jv.jr;
+      robot.c = jv.jc;
+      playSound('jump');
+      if (typeof trigger3DEffect === 'function') trigger3DEffect('jump', jv.jr, jv.jc);
+      const sp = document.getElementById('robot-sprite');
+      sp.classList.remove('robot-jumping');
+      void sp.offsetWidth;
+      sp.classList.add('robot-jumping');
+      return handleStepOnTile(prevR, prevC);
+    }
+    updateStatusHUD();
+    return { status: 'ok' };
+  }
+
+  return { status: 'ok' };
+}
+
+function* buildExecutionGenerator(blocks, depth = 0, budget = { ops: 0 }) {
+  if (depth > 12) {
+    yield { error: 'تداخل عميق جداً في الدوال أو الحلقات!' };
+    return;
+  }
+
+  for (const b of blocks) {
+    if (isGoalReached()) return;
+    budget.ops++;
+    if (budget.ops > 450) {
+      yield { error: 'تجاوز البرنامج الحد الأقصى للخطوات (قد توجد حلقة لا نهائية)!' };
+      return;
+    }
+
+    if (b.type === 'repeat') {
+      const times = Math.max(1, Math.min(20, Number(b.count) || 1));
+      for (let i = 0; i < times; i++) {
+        if (isGoalReached()) return;
+        yield* buildExecutionGenerator(b.children || [], depth + 1, budget);
+      }
+    } else if (b.type === 'repeat_until_goal') {
+      let guard = 0;
+      while (!isGoalReached() && guard < 120) {
+        guard++;
+        if (!b.children || b.children.length === 0) {
+          yield { error: 'حلقة «كرر حتى الهدف» فارغة!' };
+          return;
+        }
+        yield* buildExecutionGenerator(b.children, depth + 1, budget);
+      }
+      if (!isGoalReached() && guard >= 120) {
+        yield { error: 'لم يصل الروبوت إلى الهدف بعد 120 دورة!' };
+        return;
+      }
+    } else if (b.type === 'if_cond') {
+      checkCount++;
+      opsCount++;
+      updateStatusHUD();
+      if (checkCondition(b.condition)) {
+        yield* buildExecutionGenerator(b.children || [], depth + 1, budget);
+      }
+    } else if (b.type === 'if_else') {
+      checkCount++;
+      opsCount++;
+      updateStatusHUD();
+      if (checkCondition(b.condition)) {
+        yield* buildExecutionGenerator(b.children || [], depth + 1, budget);
+      } else {
+        yield* buildExecutionGenerator(b.elseChildren || [], depth + 1, budget);
+      }
+    } else if (b.type === 'call_f1') {
+      if (f1Blocks.length === 0) {
+        yield { error: 'الدالة F1 فارغة! أضف لبنات داخل تبويب «الدالة F1» أولاً.' };
+        return;
+      }
+      yield* buildExecutionGenerator(f1Blocks, depth + 1, budget);
+    } else if (b.type === 'call_f2') {
+      if (f2Blocks.length === 0) {
+        yield { error: 'الدالة F2 فارغة! أضف لبنات داخل تبويب «الدالة F2» أولاً.' };
+        return;
+      }
+      yield* buildExecutionGenerator(f2Blocks, depth + 1, budget);
+    } else {
+      yield { block: b };
+    }
+  }
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function stopExecution() {
+  stopRequested = true;
+  isRunning = false;
+  stepGenerator = null;
+  highlightExecutingBlock(null);
+  const runBtn = document.getElementById('btn-run');
+  if (runBtn) runBtn.innerHTML = `<span>▶️</span><span>${t('btn_run')}</span>`;
+}
+
+function stopAndReset() {
+  stopExecution();
+  resetBoardState();
+  playSound('click');
+}
+
+async function runProgram() {
+  if (isRunning) {
+    stopExecution();
+    return;
+  }
+  if (mainBlocks.length === 0) {
+    showFeedback(t('msg_empty_prog'), 'warn');
+    playSound('error');
+    return;
+  }
+
+  resetBoardState();
+  isRunning = true;
+  stopRequested = false;
+  document.getElementById('btn-run').innerHTML = `<span>⏹️</span><span>${t('btn_stop')}</span>`;
+
+  const gen = buildExecutionGenerator(mainBlocks);
+
+  for (const item of gen) {
+    if (stopRequested) break;
+    if (item.error) {
+      showFeedback(item.error, 'error');
+      playSound('error');
+      stopExecution();
+      return;
+    }
+    highlightExecutingBlock(item.block.id);
+    const res = executeSingleBlock(item.block);
+
+    if (res.status === 'error') {
+      showFeedback(res.message, 'error');
+      playSound('error');
+      stopExecution();
+      return;
+    }
+    if (res.status === 'win') {
+      stopExecution();
+      handleWin();
+      return;
+    }
+    await sleep(runSpeedMs);
+  }
+
+  if (!stopRequested) {
+    stopExecution();
+    if (isGoalReached()) {
+      handleWin();
+    } else if (gridState[robot.r][robot.c] === 3 && collectedGems < totalGems) {
+      showFeedback(t('msg_missing_gems', { c: collectedGems, t: totalGems }), 'warn');
+      playSound('error');
+    } else {
+      showFeedback(t('msg_not_reached'), 'warn');
+      playSound('error');
+    }
+  }
+}
+
+function stepProgram() {
+  if (isRunning) return;
+  if (mainBlocks.length === 0) {
+    showFeedback(t('msg_empty_prog'), 'warn');
+    playSound('error');
+    return;
+  }
+
+  if (!stepGenerator) {
+    resetBoardState();
+    stepGenerator = buildExecutionGenerator(mainBlocks);
+  }
+
+  const next = stepGenerator.next();
+  if (next.done) {
+    stepGenerator = null;
+    highlightExecutingBlock(null);
+    if (isGoalReached()) handleWin();
+    else showFeedback(t('msg_steps_done'), 'warn');
+    return;
+  }
+
+  const item = next.value;
+  if (item.error) {
+    showFeedback(item.error, 'error');
+    playSound('error');
+    stepGenerator = null;
+    return;
+  }
+
+  highlightExecutingBlock(item.block.id);
+  const res = executeSingleBlock(item.block);
+  if (res.status === 'error') {
+    showFeedback(res.message, 'error');
+    playSound('error');
+    stepGenerator = null;
+  } else if (res.status === 'win') {
+    stepGenerator = null;
+    handleWin();
+  }
+}

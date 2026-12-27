@@ -1,0 +1,1007 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#4f46e5" />
+  <title>مغامرة الروبوت المبرمج — 40 مرحلة</title>
+  <link rel="manifest" href="manifest.json" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="pb-16 sm:pb-12">
+  <canvas id="confetti-canvas" class="fixed inset-0 pointer-events-none z-50"></canvas>
+
+  <!-- إشعار عائم خفيف -->
+  <div id="mobile-toast" class="hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-50 bg-slate-900/95 text-white px-4 py-2 rounded-full text-xs font-extrabold shadow-xl border border-slate-700 whitespace-nowrap max-w-[92vw] truncate transition"></div>
+
+  <!-- الشريط العلوي -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200/80 shadow-sm">
+    <div class="max-w-7xl mx-auto px-2.5 sm:px-5 py-2 sm:py-2.5 flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2 min-w-0">
+        <img src="assets/genius-academy-logo.png" alt="Genius Academy" class="w-9 h-9 sm:w-11 sm:h-11 object-contain rounded-xl bg-white p-0.5 border border-slate-200 shadow-sm shrink-0 cursor-pointer" onclick="openWelcomeScreen()" title="Genius Academy" />
+        <div class="min-w-0">
+          <h1 data-i18n="app_title" class="text-sm sm:text-xl font-black text-slate-900 leading-tight truncate">مغامرة الروبوت المبرمج</h1>
+          <p data-i18n="app_subtitle" class="hidden sm:block text-[11px] sm:text-xs font-bold text-slate-500">40 مرحلة • 8 عوالم • F1/F2 • Python حي • حفظ .TBOT • 3D</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-1 sm:gap-2">
+        <!-- اختيار اللغة: العربية / الفرنسية / الإنجليزية / الصينية / اليابانية / التركية -->
+        <select id="lang-select" onchange="setLanguage(this.value)" title="Language / Langue / اللغة" aria-label="Language" class="px-2 py-1 sm:py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-[11px] sm:text-xs font-black text-slate-800 cursor-pointer transition">
+          <option value="ar">AR العربية</option>
+          <option value="fr">FR Français</option>
+          <option value="en">EN English</option>
+          <option value="zh">ZH 中文</option>
+          <option value="ja">JA 日本語</option>
+          <option value="tr">TR Türkçe</option>
+        </select>
+
+        <button id="btn-open-welcome" onclick="openWelcomeScreen()" class="px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-[11px] sm:text-xs font-extrabold transition flex items-center gap-1">
+          <span>🏠</span><span data-i18n="header_home" class="hidden sm:inline">الرئيسية</span>
+        </button>
+
+        <button id="btn-share-progress" onclick="openShareProgressModal()" class="px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 text-[11px] sm:text-xs font-extrabold transition flex items-center gap-1">
+          <span>📤</span><span data-i18n="header_share" class="hidden sm:inline">مشاركة</span>
+        </button>
+
+        <!-- تبديل وضع اللعب / المحرر -->
+        <div class="bg-slate-100 p-0.5 sm:p-1 rounded-xl flex items-center gap-0.5 sm:gap-1 border border-slate-200">
+          <button id="btn-mode-play" onclick="setMode('play')" class="px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg text-[11px] sm:text-sm font-bold transition bg-white text-indigo-700 shadow-sm">
+            🎮 <span data-i18n="mode_play" class="hidden sm:inline">اللعب</span>
+          </button>
+          <button id="btn-mode-editor" onclick="setMode('editor')" class="px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg text-[11px] sm:text-sm font-bold transition text-slate-600 hover:text-slate-900">
+            🛠️ <span data-i18n="mode_editor" class="hidden sm:inline">صمّم مرحلتك</span><span data-i18n="mode_editor_short" class="sm:hidden">محرر</span>
+          </button>
+        </div>
+
+        <button id="btn-account" data-i18n-title="tt_account" onclick="openAccountModal()" title="تسجيل الدخول أو إنشاء حساب لاعب بالاسم وكلمة السر" class="px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-[11px] sm:text-sm font-extrabold transition flex items-center gap-1 max-w-[140px] sm:max-w-[180px]">
+          <span>👤</span>
+          <span id="header-player-name" class="truncate">دخول اللاعب</span>
+        </button>
+
+        <span id="autosave-indicator" class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-extrabold">✓ حفظ آلي</span>
+
+        <button id="btn-open-map" onclick="openLevelMap()" class="px-2 sm:px-3 py-1 sm:py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-[11px] sm:text-sm font-extrabold transition flex items-center gap-1">
+          <span>🗺️</span>
+          <span data-i18n="header_map" class="hidden sm:inline">الخريطة</span>
+          <span id="total-stars-badge" class="bg-amber-400/25 text-amber-800 px-1.5 py-0.5 rounded-lg text-[10px] sm:text-[11px]">⭐ 0/120</span>
+          <span id="total-fast-badge" data-i18n-title="tt_fast_badge" class="hidden sm:inline bg-orange-400/20 text-orange-800 px-1.5 py-0.5 rounded-lg text-[10px] sm:text-[11px]" title="شارات كفاءة التنفيذ">⚡ 0/40</span>
+        </button>
+
+        <button id="btn-tbot" data-i18n-title="tt_tbot" onclick="openTbotModal()" title="حفظ واسترداد وتقارير الطلاب بملف .TBOT" class="px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] sm:text-sm font-extrabold transition flex items-center gap-1">
+          <span>💾</span>
+          <span>.TBOT</span>
+        </button>
+
+        <button id="btn-live-python" data-i18n-title="tt_live_py" onclick="toggleLivePythonPanel()" title="عارض Python الحي المتزامن مع التنفيذ" class="px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-emerald-300 text-[11px] sm:text-sm font-extrabold transition">
+          &lt;/&gt;<span class="hidden sm:inline"> <span data-i18n="live_btn">حي</span></span>
+        </button>
+
+        <button id="btn-python" data-i18n-title="tt_py_modal" onclick="openPythonModal()" title="معاينة كود Python الكامل" class="px-2 py-1 sm:py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 text-[11px] sm:text-xs font-extrabold transition">
+          📄<span class="hidden sm:inline"> Python</span>
+        </button>
+
+        <button id="btn-badges" data-i18n-title="tt_badges" onclick="openBadgesModal()" title="الأوسمة والإنجازات" class="px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-[11px] sm:text-sm font-extrabold transition flex items-center gap-1">
+          <span>🏅</span>
+          <span id="badges-count-badge">0/12</span>
+        </button>
+
+        <!-- تحكم متقدم بالصوت والموسيقى -->
+        <div id="audio-controls-wrap" class="relative flex items-center gap-0.5">
+          <button id="btn-sound" data-i18n-title="tt_sound" onclick="toggleSound()" title="كتم/تشغيل الصوت" class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 flex items-center justify-center text-sm sm:text-base transition">
+            🔊
+          </button>
+          <button data-i18n-title="tt_audio_menu" onclick="toggleAudioMenu()" title="إعدادات الصوت والموسيقى" class="w-6 h-8 sm:h-9 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-200 flex items-center justify-center text-[10px] font-black text-slate-600 transition">
+            ▾
+          </button>
+          <div id="audio-menu" class="hidden absolute left-0 top-11 z-40 w-52 bg-white rounded-2xl shadow-xl border border-slate-200 p-3 space-y-2.5">
+            <div class="space-y-1">
+              <div class="flex items-center justify-between text-[11px] font-extrabold text-slate-700">
+                <span data-i18n="sound_vol">مستوى الصوت</span>
+                <span id="sound-volume-label">80%</span>
+              </div>
+              <input id="sound-volume-range" type="range" min="0" max="100" value="80" oninput="setSoundVolume(this.value)" class="w-full accent-indigo-600" />
+            </div>
+            <button id="btn-music-toggle" onclick="toggleAmbientMusic()" class="w-full py-1.5 px-2.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-extrabold transition">
+              🎵 الموسيقى: إيقاف
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-2.5 sm:px-5 mt-3 sm:mt-4 space-y-3 sm:space-y-4">
+    <!-- شريط معلومات المرحلة -->
+    <section id="level-bar" class="bg-white rounded-2xl p-3 sm:p-4 shadow-sm border border-slate-200/80 space-y-2.5 sm:space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0">
+          <span id="world-badge" class="px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-lg bg-indigo-100 text-indigo-800 text-[11px] sm:text-xs font-extrabold">العالم 1</span>
+          <span id="level-badge" class="px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-lg bg-slate-900 text-white text-[11px] sm:text-xs font-extrabold">المرحلة 1 / 40</span>
+          <h2 id="level-title" class="text-sm sm:text-lg font-black text-slate-900">الخطوة الأولى</h2>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+          <div id="custom-level-indicator" class="hidden items-center gap-2">
+            <button id="btn-back-to-editor" data-i18n="back_editor" onclick="setMode('editor')" class="px-2.5 py-1.5 rounded-xl bg-purple-100 hover:bg-purple-200 text-purple-800 text-xs font-extrabold transition">
+              ↩️ المحرر
+            </button>
+          </div>
+          <button id="btn-load-saved-solution" onclick="restoreCurrentLevelSolution()" class="hidden px-2.5 sm:px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] sm:text-xs font-extrabold transition">
+            📂 طريقتي المحفوظة
+          </button>
+          <button id="btn-hint" onclick="toggleHint()" class="px-2.5 sm:px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-[11px] sm:text-xs font-extrabold transition">
+            💡 تلميح (1/3)
+          </button>
+        </div>
+      </div>
+
+      <p id="level-desc" class="text-xs sm:text-sm text-slate-600 font-semibold leading-relaxed"></p>
+
+      <div id="hint-box" class="hidden bg-amber-50 border border-amber-200 rounded-xl p-2.5 sm:p-3 text-xs sm:text-sm text-amber-900 font-bold leading-relaxed"></div>
+
+      <!-- شريط التنقل السريع للمراحل -->
+      <div id="quick-level-bar" class="flex items-center gap-1.5 overflow-x-auto pb-1 custom-scroll max-w-full"></div>
+    </section>
+
+    <!-- شريط محرر المراحل المطوّر -->
+    <section id="editor-bar" class="hidden bg-white rounded-2xl p-3 sm:p-4 shadow-sm border-2 border-purple-200 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2.5">
+        <div>
+          <h2 data-i18n="ed_title" class="text-sm sm:text-lg font-black text-purple-900">🛠️ محرر المراحل المطوّر (18 عنصراً + BFS زمني + مشاركة)</h2>
+          <p data-i18n="ed_sub" class="text-[11px] sm:text-xs text-slate-500 font-semibold">اختر أداة وانقر على الشبكة، تحقق من قابلية الحل، احفظ مرحلتك محلياً أو شاركها برابط!</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 w-full sm:w-auto">
+          <select id="editor-grid-size" onchange="resizeEditorGrid(this.value)" class="px-2 py-1.5 rounded-xl border border-slate-300 text-xs font-bold bg-slate-50">
+            <option value="5">شبكة 5×5</option>
+            <option value="6" selected>شبكة 6×6</option>
+            <option value="7">شبكة 7×7</option>
+            <option value="8">شبكة 8×8</option>
+          </select>
+          <button id="btn-editor-undo" data-i18n-title="tt_undo" onclick="undoEditor()" title="تراجع (Ctrl+Z)" class="px-2 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-extrabold">↩️</button>
+          <button id="btn-editor-redo" data-i18n-title="tt_redo" onclick="redoEditor()" title="إعادة (Ctrl+Y)" class="px-2 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-extrabold">↪️</button>
+          <button id="btn-editor-clear" data-i18n="ed_clear" onclick="clearEditorGrid()" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-extrabold">🧹 تفريغ</button>
+          <button data-i18n="ed_check" onclick="checkCustomLevelSolvable()" class="px-2.5 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-extrabold">✅ فحص الحل</button>
+          <button id="btn-editor-export" data-i18n="ed_export" onclick="openJsonIO('export')" class="px-2.5 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 text-xs font-extrabold">📤 تصدير</button>
+          <button id="btn-editor-import" data-i18n="ed_import" onclick="openJsonIO('import')" class="px-2.5 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-xs font-extrabold">📥 استيراد</button>
+          <button data-i18n="ed_share" onclick="shareCustomLevelLink()" class="px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-extrabold">🔗 مشاركة رابط</button>
+          <button id="btn-editor-play" data-i18n="ed_play" onclick="playCustomLevel()" class="flex-1 sm:flex-none px-3.5 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs sm:text-sm font-black shadow-sm">▶️ جرّب مرحلتك</button>
+        </div>
+      </div>
+
+      <div id="editor-tools" class="flex flex-wrap gap-1.5"></div>
+
+      <!-- مكتبة "مراحلي المصممة" المحفوظة محلياً -->
+      <div class="bg-purple-50/60 border border-purple-100 rounded-xl p-2.5 space-y-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <span data-i18n="ed_library" class="text-xs font-black text-purple-900">📚 مراحلي المصممة:</span>
+          <input id="custom-level-name" data-i18n-placeholder="ed_name_ph" type="text" placeholder="اسم المرحلة (مثال: متاهة التروس)" class="flex-1 min-w-[160px] px-2.5 py-1 rounded-lg border border-purple-200 bg-white text-xs font-bold" />
+          <button data-i18n="ed_save" onclick="saveCurrentCustomLevel()" class="px-3 py-1 rounded-lg bg-purple-600 hover:bg-purple-700 text-white text-xs font-extrabold">💾 حفظ المرحلة</button>
+          <button data-i18n="ed_export_all" onclick="exportAllCustomLevelsFile()" title="تصدير جميع المراحل المصممة في ملف JSON واحد" class="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-extrabold">📤 تصدير الكل</button>
+          <button data-i18n="ed_import_file" onclick="document.getElementById('custom-levels-file-input').click()" title="استيراد مرحلة أو حزمة مراحل من ملف JSON" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold">📥 استيراد ملف</button>
+          <input id="custom-levels-file-input" type="file" accept=".json,.JSON,.tbotlevel" onchange="handleCustomLevelsFileInput(event)" class="hidden" />
+        </div>
+        <div id="saved-custom-levels-list" class="flex flex-wrap gap-1.5"></div>
+      </div>
+
+      <!-- مربع تصدير/استيراد JSON أو رابط المشاركة -->
+      <div id="json-io-box" class="hidden bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2">
+        <textarea id="json-io-text" rows="3" dir="ltr" class="w-full rounded-lg border border-slate-300 p-2 font-mono text-xs bg-white"></textarea>
+        <div class="flex flex-wrap items-center justify-end gap-2">
+          <button id="btn-json-download" data-i18n="ed_dl_json" onclick="exportCurrentEditorLevelFile()" class="hidden px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-extrabold">⬇️ تنزيل كملف JSON</button>
+          <button id="btn-json-copy" data-i18n="ed_copy_text" onclick="copyEditorJsonText()" class="px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-800 text-white text-xs font-extrabold">📋 نسخ النص</button>
+          <button id="btn-json-apply" data-i18n="ed_apply_import" onclick="applyImportedJson()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold">تطبيق الاستيراد</button>
+          <button id="btn-json-close" data-i18n="ed_close" onclick="document.getElementById('json-io-box').classList.add('hidden')" class="px-3 py-1.5 rounded-lg bg-slate-200 text-slate-700 text-xs font-extrabold">إغلاق</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- منطقة اللعب الرئيسية -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4 items-start">
+      <!-- العمود 1: ساحة الروبوت والشبكة (5 أعمدة) -->
+      <div class="lg:col-span-5 min-w-0 bg-white rounded-2xl p-3 sm:p-4 shadow-sm border border-slate-200/80 space-y-2.5 sm:space-y-3">
+        <!-- مؤشرات الحالة -->
+        <div class="grid grid-cols-3 sm:grid-cols-6 gap-1.5 text-center">
+          <div class="bg-slate-50 rounded-xl p-1 sm:p-1.5 border border-slate-100">
+            <div data-i18n="hud_tick" class="text-[10px] text-slate-500 font-bold">النبضة</div>
+            <div id="status-tick" class="text-xs sm:text-sm font-black text-orange-600">⏱️ 0</div>
+          </div>
+          <div class="bg-slate-50 rounded-xl p-1 sm:p-1.5 border border-slate-100">
+            <div data-i18n="hud_gems" class="text-[10px] text-slate-500 font-bold">الجواهر</div>
+            <div id="status-gems" class="text-xs sm:text-sm font-black text-cyan-600">💎 0/0</div>
+          </div>
+          <div class="bg-slate-50 rounded-xl p-1 sm:p-1.5 border border-slate-100">
+            <div data-i18n="hud_key" class="text-[10px] text-slate-500 font-bold">المفتاح</div>
+            <div id="status-key" class="text-xs sm:text-sm font-black text-amber-600">🔑 لا</div>
+          </div>
+          <div class="bg-slate-50 rounded-xl p-1 sm:p-1.5 border border-slate-100">
+            <div data-i18n="hud_jump" class="text-[10px] text-slate-500 font-bold">القفز</div>
+            <div id="status-jump" class="text-xs sm:text-sm font-black text-emerald-600">🥾 متاح</div>
+          </div>
+          <div class="bg-slate-50 rounded-xl p-1 sm:p-1.5 border border-slate-100" data-i18n-title="tt_ops_box" title="العمليات الفعلية المنفذة (حركة + دوران + فحص شروط) / الحد الأدنى من العمليات">
+            <div data-i18n="hud_ops" class="text-[10px] text-slate-500 font-bold">العمليات ⚡</div>
+            <div id="status-steps" class="text-xs sm:text-sm font-black text-indigo-600">0</div>
+          </div>
+          <div class="bg-slate-50 rounded-xl p-1 sm:p-1.5 border border-slate-100" data-i18n-title="tt_blocks_box" title="حجم الكود (اللبنات الحالية / الحد المثالي من اللبنات) — مستقل عن عدد العمليات">
+            <div data-i18n="hud_blocks" class="text-[10px] text-slate-500 font-bold">اللبنات 🧩</div>
+            <div id="status-optimal" class="text-xs sm:text-sm font-black text-emerald-600">0/2</div>
+          </div>
+        </div>
+        <div id="status-ops-breakdown" class="text-center text-[10px] sm:text-[11px] font-bold text-slate-600 bg-slate-50 border border-slate-200/70 rounded-xl px-2 py-1">
+          🧩 حجم الكود: 0 / ≤ 2 لبنات • ⚡ التنفيذ: 0 عمليات (0 حركة + 0 فحص)
+        </div>
+
+        <!-- شريط التبديل بين العرض ثلاثي الأبعاد 3D و ثنائي الأبعاد 2D + تحكم الكاميرا -->
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="inline-flex items-center gap-0.5 bg-slate-100 p-1 rounded-xl border border-slate-200">
+            <button id="btn-view-3d" data-i18n="view_3d" type="button" onclick="setViewMode3D(true)" class="px-2.5 py-1 rounded-lg text-[11px] font-black bg-indigo-600 text-white shadow-sm transition">
+              🧊 3D احترافي
+            </button>
+            <button id="btn-view-2d" data-i18n="view_2d" type="button" onclick="setViewMode3D(false)" class="px-2.5 py-1 rounded-lg text-[11px] font-black text-slate-600 hover:text-slate-900 transition">
+              ▦ 2D كلاسيكي
+            </button>
+          </div>
+          <div id="camera-3d-controls" class="flex items-center gap-1">
+            <button data-i18n="cam_iso" data-i18n-title="tt_cam_iso" type="button" onclick="setCamera3DPreset('iso')" title="منظور ثلاثي الأبعاد مائل" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-indigo-100 text-slate-700 hover:text-indigo-800 border border-slate-200 text-[10px] font-extrabold transition">🎥 مائل</button>
+            <button data-i18n="cam_top" data-i18n-title="tt_cam_top" type="button" onclick="setCamera3DPreset('top')" title="منظور علوي" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-indigo-100 text-slate-700 hover:text-indigo-800 border border-slate-200 text-[10px] font-extrabold transition">⬇️ علوي</button>
+            <button data-i18n-title="tt_zoom_in" type="button" onclick="zoom3DCamera(-1.2)" title="تكبير" class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-200 text-xs font-black text-slate-700 transition">+</button>
+            <button data-i18n-title="tt_zoom_out" type="button" onclick="zoom3DCamera(1.2)" title="تصغير" class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-200 text-xs font-black text-slate-700 transition">−</button>
+          </div>
+        </div>
+
+        <!-- الشبكة التفاعلية (2D + 3D WebGL) -->
+        <div id="board-container" dir="ltr" class="relative w-full aspect-square max-w-[340px] sm:max-w-[420px] lg:max-w-[450px] mx-auto bg-slate-900 p-1.5 sm:p-2 rounded-2xl shadow-lg overflow-hidden border border-slate-700/50">
+          <div id="board-3d-wrap" class="hidden absolute inset-0 z-10 w-full h-full"></div>
+          <div id="game-board" class="w-full h-full grid gap-0.5 sm:gap-1 relative"></div>
+
+          <!-- كائن الروبوت -->
+          <div id="robot-sprite" class="absolute z-20 flex items-center justify-center">
+            <div id="robot-wait-bubble" class="hidden absolute -top-2 left-1/2 px-2 py-0.5 rounded-full bg-amber-400 text-slate-900 text-[10px] sm:text-[11px] font-black shadow">
+              ⏳
+            </div>
+            <div id="robot-inner" class="w-[78%] h-[78%] flex items-center justify-center drop-shadow-md">
+              <svg viewBox="0 0 64 64" class="w-full h-full">
+                <rect x="10" y="12" width="40" height="40" rx="12" fill="#4f46e5" stroke="#ffffff" stroke-width="3" />
+                <rect x="18" y="20" width="24" height="24" rx="7" fill="#0f172a" />
+                <circle cx="33" cy="27" r="3.5" fill="#38bdf8" />
+                <circle cx="33" cy="37" r="3.5" fill="#38bdf8" />
+                <polygon points="52,24 62,32 52,40" fill="#facc15" stroke="#ffffff" stroke-width="2" stroke-linejoin="round" />
+                <rect x="4" y="27" width="6" height="10" rx="3" fill="#818cf8" />
+              </svg>
+            </div>
+          </div>
+        </div>
+
+        <!-- شريط الرسائل والتنبيهات -->
+        <div id="feedback-banner" class="hidden rounded-xl px-3 py-2 text-xs sm:text-sm font-extrabold border leading-relaxed"></div>
+
+        <!-- أزرار التشغيل والتحكم -->
+        <div class="grid grid-cols-12 gap-1.5 sm:gap-2">
+          <button id="btn-run" onclick="runProgram()" title="اختصار: Space" class="col-span-12 sm:col-span-5 py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-sm shadow-sm transition flex items-center justify-center gap-1.5">
+            <span>▶️</span>
+            <span>تشغيل البرنامج</span>
+          </button>
+          <button id="btn-step" data-i18n="btn_step" onclick="stepProgram()" title="اختصار: S" class="col-span-4 sm:col-span-2 py-2.5 px-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-extrabold text-xs shadow-sm transition">
+            ⏭️ خطوة
+          </button>
+          <button id="btn-reset" data-i18n="btn_reset" onclick="stopAndReset()" title="اختصار: R" class="col-span-4 sm:col-span-2 py-2.5 px-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-extrabold text-xs transition">
+            🔄 إعادة
+          </button>
+          <select id="speed-select" onchange="runSpeedMs = Number(this.value)" class="col-span-4 sm:col-span-3 py-2.5 px-2 rounded-xl bg-slate-100 border border-slate-200 text-xs font-extrabold text-slate-700">
+            <option value="520" data-i18n="speed_slow">🐢 بطيء</option>
+            <option value="320" data-i18n="speed_normal" selected>⚡ عادي</option>
+            <option value="150" data-i18n="speed_fast">🚀 سريع</option>
+          </select>
+        </div>
+
+        <div class="hidden sm:flex items-center justify-center gap-3 text-[10px] font-bold text-slate-400">
+          <span><kbd class="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200">Space</kbd> <span data-i18n="kbd_run">تشغيل</span></span>
+          <span><kbd class="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200">S</kbd> <span data-i18n="kbd_step">خطوة</span></span>
+          <span><kbd class="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200">R</kbd> <span data-i18n="kbd_reset">إعادة</span></span>
+          <span><kbd class="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200">Ctrl+Z</kbd> <span data-i18n="kbd_undo">تراجع</span></span>
+        </div>
+
+        <!-- عارض Python الحي (متزامن مع التشغيل) -->
+        <div id="live-python-panel" class="hidden rounded-2xl bg-slate-900 text-slate-100 border border-slate-700 overflow-hidden">
+          <div class="px-3 py-2 bg-slate-800/80 border-b border-slate-700 flex items-center justify-between">
+            <span data-i18n="live_py_title" class="text-xs font-black text-emerald-300">&lt;/&gt; كود Python الحي</span>
+            <div class="flex items-center gap-1.5">
+              <button id="btn-copy-live-python" data-i18n="btn_copy" onclick="copyPythonCode('btn-copy-live-python')" class="px-2 py-0.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-extrabold">📋 نسخ</button>
+              <button onclick="toggleLivePythonPanel()" class="w-6 h-6 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs font-bold">✕</button>
+            </div>
+          </div>
+          <div id="live-python-code" dir="ltr" class="p-2.5 font-mono text-[11px] sm:text-xs text-emerald-300 max-h-[210px] overflow-auto custom-scroll"></div>
+        </div>
+      </div>
+
+      <!-- شريط التبديل الذكي للهاتف فقط -->
+      <div id="mobile-view-switcher" class="lg:hidden col-span-1 bg-white rounded-2xl p-1.5 shadow-sm border border-slate-200/80 grid grid-cols-3 gap-1.5">
+        <button id="mview-both" data-i18n="mview_both" onclick="setMobileView('both')" class="py-2 px-2 rounded-xl text-xs font-black bg-indigo-600 text-white shadow-sm transition">
+          📱 عرض معاً
+        </button>
+        <button id="mview-palette" data-i18n="mview_palette" onclick="setMobileView('palette')" class="py-2 px-2 rounded-xl text-xs font-black text-slate-600 bg-slate-100 transition">
+          🧱 المكتبة
+        </button>
+        <button id="mview-workspace" onclick="setMobileView('workspace')" class="py-2 px-2 rounded-xl text-xs font-black text-slate-600 bg-slate-100 transition">
+          <span data-i18n="mview_workspace">📋 برنامجي</span> <span id="mobile-ws-count" class="opacity-85">(0)</span>
+        </button>
+      </div>
+
+      <!-- العمود 2: مكتبة لبنات سكراتش (3 أعمدة) -->
+      <div id="palette-panel" class="lg:col-span-3 min-w-0 bg-white rounded-2xl p-3 sm:p-3.5 shadow-sm border border-slate-200/80 space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <h3 data-i18n="palette_title" class="text-sm sm:text-base font-black text-slate-900">🧱 مكتبة اللبنات</h3>
+          <button id="btn-toggle-palette-mode" onclick="toggleProgressivePalette()" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 border border-slate-200 text-[10px] font-extrabold transition">
+            🔓 الكل ظاهر
+          </button>
+        </div>
+        <div id="palette-container" class="space-y-2.5 max-h-[300px] lg:max-h-[540px] overflow-y-auto pl-1 custom-scroll"></div>
+      </div>
+
+      <!-- العمود 3: ساحة البرمجة (4 أعمدة) -->
+      <div id="workspace-panel" class="lg:col-span-4 min-w-0 bg-white rounded-2xl p-3 sm:p-3.5 shadow-sm border border-slate-200/80 space-y-2.5 sm:space-y-3 flex flex-col">
+        <!-- تبويبات الرئيسي و F1 و F2 -->
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
+          <div class="flex items-center gap-1 bg-slate-100 p-1 rounded-xl">
+            <button id="tab-main" onclick="switchWorkspaceTab('main')" class="px-2 sm:px-2.5 py-1.5 rounded-lg text-xs font-black bg-white text-indigo-700 shadow-sm transition">
+              <span data-i18n="tab_main">📋 الرئيسي</span> <span id="tab-main-count" class="opacity-70">(0)</span>
+            </button>
+            <button id="tab-f1" onclick="switchWorkspaceTab('f1')" class="px-2 sm:px-2.5 py-1.5 rounded-lg text-xs font-black text-slate-600 hover:text-slate-900 transition">
+              <span data-i18n="tab_f1">🧩 F1</span> <span id="tab-f1-count" class="opacity-70">(0)</span>
+            </button>
+            <button id="tab-f2" onclick="switchWorkspaceTab('f2')" class="px-2 sm:px-2.5 py-1.5 rounded-lg text-xs font-black text-slate-600 hover:text-slate-900 transition">
+              <span data-i18n="tab_f2">🧬 F2</span> <span id="tab-f2-count" class="opacity-70">(0)</span>
+            </button>
+          </div>
+          <div class="text-xs font-black text-slate-600">
+            <span data-i18n="ws_total">المجموع:</span> <span id="workspace-blocks-count" class="text-indigo-700">0</span>
+          </div>
+        </div>
+
+        <!-- أدوات مساعدة لساحة البرمجة (تراجع، إعادة، خروج من حاوية، مسح) -->
+        <div class="flex flex-wrap items-center justify-between gap-1.5">
+          <div class="flex items-center gap-1">
+            <button id="btn-ws-undo" data-i18n="btn_undo" data-i18n-title="tt_undo" onclick="undoWorkspace()" title="تراجع (Ctrl+Z)" class="px-2 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-extrabold transition">↩️ تراجع</button>
+            <button id="btn-ws-redo" data-i18n-title="tt_redo" onclick="redoWorkspace()" title="إعادة (Ctrl+Y)" class="px-2 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-extrabold transition">↪️</button>
+          </div>
+          <button id="btn-exit-container" data-i18n="btn_exit_container" onclick="exitActiveContainer()" class="hidden px-2.5 py-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-extrabold transition">
+            ↩️ خروج من الحاوية
+          </button>
+          <button id="btn-clear-workspace" data-i18n="btn_clear" onclick="clearCurrentTabBlocks()" class="mr-auto px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-extrabold transition">
+            🗑️ مسح
+          </button>
+        </div>
+
+        <!-- سلة المهملات عند السحب -->
+        <div id="trash-dropzone" data-i18n="trash_hint" class="hidden rounded-xl border-2 border-dashed border-rose-400 bg-rose-50 text-rose-700 py-2.5 px-3 text-center text-xs font-black transition">
+          🗑️ أفلت اللبنة هنا لحذفها فوراً
+        </div>
+
+        <!-- قائمة اللبنات المبرمجة -->
+        <div id="workspace-list" class="min-h-[210px] sm:min-h-[250px] max-h-[360px] lg:max-h-[420px] overflow-y-auto space-y-1 p-2 sm:p-2.5 rounded-2xl bg-slate-50 border border-slate-200/80 custom-scroll"></div>
+
+        <!-- منطقة إفلات سفلية دائمة -->
+        <div id="bottom-dropzone" data-i18n="bottom_drop" onclick="exitActiveContainer()" class="rounded-xl border-2 border-dashed border-indigo-300 bg-indigo-50/70 hover:bg-indigo-100/80 text-indigo-800 py-2.5 sm:py-3 px-3 text-center text-xs font-extrabold cursor-pointer transition">
+          ➕ اسحب لبنة هنا أو انقر للإضافة أسفل البرنامج (خارج التكرار)
+        </div>
+      </div>
+    </section>
+
+    <!-- دليل شرح اللعبة المصوّر أسفل الصفحة -->
+    <section id="game-guide" class="bg-white rounded-2xl p-5 sm:p-6 shadow-sm border border-slate-200/80 space-y-6">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+        <div>
+          <h2 data-i18n="guide_title" class="text-lg sm:text-xl font-black text-slate-900">📖 دليل اللعب والبرمجة المنطقية</h2>
+          <p data-i18n="guide_sub" class="text-xs sm:text-sm text-slate-500 font-semibold">تعلّم أساسيات الخوارزميات، التكرار، الشروط، الدوال F1/F2، والتزامن الزمني خطوة بخطوة.</p>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs sm:text-sm">
+        <div class="p-4 rounded-2xl bg-indigo-50/70 border border-indigo-100 space-y-1.5">
+          <div class="text-2xl">1️⃣</div>
+          <h3 data-i18n="guide_c1_t" class="font-black text-indigo-900">اسحب اللبنات وتراجع بحرية</h3>
+          <p data-i18n="guide_c1_d" class="text-slate-600 leading-relaxed">اسحب الأوامر أو انقر عليها، واستخدم «إذا ... وإلا» وF1/F2 وأزرار التراجع والإعادة (Ctrl+Z / Ctrl+Y) لبناء خوارزميتك بأمان.</p>
+        </div>
+        <div class="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-100 space-y-1.5">
+          <div class="text-2xl">2️⃣</div>
+          <h3 data-i18n="guide_c2_t" class="font-black text-emerald-900">تتبّع المسار وكود Python الحي</h3>
+          <p data-i18n="guide_c2_d" class="text-slate-600 leading-relaxed">شغّل البرنامج (Space) أو خطوة بخطوة (S)، وافتح زر &lt;/&gt; حي لرؤية سطر Python يتظلل لحظياً مع أثر خطوات الروبوت.</p>
+        </div>
+        <div class="p-4 rounded-2xl bg-amber-50/70 border border-amber-100 space-y-1.5">
+          <div class="text-2xl">3️⃣</div>
+          <h3 data-i18n="guide_c3_t" class="font-black text-amber-900">تلميحات متدرجة و3 نجوم (⭐⭐⭐)</h3>
+          <p data-i18n="guide_c3_d" class="text-slate-600 leading-relaxed">استخدم نظام التلميح من 3 مستويات لتتعلم تدريجياً دون كشف الحل مباشرة، وحقق العدد المثالي لجمع 120 نجمة و11 وساماً!</p>
+        </div>
+      </div>
+
+      <div class="space-y-3">
+        <h3 data-i18n="guide_legend_title" class="text-base sm:text-lg font-black text-slate-800">🗺️ رموز وعناصر ساحة اللعب</h3>
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5 text-xs">
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+            <div class="text-lg">🏁 💎</div>
+            <div data-i18n="lg_1_t" class="font-extrabold">الهدف والجواهر</div>
+            <div data-i18n="lg_1_d" class="text-slate-500">اجمع كل الجواهر الموجودة في المرحلة ثم صل إلى العلم.</div>
+          </div>
+          <div class="p-3 rounded-xl bg-sky-50 border border-sky-200 space-y-1">
+            <div class="text-lg">🌊 🥾</div>
+            <div data-i18n="lg_2_t" class="font-extrabold">الفجوة وحذاء القفز</div>
+            <div data-i18n="lg_2_d" class="text-slate-600">القفز مخصّص لعبور الفجوات المائية 🌊 فقط (ومقفل حتى تلتقط 🥾 إن وُجد).</div>
+          </div>
+          <div class="p-3 rounded-xl bg-purple-50 border border-purple-200 space-y-1">
+            <div class="text-lg">🔘⚡ 🔑🔒</div>
+            <div data-i18n="lg_3_t" class="font-extrabold">تفرعات الزر والمفتاح</div>
+            <div data-i18n="lg_3_d" class="text-slate-600">ادخل التفرع الجانبي لتفعيل الزر وإطفاء الليزر أو التقاط المفتاح لفتح الباب المقفل.</div>
+          </div>
+          <div class="p-3 rounded-xl bg-indigo-50 border border-indigo-200 space-y-1">
+            <div class="text-lg">🌀 ❄️ 🟫</div>
+            <div data-i18n="lg_4_t" class="font-extrabold">بوابة، جليد، متصدع</div>
+            <div data-i18n="lg_4_d" class="text-slate-600">البوابة تنقلك فوراً، الجليد يجعلك تنزلق حتى نهايته، والمتصدع ينهار خلفك فور مغادرته.</div>
+          </div>
+          <div class="p-3 rounded-xl bg-orange-50 border border-orange-200 space-y-1">
+            <div class="text-lg">🌉↻</div>
+            <div data-i18n="lg_5_t" class="font-extrabold">الجسر الدوّار</div>
+            <div data-i18n="lg_5_d" class="text-slate-600">يدور 90° مع كل نبضة. استخدم ⏳ انتظار لضبط محاذاته ثم اعبر!</div>
+          </div>
+          <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 space-y-1">
+            <div class="text-lg">⚙️↻</div>
+            <div data-i18n="lg_6_t" class="font-extrabold">القرص الدوّار</div>
+            <div data-i18n="lg_6_d" class="text-slate-600">يدوّر الروبوت 90° لليمين عند دخوله ومع كل ⏳ انتظار فوقه.</div>
+          </div>
+          <div class="p-3 rounded-xl bg-rose-50 border border-rose-200 space-y-1">
+            <div class="text-lg">🔴🟢⚡</div>
+            <div data-i18n="lg_7_t" class="font-extrabold">الليزر المتقطع</div>
+            <div data-i18n="lg_7_d" class="text-slate-600">يتبدل بين مغلق ومفتوح كل نبضة (لا يمكن القفز فوقه).</div>
+          </div>
+          <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 space-y-1">
+            <div class="text-lg">⏳ ⌛</div>
+            <div data-i18n="lg_8_t" class="font-extrabold">لبنات الانتظار</div>
+            <div data-i18n="lg_8_d" class="text-slate-600">«انتظار» يمرر نبضة واحدة، و«انتظر حتى يُفتح الطريق» ينتظر تلقائياً أمام العوائق الزمنية.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- قسم البلدان الزائرة ومعلومات المطور مع لوغو Genius Academy -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4">
+      <!-- بطاقة معلومات المطور -->
+      <div class="lg:col-span-5 bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white rounded-2xl p-5 shadow-md border border-indigo-500/30 flex flex-col sm:flex-row items-center gap-4">
+        <img src="assets/genius-academy-logo.png" alt="Genius Academy Logo" class="w-24 h-24 sm:w-28 sm:h-28 object-contain rounded-2xl bg-white p-1.5 shadow-xl shrink-0" />
+        <div class="space-y-1.5 text-center sm:text-start min-w-0">
+          <div data-i18n="dev_title" class="text-[11px] font-extrabold text-amber-300 uppercase tracking-wide">👨‍💻 معلومات عن مطوّر اللعبة</div>
+          <div data-i18n="dev_academy" class="text-base sm:text-lg font-black text-white">أكاديمية العبقري — Genius Academy</div>
+          <div data-i18n="dev_author" class="text-xs sm:text-sm font-extrabold text-sky-300">عبد الكريم محمد الطاهر — Abdelkrim Mohamed Tahar</div>
+          <div data-i18n="dev_role" class="text-[11px] text-slate-300 font-semibold">تصميم وتطوير اللعبة • تعليم البرمجة والخوارزميات</div>
+          <div class="pt-1">
+            <a href="https://www.facebook.com/GeniusAcademy.DZ" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-black shadow transition">
+              <span>📘</span>
+              <span data-i18n="dev_fb">زيارة صفحة Facebook</span>
+            </a>
+          </div>
+        </div>
+      </div>
+
+      <!-- بطاقة قائمة البلدان التي تمت زيارة اللعبة منها -->
+      <div class="lg:col-span-7 bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 data-i18n="countries_title" class="text-sm sm:text-base font-black text-slate-900">🌍 البلدان التي تمت زيارة اللعبة منها</h3>
+            <p data-i18n="countries_note" class="text-[10px] sm:text-[11px] font-semibold text-slate-500">إحصاء محلي لهذا الجهاز/الشبكة — للعدّ العالمي المباشر يلزم ربط خادم سحابي</p>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <select id="footer-country-select" class="country-manual-select px-2 py-1 rounded-lg border border-slate-300 bg-slate-50 text-xs font-bold"></select>
+            <button data-i18n="countries_add_btn" type="button" onclick="addManualCountryVisit('footer-country-select')" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold">➕ تسجيل</button>
+          </div>
+        </div>
+        <div id="footer-countries-list" class="flex flex-wrap gap-1.5 min-h-[36px]"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- نافذة الفوز -->
+  <div id="win-modal" class="hidden fixed inset-0 z-40 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 text-center space-y-4 shadow-2xl border border-slate-100">
+      <div class="text-4xl">🎉</div>
+      <h3 data-i18n="win_title" class="text-xl sm:text-2xl font-black text-slate-900">أحسنت يا مبرمج!</h3>
+      <p id="win-subtitle" class="text-xs sm:text-sm text-slate-600 font-bold"></p>
+      <div id="win-stars-display" class="text-3xl sm:text-4xl tracking-widest py-1">⭐⭐⭐</div>
+      <div id="win-stats" class="grid grid-cols-2 gap-2 bg-slate-50 rounded-2xl p-3 text-xs font-extrabold text-slate-700 border border-slate-200/80"></div>
+      <div class="flex flex-wrap items-center gap-2 pt-1">
+        <button id="btn-replay-level" data-i18n="win_replay" onclick="closeWinModalAndReplay()" class="flex-1 py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-extrabold text-xs sm:text-sm transition">
+          🔄 تحسين الحل
+        </button>
+        <button id="btn-next-level" onclick="goNextLevel()" class="flex-1 py-2.5 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-xs sm:text-sm shadow transition">
+          المرحلة التالية ⬅️
+        </button>
+      </div>
+      <button type="button" data-i18n="share_btn_win" onclick="openShareProgressModal()" class="w-full py-2 px-3 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 text-xs font-black transition">
+        📤 مشاركة إنجازي
+      </button>
+    </div>
+  </div>
+
+  <!-- نافذة خريطة الـ 40 مرحلة -->
+  <div id="level-map-modal" class="hidden fixed inset-0 z-40 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-2.5 sm:p-5">
+    <div class="bg-white rounded-3xl max-w-4xl w-full max-h-[88vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-slate-100 flex items-center justify-between gap-2">
+        <div>
+          <h3 data-i18n="map_title" class="text-base sm:text-xl font-black text-slate-900">🗺️ خريطة العوالم الثمانية (40 مرحلة)</h3>
+          <p data-i18n="map_sub" class="text-[11px] sm:text-xs text-slate-500 font-semibold">جميع المراحل مفتوحة للتجربة مباشرة — اجمع 120 نجمة!</p>
+        </div>
+        <button id="btn-close-map" onclick="document.getElementById('level-map-modal').classList.add('hidden')" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 font-black text-slate-700 shrink-0">✕</button>
+      </div>
+      <div id="level-map-content" class="p-3 sm:p-5 overflow-y-auto space-y-4 custom-scroll"></div>
+    </div>
+  </div>
+
+  <!-- نافذة كود Python -->
+  <div id="python-modal" class="hidden fixed inset-0 z-40 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+    <div class="bg-slate-900 text-slate-100 rounded-3xl max-w-xl w-full max-h-[90vh] flex flex-col p-4 sm:p-5 space-y-3 sm:space-y-4 shadow-2xl border border-slate-700">
+      <div class="flex items-center justify-between">
+        <h3 data-i18n="py_modal_title" class="text-sm sm:text-lg font-black text-emerald-300">&lt;/&gt; ترجمة لبناتك إلى كود Python</h3>
+        <button id="btn-close-python" onclick="document.getElementById('python-modal').classList.add('hidden')" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold">✕</button>
+      </div>
+      <div id="python-code-output" dir="ltr" class="bg-slate-950 border border-slate-800 rounded-2xl p-3 sm:p-4 text-xs sm:text-sm font-mono text-emerald-300 overflow-auto max-h-[340px] custom-scroll"></div>
+      <div class="flex justify-end gap-2">
+        <button id="btn-copy-python" data-i18n="btn_copy_full" onclick="copyPythonCode('btn-copy-python')" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black transition">📋 نسخ الكود</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- نافذة الأوسمة -->
+  <div id="badges-modal" class="hidden fixed inset-0 z-40 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+    <div class="bg-white rounded-3xl max-w-2xl w-full max-h-[85vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-slate-100 flex items-center justify-between">
+        <h3 data-i18n="badges_title" class="text-base sm:text-lg font-black text-slate-900">🏅 الأوسمة والإنجازات البرمجية</h3>
+        <button id="btn-close-badges" onclick="document.getElementById('badges-modal').classList.add('hidden')" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 font-black text-slate-700">✕</button>
+      </div>
+      <div id="badges-list" class="p-3.5 sm:p-5 grid grid-cols-1 sm:grid-cols-2 gap-3 overflow-y-auto custom-scroll"></div>
+    </div>
+  </div>
+
+  <!-- نافذة حفظ واسترداد .TBOT وتقرير المعلم -->
+  <div id="tbot-modal" class="hidden fixed inset-0 z-40 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5">
+    <div class="bg-white rounded-3xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden border border-slate-100">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-2 bg-gradient-to-l from-emerald-50 to-teal-50/60">
+        <div>
+          <h3 data-i18n-html="tbot_title" class="text-base sm:text-xl font-black text-slate-900">💾 حفظ، استرداد وتقارير الطلاب (<span dir="ltr" class="font-mono text-emerald-700">.TBOT</span>)</h3>
+          <p data-i18n="tbot_sub" class="text-xs text-slate-600 font-semibold">احفظ التقدم مع اسم الطالب، ادمج ملفات الحفظ، أو قارن ملفات الفصل الدراسي.</p>
+        </div>
+        <button id="btn-close-tbot" onclick="document.getElementById('tbot-modal').classList.add('hidden')" class="w-9 h-9 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 font-black text-slate-700 shrink-0">✕</button>
+      </div>
+
+      <div class="p-4 sm:p-5 overflow-y-auto space-y-4 custom-scroll">
+        <!-- ملخص التقدم الحالي -->
+        <div id="tbot-stats" class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center"></div>
+
+        <!-- رسالة حالة الحفظ/الاسترداد -->
+        <div id="tbot-status-msg" class="hidden rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-extrabold border leading-relaxed"></div>
+
+        <!-- مربع اختيار الدمج أو الاستبدال عند استيراد ملف -->
+        <div id="tbot-merge-box" class="hidden rounded-2xl bg-amber-50 border-2 border-amber-300 p-3.5 space-y-2.5">
+          <div id="tbot-merge-text" class="text-xs font-extrabold text-amber-950 leading-relaxed"></div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button data-i18n="tbot_merge_btn" onclick="confirmTbotImport('merge')" class="flex-1 py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black">🔀 دمج (الاحتفاظ بالأفضل)</button>
+            <button data-i18n="tbot_replace_btn" onclick="confirmTbotImport('replace')" class="flex-1 py-2 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black">♻️ استبدال كامل</button>
+            <button data-i18n="acc_cancel" onclick="cancelTbotImport()" class="py-2 px-3 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-extrabold">إلغاء</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <!-- تصدير وحفظ ملف .TBOT -->
+          <div class="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200 space-y-2.5">
+            <div class="flex items-center gap-2">
+              <span class="text-xl">⬇️</span>
+              <div>
+                <h4 data-i18n="tbot_save_title" class="text-sm font-black text-emerald-950">تخزين التقدم على الحاسوب</h4>
+                <p data-i18n="tbot_save_sub" class="text-[11px] text-emerald-800/80 font-semibold">يحفظ المراحل، النجوم، الحلول (F1/F2)، واسم الطالب.</p>
+              </div>
+            </div>
+            <div class="space-y-1">
+              <label for="tbot-student-name" data-i18n="tbot_student_lbl" class="block text-[11px] font-extrabold text-slate-700">اسم الطالب / المبرمج:</label>
+              <input id="tbot-student-name" data-i18n-placeholder="tbot_student_ph" type="text" oninput="saveStudentName(this.value)" placeholder="مثال: أحمد محمد" class="w-full px-3 py-1.5 rounded-xl border border-emerald-300 bg-white text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-400" />
+            </div>
+            <div class="space-y-1">
+              <label for="tbot-filename-input" data-i18n="tbot_file_lbl" class="block text-[11px] font-extrabold text-slate-700">اسم ملف الحفظ:</label>
+              <div class="flex items-center rounded-xl border border-emerald-300 bg-white overflow-hidden focus-within:ring-2 focus-within:ring-emerald-400">
+                <input id="tbot-filename-input" data-i18n-placeholder="ph_tbot_file" type="text" value="robot_progress" placeholder="مثال: تقدم_أحمد" class="w-full px-3 py-1.5 text-xs font-bold text-slate-800 focus:outline-none" />
+                <span dir="ltr" class="px-2.5 py-1.5 bg-emerald-100 text-emerald-900 font-mono text-xs font-black border-r border-emerald-200">.TBOT</span>
+              </div>
+            </div>
+            <label class="flex items-center gap-2 text-[11px] font-extrabold text-emerald-900 cursor-pointer select-none">
+              <input id="tbot-include-custom" type="checkbox" checked class="w-4 h-4 accent-emerald-600 rounded" />
+              <span data-i18n="tbot_include_custom">تضمين المراحل المصممة الخاصة بي في الملف</span>
+            </label>
+            <button id="btn-export-tbot" onclick="exportTbotFile()" class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs sm:text-sm shadow-sm transition flex items-center justify-center gap-1.5">
+              <span>💾</span>
+              <span data-i18n="tbot_dl_btn">تنزيل ملف .TBOT</span>
+            </button>
+          </div>
+
+          <!-- استيراد واسترداد ملف .TBOT -->
+          <div class="p-4 rounded-2xl bg-indigo-50/70 border border-indigo-200 space-y-3 flex flex-col justify-between">
+            <div class="flex items-center gap-2">
+              <span class="text-xl">📂</span>
+              <div>
+                <h4 data-i18n="tbot_imp_title" class="text-sm font-black text-indigo-950">استرداد أو دمج ملف محفوظ</h4>
+                <p data-i18n="tbot_imp_sub" class="text-[11px] text-indigo-800/80 font-semibold">يدعم الدمج الذكي للاحتفاظ بأفضل نتيجة لكل مرحلة.</p>
+              </div>
+            </div>
+            <div id="tbot-dropzone" onclick="document.getElementById('tbot-file-input').click()" class="rounded-xl border-2 border-dashed border-indigo-300 bg-white/90 hover:bg-indigo-100/60 p-4 text-center cursor-pointer transition space-y-1">
+              <div class="text-2xl">📥</div>
+              <div data-i18n="tbot_drop_main" class="text-xs font-black text-indigo-900">اسحب ملف .TBOT وأفلته هنا</div>
+              <div data-i18n="tbot_drop_sub" class="text-[11px] font-bold text-slate-500">أو انقر لاختيار الملف من حاسوبك</div>
+              <input id="tbot-file-input" type="file" accept=".TBOT,.tbot" onchange="handleTbotFileInput(event)" class="hidden" />
+            </div>
+          </div>
+        </div>
+
+        <!-- وضع المعلم / مقارنة ملفات الطلاب -->
+        <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h4 data-i18n="tbot_teacher_title" class="text-sm font-black text-slate-900">🏫 وضع المعلم: مقارنة تقدم الطلاب</h4>
+              <p data-i18n="tbot_teacher_sub" class="text-[11px] font-semibold text-slate-500">اختر عدة ملفات .TBOT دفعة واحدة لعرض جدول مقارنة مرتب بالنجوم.</p>
+            </div>
+            <button data-i18n="tbot_teacher_btn" onclick="document.getElementById('teacher-files-input').click()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-extrabold">
+              📊 استيراد ملفات الطلاب
+            </button>
+            <input id="teacher-files-input" type="file" multiple accept=".TBOT,.tbot" onchange="handleTeacherFilesInput(event)" class="hidden" />
+          </div>
+          <div id="teacher-report-box" class="hidden overflow-x-auto rounded-xl border border-slate-200 bg-white">
+            <table class="w-full text-xs text-right">
+              <thead class="bg-slate-100 text-slate-700 font-black">
+                <tr>
+                  <th class="p-2">#</th>
+                  <th data-i18n="tbot_th_student" class="p-2">الطالب</th>
+                  <th data-i18n="tbot_th_levels" class="p-2">المراحل</th>
+                  <th data-i18n="tbot_th_stars" class="p-2">النجوم</th>
+                  <th class="p-2">⚡</th>
+                  <th class="p-2">3⭐</th>
+                  <th data-i18n="tbot_th_badges" class="p-2">الأوسمة</th>
+                  <th data-i18n="tbot_th_date" class="p-2">التاريخ</th>
+                </tr>
+              </thead>
+              <tbody id="teacher-report-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- استعراض المراحل المكتملة وطرق حلها المحفوظة -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <h4 data-i18n="tbot_sols_title" class="text-sm font-black text-slate-800">📜 المراحل المكتملة وطرق حلّها المحفوظة</h4>
+            <span id="tbot-solutions-count" class="text-[11px] font-extrabold text-slate-500">0 مرحلة</span>
+          </div>
+          <div id="tbot-solutions-list" class="max-h-[210px] overflow-y-auto space-y-1.5 pr-1 custom-scroll"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- نافذة حساب اللاعب (إنشاء حساب / دخول / إدارة الحساب) -->
+  <div id="account-modal" class="hidden fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5">
+    <div class="bg-white rounded-3xl max-w-md w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden border border-slate-100">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-2 bg-gradient-to-l from-indigo-50 to-violet-50">
+        <div class="flex items-center gap-2.5">
+          <div class="w-10 h-10 rounded-2xl bg-indigo-600 text-white flex items-center justify-center text-xl shadow-sm">👤</div>
+          <div>
+            <h3 data-i18n="acc_title" class="text-base sm:text-lg font-black text-slate-900">حساب اللاعب</h3>
+            <p data-i18n="acc_sub" class="text-[11px] text-slate-600 font-semibold">حفظ تلقائي مستقل لكل مستخدم في المتصفح</p>
+          </div>
+        </div>
+        <button id="btn-close-account" onclick="closeAccountModal()" class="w-9 h-9 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 font-black text-slate-700 shrink-0">✕</button>
+      </div>
+
+      <div class="p-4 sm:p-5 overflow-y-auto space-y-4 custom-scroll">
+        <!-- رسالة الحالة -->
+        <div id="account-status-msg" class="hidden rounded-xl px-3.5 py-2.5 text-xs font-extrabold border leading-relaxed"></div>
+
+        <!-- عرض تسجيل الدخول / إنشاء حساب جديد -->
+        <div id="account-auth-view" class="space-y-4">
+          <div class="bg-slate-100 p-1 rounded-2xl flex items-center gap-1 border border-slate-200">
+            <button id="acc-tab-login" data-i18n="acc_tab_login" type="button" onclick="switchAccountTab('login')" class="flex-1 py-2 rounded-xl text-xs sm:text-sm font-black bg-white text-indigo-700 shadow-sm transition">
+              🔑 تسجيل الدخول
+            </button>
+            <button id="acc-tab-register" data-i18n="acc_tab_reg" type="button" onclick="switchAccountTab('register')" class="flex-1 py-2 rounded-xl text-xs sm:text-sm font-black text-slate-600 hover:text-slate-900 transition">
+              ✨ مستخدم جديد
+            </button>
+          </div>
+
+          <!-- نموذج تسجيل الدخول -->
+          <form id="account-login-form" onsubmit="handleAccountLoginSubmit(event)" class="space-y-3">
+            <div id="saved-accounts-wrap" class="hidden space-y-1.5 bg-slate-50 border border-slate-200 rounded-2xl p-2.5">
+              <div data-i18n="acc_saved_on_device" class="text-[11px] font-extrabold text-slate-600">حسابات مسجّلة على هذا الجهاز (انقر لاختيار الاسم):</div>
+              <div id="saved-accounts-list" class="flex flex-wrap gap-1.5"></div>
+            </div>
+
+            <div class="space-y-1">
+              <label for="login-username" data-i18n="acc_username" class="block text-xs font-extrabold text-slate-700">اسم المستخدم</label>
+              <input id="login-username" data-i18n-placeholder="ph_login_user" type="text" required autocomplete="username" placeholder="أدخل اسمك المسجّل" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm font-bold focus:outline-none focus:ring-2 focus:ring-indigo-400" />
+            </div>
+
+            <div class="space-y-1">
+              <label for="login-password" data-i18n="acc_password" class="block text-xs font-extrabold text-slate-700">كلمة السر</label>
+              <div class="relative flex items-center">
+                <input id="login-password" type="password" required autocomplete="current-password" placeholder="••••••••" class="w-full px-3 py-2 pl-10 rounded-xl border border-slate-300 text-xs sm:text-sm font-bold focus:outline-none focus:ring-2 focus:ring-indigo-400" />
+                <button type="button" data-i18n-title="tt_show_pass" onclick="togglePasswordVisibility('login-password', this)" class="absolute left-2 text-sm opacity-70 hover:opacity-100" title="إظهار/إخفاء">👁️</button>
+              </div>
+            </div>
+
+            <button data-i18n="acc_login_btn" type="submit" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-sm shadow-sm transition">
+              🚀 دخول إلى حسابي
+            </button>
+          </form>
+
+          <!-- نموذج إنشاء حساب جديد -->
+          <form id="account-register-form" onsubmit="handleAccountRegisterSubmit(event)" class="hidden space-y-3">
+            <div class="space-y-1">
+              <label for="reg-username" data-i18n="acc_username_reg" class="block text-xs font-extrabold text-slate-700">اسم المستخدم (يظهر في اللعبة والملفات)</label>
+              <input id="reg-username" data-i18n-placeholder="ph_reg_user" type="text" required minlength="2" autocomplete="username" placeholder="مثال: أحمد" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm font-bold focus:outline-none focus:ring-2 focus:ring-emerald-400" />
+            </div>
+
+            <div class="space-y-1">
+              <label for="reg-password" data-i18n="acc_password_reg" class="block text-xs font-extrabold text-slate-700">كلمة السر (4 أحرف أو أرقام على الأقل)</label>
+              <div class="relative flex items-center">
+                <input id="reg-password" data-i18n-placeholder="ph_reg_pass" type="password" required minlength="4" autocomplete="new-password" placeholder="أدخل كلمة سر" class="w-full px-3 py-2 pl-10 rounded-xl border border-slate-300 text-xs sm:text-sm font-bold focus:outline-none focus:ring-2 focus:ring-emerald-400" />
+                <button type="button" data-i18n-title="tt_show_pass" onclick="togglePasswordVisibility('reg-password', this)" class="absolute left-2 text-sm opacity-70 hover:opacity-100" title="إظهار/إخفاء">👁️</button>
+              </div>
+            </div>
+
+            <div class="space-y-1">
+              <label for="reg-password-confirm" data-i18n="acc_password_confirm" class="block text-xs font-extrabold text-slate-700">تأكيد كلمة السر</label>
+              <input id="reg-password-confirm" data-i18n-placeholder="ph_reg_confirm" type="password" required minlength="4" autocomplete="new-password" placeholder="أعد كتابة كلمة السر" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm font-bold focus:outline-none focus:ring-2 focus:ring-emerald-400" />
+            </div>
+
+            <label id="register-migrate-wrap" class="hidden flex items-center gap-2 p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-xs font-bold text-amber-900 cursor-pointer">
+              <input id="reg-migrate-guest" type="checkbox" checked class="w-4 h-4 accent-emerald-600" />
+              <span data-i18n="acc_migrate">نقل التقدم الحالي والمراحل المصممة إلى الحساب الجديد</span>
+            </label>
+
+            <button data-i18n="acc_reg_btn" type="submit" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-sm shadow-sm transition">
+              ✨ إنشاء الحساب وتفعيل الحفظ الآلي
+            </button>
+          </form>
+
+          <div class="pt-2 border-t border-slate-100 flex items-center justify-between gap-2 text-xs">
+            <button data-i18n="acc_guest_btn" type="button" onclick="continueAsGuest()" class="text-slate-500 hover:text-slate-800 font-extrabold underline">
+              المتابعة كضيف مؤقتاً
+            </button>
+            <button data-i18n="acc_import_tbot" type="button" onclick="closeAccountModal(); openTbotModal();" class="text-emerald-700 hover:text-emerald-900 font-extrabold">
+              💾 استيراد ملف .TBOT
+            </button>
+          </div>
+        </div>
+
+        <!-- عرض الملف الشخصي عند تسجيل الدخول -->
+        <div id="account-profile-view" class="hidden space-y-4">
+          <div class="flex items-center justify-between gap-2 p-3 rounded-2xl bg-indigo-50/70 border border-indigo-100">
+            <div class="min-w-0">
+              <div id="profile-display-name" class="text-base font-black text-slate-900 truncate"></div>
+              <div id="profile-username" dir="ltr" class="text-xs font-mono font-bold text-indigo-700"></div>
+              <div id="profile-last-save" class="text-[10px] font-bold text-emerald-700 mt-0.5"></div>
+            </div>
+            <span class="text-2xl shrink-0">🤖</span>
+          </div>
+
+          <div id="profile-stats" class="grid grid-cols-4 gap-1.5 text-center"></div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <button data-i18n="acc_tbot_btn" type="button" onclick="closeAccountModal(); openTbotModal();" class="py-2 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-black transition">
+              💾 تصدير/استيراد .TBOT
+            </button>
+            <button data-i18n="share_btn_win" type="button" onclick="closeAccountModal(); openShareProgressModal();" class="py-2 px-3 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 text-xs font-black transition">
+              📤 مشاركة إنجازي
+            </button>
+          </div>
+          <button data-i18n="acc_logout_btn" type="button" onclick="handleLogoutClick()" class="w-full py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 text-xs font-black transition">
+            🚪 تسجيل الخروج
+          </button>
+
+          <!-- تعديل الاسم الظاهر -->
+          <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+            <label for="profile-name-input" data-i18n="acc_rename_lbl" class="block text-xs font-extrabold text-slate-700">تغيير الاسم الظاهر:</label>
+            <div class="flex items-center gap-2">
+              <input id="profile-name-input" type="text" class="flex-1 px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-bold" />
+              <button data-i18n="acc_save_btn" type="button" onclick="handleUpdateDisplayName()" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black">حفظ</button>
+            </div>
+          </div>
+
+          <!-- تغيير كلمة السر -->
+          <form onsubmit="handleChangePasswordSubmit(event)" class="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+            <div data-i18n="acc_change_pass" class="text-xs font-extrabold text-slate-700">🔒 تغيير كلمة السر</div>
+            <input id="change-old-pass" data-i18n-placeholder="ph_old_pass" type="password" required placeholder="كلمة السر الحالية" class="w-full px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-bold" />
+            <div class="grid grid-cols-2 gap-2">
+              <input id="change-new-pass" data-i18n-placeholder="ph_new_pass" type="password" required minlength="4" placeholder="الجديدة" class="w-full px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-bold" />
+              <input id="change-confirm-pass" data-i18n-placeholder="ph_confirm_pass" type="password" required minlength="4" placeholder="تأكيد الجديدة" class="w-full px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-bold" />
+            </div>
+            <button data-i18n="acc_update_pass" type="submit" class="w-full py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-black">تحديث كلمة السر</button>
+          </form>
+
+          <!-- حذف الحساب -->
+          <div class="pt-1 border-t border-slate-100">
+            <button data-i18n="acc_delete_link" type="button" onclick="toggleDeleteAccountConfirm(true)" class="text-[11px] font-extrabold text-rose-600 hover:text-rose-800 underline">
+              🗑️ حذف هذا الحساب من المتصفح
+            </button>
+            <div id="account-delete-confirm-box" class="hidden mt-2 p-3 rounded-xl bg-rose-50 border border-rose-200 space-y-2">
+              <div data-i18n="acc_delete_warn" class="text-xs font-extrabold text-rose-900">هل أنت متأكد من حذف الحساب وجميع بياناته المحفوظة محلياً؟ يُنصح بتصدير ملف .TBOT أولاً.</div>
+              <div class="flex items-center gap-2">
+                <button data-i18n="acc_delete_yes" type="button" onclick="executeDeleteCurrentAccount()" class="flex-1 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-black">نعم، احذف الحساب</button>
+                <button data-i18n="acc_cancel" type="button" onclick="toggleDeleteAccountConfirm(false)" class="px-3 py-1.5 rounded-lg bg-slate-200 text-slate-700 text-xs font-extrabold">إلغاء</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- الواجهة الأولية للتعريف باللعبة وتسجيل الدخول (حسابات متعددة على نفس الحاسوب) -->
+  <div id="welcome-screen" class="hidden fixed inset-0 z-50 bg-gradient-to-br from-slate-950 via-indigo-950 to-sky-950 overflow-y-auto p-3 sm:p-6">
+    <div class="max-w-6xl mx-auto min-h-full flex flex-col justify-center gap-4">
+      <!-- شريط علوي صغير باللوغو واللغة -->
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/20 text-amber-300 text-xs font-black">
+          <span data-i18n="welcome_badge">🎓 إنتاج أكاديمية العبقري Genius Academy</span>
+        </div>
+        <select id="welcome-lang-select" onchange="setLanguage(this.value)" class="px-3 py-1.5 rounded-xl bg-white/95 text-slate-900 border border-white/40 text-xs font-black shadow cursor-pointer">
+          <option value="ar">AR العربية</option>
+          <option value="fr">FR Français</option>
+          <option value="en">EN English</option>
+          <option value="zh">ZH 中文</option>
+          <option value="ja">JA 日本語</option>
+          <option value="tr">TR Türkçe</option>
+        </select>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+        <!-- العمود التعريفي (7 أعمدة) -->
+        <div class="lg:col-span-7 bg-white/10 backdrop-blur-md border border-white/20 rounded-3xl p-5 sm:p-7 text-white flex flex-col justify-between gap-5 shadow-2xl">
+          <div class="flex flex-col sm:flex-row items-center gap-4 sm:gap-5">
+            <img src="assets/genius-academy-logo.png" alt="Genius Academy Logo" class="w-28 h-28 sm:w-36 sm:h-36 object-contain rounded-3xl bg-white p-2 shadow-2xl shrink-0" />
+            <div class="space-y-2 text-center sm:text-start">
+              <h2 data-i18n="welcome_title" class="text-2xl sm:text-4xl font-black leading-tight text-white">مغامرة الروبوت المبرمج</h2>
+              <p data-i18n="welcome_desc" class="text-xs sm:text-sm text-sky-100/90 font-semibold leading-relaxed">
+                لعبة ألغاز تعليمية ثلاثية الأبعاد لتعلّم الخوارزميات والتفكير المنطقي باللبنات البرمجية.
+              </p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5 text-xs font-extrabold">
+            <div class="p-3 rounded-2xl bg-white/10 border border-white/15 flex items-center gap-2"><span>🗺️</span><span data-i18n="welcome_f1">40 مرحلة • 8 عوالم</span></div>
+            <div class="p-3 rounded-2xl bg-white/10 border border-white/15 flex items-center gap-2"><span>🧊</span><span data-i18n="welcome_f2">عرض 3D احترافي / 2D</span></div>
+            <div class="p-3 rounded-2xl bg-white/10 border border-white/15 flex items-center gap-2"><span>&lt;/&gt;</span><span data-i18n="welcome_f3">Python حي + محرر مراحل</span></div>
+            <div class="p-3 rounded-2xl bg-white/10 border border-white/15 flex items-center gap-2"><span>👥</span><span data-i18n="welcome_f4">حسابات متعددة محلياً</span></div>
+          </div>
+
+          <!-- البلدان التي تمت زيارة اللعبة منها -->
+          <div class="p-3.5 rounded-2xl bg-slate-950/40 border border-white/15 space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div data-i18n="countries_title" class="text-xs font-black text-amber-300">🌍 البلدان التي تمت زيارة اللعبة منها</div>
+              <div class="flex items-center gap-1">
+                <select id="welcome-country-select" class="country-manual-select px-2 py-1 rounded-lg bg-white text-slate-900 text-[11px] font-bold"></select>
+                <button data-i18n="countries_add_btn" type="button" onclick="addManualCountryVisit('welcome-country-select')" class="px-2 py-1 rounded-lg bg-indigo-500 hover:bg-indigo-400 text-white text-[11px] font-extrabold">➕ تسجيل</button>
+              </div>
+            </div>
+            <div id="welcome-countries-list" class="flex flex-wrap gap-1.5"></div>
+            <div data-i18n="countries_note" class="text-[10px] text-slate-300/80 font-semibold">إحصاء محلي لهذا الجهاز/الشبكة</div>
+          </div>
+
+          <!-- شريط المطوّر المصغّر -->
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/15 text-xs">
+            <div>
+              <div data-i18n="dev_academy" class="font-black text-amber-300">أكاديمية العبقري — Genius Academy</div>
+              <div data-i18n="dev_author" class="text-[11px] text-sky-200 font-bold">عبد الكريم محمد الطاهر — Abdelkrim Mohamed Tahar</div>
+            </div>
+            <a href="https://www.facebook.com/GeniusAcademy.DZ" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-[11px] font-black shadow transition">
+              📘 <span data-i18n="dev_fb">زيارة صفحة Facebook</span>
+            </a>
+          </div>
+        </div>
+
+        <!-- عمود تسجيل الدخول والحسابات المتعددة (5 أعمدة) -->
+        <div class="lg:col-span-5 bg-white rounded-3xl p-5 sm:p-6 shadow-2xl border border-slate-100 flex flex-col justify-between gap-4">
+          <div class="space-y-3">
+            <div>
+              <h3 data-i18n="welcome_auth_title" class="text-lg sm:text-xl font-black text-slate-900">تسجيل الدخول أو إنشاء حساب</h3>
+              <p data-i18n="welcome_auth_sub" class="text-xs text-slate-600 font-semibold leading-relaxed">معلومات الدخول والتقدم تُحفظ في حاسوبك لتسمح بلعب عدة مستخدمين بشكل مستقل.</p>
+            </div>
+
+            <div id="welcome-status-msg" class="hidden rounded-xl px-3 py-2 text-xs font-extrabold border"></div>
+
+            <!-- حالة وجود جلسة نشطة -->
+            <div id="welcome-active-box" class="hidden p-4 rounded-2xl bg-indigo-50 border border-indigo-200 space-y-3 text-center">
+              <div data-i18n="welcome_active_user" class="text-xs font-bold text-indigo-700">مسجّل الدخول حالياً:</div>
+              <div id="welcome-active-name" class="text-xl font-black text-slate-900"></div>
+              <button data-i18n="welcome_enter_btn" type="button" onclick="closeWelcomeScreen()" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-sm shadow transition">
+                🚀 ابدأ المغامرة
+              </button>
+              <button data-i18n="welcome_switch_btn" type="button" onclick="switchWelcomeAuthTab('login')" class="w-full py-2 rounded-xl bg-white hover:bg-slate-100 text-indigo-700 border border-indigo-200 text-xs font-black transition">
+                🔄 تبديل الحساب
+              </button>
+            </div>
+
+            <!-- نماذج الدخول والتسجيل -->
+            <div id="welcome-forms-wrap" class="space-y-3">
+              <div id="welcome-accounts-wrap" class="hidden space-y-1.5 bg-slate-50 border border-slate-200 rounded-2xl p-2.5">
+                <div data-i18n="acc_saved_on_device" class="text-[11px] font-extrabold text-slate-600">حسابات مسجّلة على هذا الجهاز:</div>
+                <div id="welcome-accounts-list" class="flex flex-wrap gap-1.5"></div>
+              </div>
+
+              <div class="bg-slate-100 p-1 rounded-2xl flex items-center gap-1 border border-slate-200">
+                <button id="wtab-login" data-i18n="acc_tab_login" type="button" onclick="switchWelcomeAuthTab('login')" class="flex-1 py-2 rounded-xl text-xs font-black bg-white text-indigo-700 shadow-sm transition">🔑 تسجيل الدخول</button>
+                <button id="wtab-reg" data-i18n="acc_tab_reg" type="button" onclick="switchWelcomeAuthTab('register')" class="flex-1 py-2 rounded-xl text-xs font-black text-slate-600 hover:text-slate-900 transition">✨ مستخدم جديد</button>
+              </div>
+
+              <form id="welcome-login-form" onsubmit="handleWelcomeLoginSubmit(event)" class="space-y-2.5">
+                <input id="w-login-user" data-i18n-placeholder="ph_login_user" type="text" required autocomplete="username" placeholder="اسم المستخدم" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm font-bold focus:outline-none focus:ring-2 focus:ring-indigo-400" />
+                <input id="w-login-pass" data-i18n-placeholder="acc_password" type="password" required autocomplete="current-password" placeholder="كلمة السر" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm font-bold focus:outline-none focus:ring-2 focus:ring-indigo-400" />
+                <button data-i18n="acc_login_btn" type="submit" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-sm shadow transition">🚀 دخول إلى حسابي</button>
+              </form>
+
+              <form id="welcome-reg-form" onsubmit="handleWelcomeRegisterSubmit(event)" class="hidden space-y-2.5">
+                <input id="w-reg-user" data-i18n-placeholder="ph_reg_user" type="text" required minlength="2" autocomplete="username" placeholder="اسم المستخدم الجديد" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm font-bold focus:outline-none focus:ring-2 focus:ring-emerald-400" />
+                <input id="w-reg-pass" data-i18n-placeholder="ph_reg_pass" type="password" required minlength="4" autocomplete="new-password" placeholder="كلمة السر" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm font-bold focus:outline-none focus:ring-2 focus:ring-emerald-400" />
+                <input id="w-reg-conf" data-i18n-placeholder="ph_reg_confirm" type="password" required minlength="4" autocomplete="new-password" placeholder="تأكيد كلمة السر" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm font-bold focus:outline-none focus:ring-2 focus:ring-emerald-400" />
+                <button data-i18n="acc_reg_btn" type="submit" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-sm shadow transition">✨ إنشاء الحساب وتفعيل الحفظ الآلي</button>
+              </form>
+            </div>
+          </div>
+
+          <div class="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <button data-i18n="acc_guest_btn" type="button" onclick="closeWelcomeScreen()" class="text-slate-600 hover:text-slate-900 font-extrabold underline">المتابعة كضيف مؤقتاً</button>
+            <button data-i18n="acc_import_tbot" type="button" onclick="closeWelcomeScreen(); openTbotModal();" class="text-emerald-700 hover:text-emerald-900 font-extrabold">💾 استيراد ملف .TBOT</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- نافذة مشاركة الإنجازات وتقييم مستوى التفكير -->
+  <div id="share-progress-modal" class="hidden fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5">
+    <div class="bg-white rounded-3xl max-w-2xl w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden border border-slate-100">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-2 bg-gradient-to-l from-sky-50 to-indigo-50">
+        <div>
+          <h3 data-i18n="share_title" class="text-base sm:text-xl font-black text-slate-900">📤 مشاركة الإنجازات وتقييم التفكير</h3>
+          <p data-i18n="share_sub" class="text-xs text-slate-600 font-semibold">حمّل بطاقة إنجاز احترافية أو شارك نتيجتك!</p>
+        </div>
+        <button type="button" onclick="closeShareProgressModal()" class="w-9 h-9 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 font-black text-slate-700 shrink-0">✕</button>
+      </div>
+      <div class="p-4 sm:p-5 overflow-y-auto space-y-4 custom-scroll">
+        <div id="share-thinking-summary" class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2"></div>
+        <div class="rounded-2xl overflow-hidden border border-slate-200 bg-slate-900 shadow-inner">
+          <canvas id="share-card-canvas" class="w-full h-auto block"></canvas>
+        </div>
+        <textarea id="share-progress-text" rows="5" readonly class="w-full rounded-xl border border-slate-300 bg-slate-50 p-3 text-xs font-bold text-slate-800"></textarea>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <button data-i18n="share_dl_img" type="button" onclick="downloadShareCardImage()" class="py-2.5 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black transition">⬇️ PNG</button>
+          <button data-i18n="share_copy_txt" type="button" onclick="copyShareProgressText()" class="py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-black transition">📋 نسخ</button>
+          <button data-i18n="share_native" type="button" onclick="nativeShareProgress()" class="py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black transition">🔗 مشاركة</button>
+          <button data-i18n="share_fb" type="button" onclick="shareProgressToFacebook()" class="py-2.5 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black transition">📘 Facebook</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- محرك Three.js للعرض ثلاثي الأبعاد الاحترافي (مع بديل CSS 3D تلقائي عند عدم توفر الإنترنت) -->
+  <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+  <!-- الوحدات البرمجية بالترتيب (تعمل مباشرة عبر file:// أو HTTP/HTTPS) -->
+  <script src="js/utils.js"></script>
+  <script src="js/levels.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/state.js"></script>
+  <script src="js/i18n.js"></script>
+  <script src="js/i18n_langs.js"></script>
+  <script src="js/account.js"></script>
+  <script src="js/social.js"></script>
+  <script src="js/renderer3d.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/workspace.js"></script>
+  <script src="js/modals.js"></script>
+  <script src="js/editor.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

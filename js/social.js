@@ -1,0 +1,709 @@
+/*****************************************************************
+ * شاشة الترحيب، مشاركة الإنجازات وتقييم التفكير (Canvas PNG)،
+ * وقائمة البلدان التي تمت زيارة اللعبة منها (محلي + GeoIP آمن).
+ *****************************************************************/
+const VISITED_COUNTRIES_KEY = 'robot_coder_v5_visited_countries';
+const WELCOME_SHOWN_SESSION_KEY = 'robot_coder_v5_welcome_dismissed';
+const DEVELOPER_FACEBOOK_URL = 'https://www.facebook.com/GeniusAcademy.DZ';
+const LOGO_ASSET_PATH = 'assets/genius-academy-logo.png';
+
+const COUNTRIES_LIST = [
+  { code: 'DZ', flag: '🇩🇿', ar: 'الجزائر', en: 'Algeria', fr: 'Algérie' },
+  { code: 'TN', flag: '🇹🇳', ar: 'تونس', en: 'Tunisia', fr: 'Tunisie' },
+  { code: 'MA', flag: '🇲🇦', ar: 'المغرب', en: 'Morocco', fr: 'Maroc' },
+  { code: 'EG', flag: '🇪🇬', ar: 'مصر', en: 'Egypt', fr: 'Égypte' },
+  { code: 'SA', flag: '🇸🇦', ar: 'السعودية', en: 'Saudi Arabia', fr: 'Arabie saoudite' },
+  { code: 'AE', flag: '🇦🇪', ar: 'الإمارات', en: 'UAE', fr: 'Émirats arabes unis' },
+  { code: 'QA', flag: '🇶🇦', ar: 'قطر', en: 'Qatar', fr: 'Qatar' },
+  { code: 'KW', flag: '🇰🇼', ar: 'الكويت', en: 'Kuwait', fr: 'Koweït' },
+  { code: 'BH', flag: '🇧🇭', ar: 'البحرين', en: 'Bahrain', fr: 'Bahreïn' },
+  { code: 'OM', flag: '🇴🇲', ar: 'عُمان', en: 'Oman', fr: 'Oman' },
+  { code: 'JO', flag: '🇯🇴', ar: 'الأردن', en: 'Jordan', fr: 'Jordanie' },
+  { code: 'PS', flag: '🇵🇸', ar: 'فلسطين', en: 'Palestine', fr: 'Palestine' },
+  { code: 'LB', flag: '🇱🇧', ar: 'لبنان', en: 'Lebanon', fr: 'Liban' },
+  { code: 'IQ', flag: '🇮🇶', ar: 'العراق', en: 'Iraq', fr: 'Irak' },
+  { code: 'SY', flag: '🇸🇾', ar: 'سوريا', en: 'Syria', fr: 'Syrie' },
+  { code: 'LY', flag: '🇱🇾', ar: 'ليبيا', en: 'Libya', fr: 'Libye' },
+  { code: 'MR', flag: '🇲🇷', ar: 'موريتانيا', en: 'Mauritania', fr: 'Mauritanie' },
+  { code: 'SD', flag: '🇸🇩', ar: 'السودان', en: 'Sudan', fr: 'Soudan' },
+  { code: 'YE', flag: '🇾🇪', ar: 'اليمن', en: 'Yemen', fr: 'Yémen' },
+  { code: 'FR', flag: '🇫🇷', ar: 'فرنسا', en: 'France', fr: 'France' },
+  { code: 'GB', flag: '🇬🇧', ar: 'المملكة المتحدة', en: 'United Kingdom', fr: 'Royaume-Uni' },
+  { code: 'US', flag: '🇺🇸', ar: 'الولايات المتحدة', en: 'United States', fr: 'États-Unis' },
+  { code: 'CA', flag: '🇨🇦', ar: 'كندا', en: 'Canada', fr: 'Canada' },
+  { code: 'DE', flag: '🇩🇪', ar: 'ألمانيا', en: 'Germany', fr: 'Allemagne' },
+  { code: 'ES', flag: '🇪🇸', ar: 'إسبانيا', en: 'Spain', fr: 'Espagne' },
+  { code: 'IT', flag: '🇮🇹', ar: 'إيطاليا', en: 'Italy', fr: 'Italie' },
+  { code: 'BE', flag: '🇧🇪', ar: 'بلجيكا', en: 'Belgium', fr: 'Belgique' },
+  { code: 'CH', flag: '🇨🇭', ar: 'سويسرا', en: 'Switzerland', fr: 'Suisse' },
+  { code: 'TR', flag: '🇹🇷', ar: 'تركيا', en: 'Turkey', fr: 'Turquie' },
+  { code: 'CN', flag: '🇨🇳', ar: 'الصين', en: 'China', fr: 'Chine' },
+  { code: 'JP', flag: '🇯🇵', ar: 'اليابان', en: 'Japan', fr: 'Japon' },
+  { code: 'KR', flag: '🇰🇷', ar: 'كوريا الجنوبية', en: 'South Korea', fr: 'Corée du Sud' },
+  { code: 'IN', flag: '🇮🇳', ar: 'الهند', en: 'India', fr: 'Inde' },
+  { code: 'MY', flag: '🇲🇾', ar: 'ماليزيا', en: 'Malaysia', fr: 'Malaisie' },
+  { code: 'ID', flag: '🇮🇩', ar: 'إندونيسيا', en: 'Indonesia', fr: 'Indonésie' },
+  { code: 'BR', flag: '🇧🇷', ar: 'البرازيل', en: 'Brazil', fr: 'Brésil' },
+  { code: 'AU', flag: '🇦🇺', ar: 'أستراليا', en: 'Australia', fr: 'Australie' },
+  { code: 'SN', flag: '🇸🇳', ar: 'السنغال', en: 'Senegal', fr: 'Sénégal' },
+  { code: 'NG', flag: '🇳🇬', ar: 'نيجيريا', en: 'Nigeria', fr: 'Nigéria' },
+];
+
+let cachedLogoImg = null;
+let lastWelcomeTab = 'login';
+
+function countryCodeToFlag(code) {
+  const c = String(code || '').toUpperCase();
+  if (!/^[A-Z]{2}$/.test(c)) return '🌍';
+  return String.fromCodePoint(...[...c].map((ch) => 127397 + ch.charCodeAt(0)));
+}
+
+function getCountryMeta(code, fallbackName = '') {
+  const upper = String(code || '').toUpperCase();
+  const known = COUNTRIES_LIST.find((c) => c.code === upper);
+  if (known) return known;
+  return { code: upper || 'XX', flag: countryCodeToFlag(upper), ar: fallbackName || upper || 'بلد غير محدد', en: fallbackName || upper || 'Unknown', fr: fallbackName || upper || 'Inconnu' };
+}
+
+function getLocalizedCountryName(meta) {
+  if (!meta) return '';
+  if (currentLang === 'ar') return meta.ar || meta.en;
+  if (currentLang === 'fr') return meta.fr || meta.en;
+  return meta.en || meta.ar;
+}
+
+function loadVisitedCountries() {
+  const raw = safeGetStorage(VISITED_COUNTRIES_KEY, {});
+  return (raw && typeof raw === 'object' && !Array.isArray(raw)) ? raw : {};
+}
+
+function recordVisitedCountry(code, name = '') {
+  const upper = String(code || '').toUpperCase();
+  if (!/^[A-Z]{2}$/.test(upper)) return;
+  const map = loadVisitedCountries();
+  const meta = getCountryMeta(upper, name);
+  const existing = map[upper] || { code: upper, flag: meta.flag, name: meta.en, visits: 0, lastAt: null };
+  existing.visits = (Number(existing.visits) || 0) + 1;
+  existing.flag = meta.flag;
+  existing.name = name || existing.name || meta.en;
+  existing.lastAt = new Date().toISOString();
+  map[upper] = existing;
+  safeSetStorage(VISITED_COUNTRIES_KEY, map);
+  renderVisitedCountriesPanels();
+}
+
+function inferCountryFromBrowser() {
+  try {
+    const tz = (Intl.DateTimeFormat().resolvedOptions().timeZone || '').toLowerCase();
+    const tzMap = {
+      'africa/algiers': 'DZ', 'africa/tunis': 'TN', 'africa/casablanca': 'MA',
+      'africa/cairo': 'EG', 'africa/tripoli': 'LY', 'africa/khartoum': 'SD',
+      'asia/riyadh': 'SA', 'asia/dubai': 'AE', 'asia/qatar': 'QA',
+      'asia/kuwait': 'KW', 'asia/bahrain': 'BH', 'asia/muscat': 'OM',
+      'asia/amman': 'JO', 'asia/beirut': 'LB', 'asia/baghdad': 'IQ',
+      'asia/damascus': 'SY', 'asia/gaza': 'PS', 'asia/hebron': 'PS',
+      'europe/paris': 'FR', 'europe/london': 'GB', 'europe/istanbul': 'TR',
+      'europe/berlin': 'DE', 'europe/madrid': 'ES', 'europe/rome': 'IT',
+      'europe/brussels': 'BE', 'europe/zurich': 'CH',
+      'asia/shanghai': 'CN', 'asia/tokyo': 'JP', 'asia/seoul': 'KR',
+      'asia/kolkata': 'IN', 'asia/kuala_lumpur': 'MY', 'asia/jakarta': 'ID',
+      'america/new_york': 'US', 'america/los_angeles': 'US', 'america/chicago': 'US',
+      'america/toronto': 'CA', 'america/sao_paulo': 'BR', 'australia/sydney': 'AU',
+    };
+    if (tzMap[tz]) return tzMap[tz];
+    const lang = (navigator.language || '').split('-')[1];
+    if (lang && /^[A-Za-z]{2}$/.test(lang)) return lang.toUpperCase();
+  } catch (e) {}
+  return '';
+}
+
+async function detectAndRecordVisitorCountry() {
+  // نتجنب تكرار الزيادة داخل نفس الجلسة
+  try {
+    if (window.sessionStorage && window.sessionStorage.getItem('robot_coder_v5_country_recorded') === '1') {
+      renderVisitedCountriesPanels();
+      return;
+    }
+  } catch (e) {}
+
+  let recorded = false;
+  try {
+    if (navigator.onLine !== false && (location.protocol === 'http:' || location.protocol === 'https:')) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 3500);
+      const res = await fetch('https://ipapi.co/json/', { signal: ctrl.signal });
+      clearTimeout(timer);
+      if (res.ok) {
+        const data = await res.json();
+        if (data && data.country_code) {
+          recordVisitedCountry(data.country_code, data.country_name || '');
+          recorded = true;
+        }
+      }
+    }
+  } catch (e) {}
+
+  if (!recorded) {
+    const inferred = inferCountryFromBrowser();
+    if (inferred) {
+      recordVisitedCountry(inferred);
+      recorded = true;
+    }
+  }
+
+  if (recorded) {
+    try {
+      if (window.sessionStorage) window.sessionStorage.setItem('robot_coder_v5_country_recorded', '1');
+    } catch (e) {}
+  }
+  renderVisitedCountriesPanels();
+}
+
+function populateCountrySelects() {
+  const selects = document.querySelectorAll('.country-manual-select');
+  selects.forEach((sel) => {
+    const prev = sel.value;
+    sel.innerHTML = '';
+    COUNTRIES_LIST.forEach((c) => {
+      const opt = document.createElement('option');
+      opt.value = c.code;
+      opt.textContent = `${c.flag} ${getLocalizedCountryName(c)}`;
+      sel.appendChild(opt);
+    });
+    if (prev && COUNTRIES_LIST.some((c) => c.code === prev)) sel.value = prev;
+    else {
+      const guess = inferCountryFromBrowser();
+      if (guess && COUNTRIES_LIST.some((c) => c.code === guess)) sel.value = guess;
+    }
+  });
+}
+
+function addManualCountryVisit(selectId) {
+  const sel = document.getElementById(selectId);
+  if (!sel || !sel.value) return;
+  recordVisitedCountry(sel.value);
+  playSound('click');
+  const meta = getCountryMeta(sel.value);
+  showToast(`${meta.flag} ${getLocalizedCountryName(meta)} ✓`, 1600);
+}
+
+function renderVisitedCountriesPanels() {
+  populateCountrySelects();
+  const map = loadVisitedCountries();
+  const entries = Object.values(map).sort((a, b) => (b.visits || 0) - (a.visits || 0));
+
+  ['welcome-countries-list', 'footer-countries-list'].forEach((id) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    if (entries.length === 0) {
+      el.innerHTML = `<div class="text-[11px] font-bold text-slate-400">${t('countries_empty')}</div>`;
+      return;
+    }
+    el.innerHTML = entries.map((e) => {
+      const meta = getCountryMeta(e.code, e.name);
+      return `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-white border border-slate-200 shadow-sm text-[11px] font-extrabold text-slate-800">` +
+        `<span>${meta.flag}</span>` +
+        `<span>${escapeHtml(getLocalizedCountryName(meta))}</span>` +
+        `<span class="px-1.5 py-0.2 rounded-md bg-indigo-50 text-indigo-700 text-[10px]">${e.visits}</span>` +
+        `</span>`;
+    }).join('');
+  });
+}
+
+// --- تقييم مستوى التفكير الخوارزمي ---
+function evaluateThinkingProfile() {
+  const totalLevels = LEVELS.length;
+  const completedIds = LEVELS.filter((l) => (progress[l.id] || 0) > 0).map((l) => l.id);
+  const completed = completedIds.length;
+  const highestLevel = completedIds.length > 0 ? Math.max(...completedIds) : (currentLevelIndex + 1);
+  const totalStars = Object.values(progress || {}).reduce((a, b) => a + (Number(b) || 0), 0);
+  const threeStars = Object.values(progress || {}).filter((s) => s >= 3).length;
+  const fastCount = Object.values(fastRecords || {}).filter((r) => r && r.achieved).length;
+  const badgesCount = (earnedBadges || []).length;
+  const customCount = (savedCustomLevels || []).length;
+
+  const pProg = Math.min(100, Math.round((completed / totalLevels) * 100));
+  const pCode = completed > 0 ? Math.min(100, Math.round((threeStars / completed) * 100)) : 0;
+  const pEff = completed > 0 ? Math.min(100, Math.round((fastCount / completed) * 100)) : 0;
+  const pCreate = Math.min(100, Math.round(((badgesCount + Math.min(customCount, 3)) / (BADGES_DEF.length + 3)) * 100));
+
+  // الدرجة الكلية (0..100) مرجّحة بشكل عادل
+  const score = Math.min(100, Math.round(pProg * 0.45 + pCode * 0.22 + pEff * 0.20 + pCreate * 0.13));
+
+  let tierKey = 'think_t1', sumKey = 'think_s1', tierColor = '#64748b';
+  if (score >= 92) { tierKey = 'think_t6'; sumKey = 'think_s6'; tierColor = '#f59e0b'; }
+  else if (score >= 78) { tierKey = 'think_t5'; sumKey = 'think_s5'; tierColor = '#7c3aed'; }
+  else if (score >= 58) { tierKey = 'think_t4'; sumKey = 'think_s4'; tierColor = '#2563eb'; }
+  else if (score >= 38) { tierKey = 'think_t3'; sumKey = 'think_s3'; tierColor = '#059669'; }
+  else if (score >= 18) { tierKey = 'think_t2'; sumKey = 'think_s2'; tierColor = '#0284c7'; }
+
+  return {
+    playerName: studentName || activeUsername || (currentLang === 'ar' ? 'بطل البرمجة' : 'Coder'),
+    completed,
+    reached: Math.max(highestLevel, currentLevelIndex + 1),
+    totalLevels,
+    totalStars,
+    maxStars: totalLevels * 3,
+    threeStars,
+    fastCount,
+    badgesCount,
+    maxBadges: BADGES_DEF.length,
+    customCount,
+    score,
+    pProg,
+    pCode,
+    pEff,
+    pCreate,
+    tier: t(tierKey),
+    summary: t(sumKey),
+    tierColor,
+  };
+}
+
+// --- بطاقة المشاركة PNG عبر HTML5 Canvas ---
+function loadLogoImageOnce() {
+  return new Promise((resolve) => {
+    if (cachedLogoImg && cachedLogoImg.complete && cachedLogoImg.naturalWidth > 0) {
+      resolve(cachedLogoImg);
+      return;
+    }
+    const img = new Image();
+    img.onload = () => { cachedLogoImg = img; resolve(img); };
+    img.onerror = () => resolve(null);
+    img.src = LOGO_ASSET_PATH;
+  });
+}
+
+function drawRoundedRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
+
+async function renderShareCardCanvas() {
+  const canvas = document.getElementById('share-card-canvas');
+  if (!canvas) return null;
+  const ctx = canvas.getContext('2d');
+  const W = 1200, H = 630;
+  canvas.width = W;
+  canvas.height = H;
+  const prof = evaluateThinkingProfile();
+  const isRtl = currentLang === 'ar';
+
+  // خلفية متدرجة احترافية
+  const bg = ctx.createLinearGradient(0, 0, W, H);
+  bg.addColorStop(0, '#0f172a');
+  bg.addColorStop(0.55, '#1e1b4b');
+  bg.addColorStop(1, '#0c4a6e');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  // دوائر إضاءة خفيفة
+  ctx.fillStyle = 'rgba(56, 189, 248, 0.14)';
+  ctx.beginPath(); ctx.arc(1040, 110, 220, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = 'rgba(250, 204, 21, 0.12)';
+  ctx.beginPath(); ctx.arc(140, 520, 210, 0, Math.PI * 2); ctx.fill();
+
+  // إطار ذهبي أنيق
+  ctx.strokeStyle = 'rgba(250, 204, 21, 0.45)';
+  ctx.lineWidth = 4;
+  drawRoundedRect(ctx, 26, 26, W - 52, H - 52, 30);
+  ctx.stroke();
+
+  // لوغو Genius Academy
+  const logo = await loadLogoImageOnce();
+  if (logo) {
+    ctx.drawImage(logo, 56, 48, 128, 128);
+  }
+
+  // عنوان الأكاديمية واللعبة
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#fde047';
+  ctx.font = 'bold 28px Cairo, Arial, sans-serif';
+  ctx.fillText('Genius Academy', 202, 92);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '900 40px Cairo, Arial, sans-serif';
+  ctx.fillText(t('app_title'), 202, 144);
+
+  // شارة اللاعب
+  ctx.fillStyle = 'rgba(255,255,255,0.12)';
+  drawRoundedRect(ctx, 62, 204, 650, 82, 20);
+  ctx.fill();
+  ctx.fillStyle = '#e2e8f0';
+  ctx.font = 'bold 22px Cairo, Arial, sans-serif';
+  ctx.fillText(isRtl ? 'اللاعب' : 'PLAYER', 92, 238);
+  ctx.fillStyle = '#38bdf8';
+  ctx.font = '900 32px Cairo, Arial, sans-serif';
+  ctx.fillText(prof.playerName.slice(0, 24), 92, 272);
+
+  // 4 بطاقات إحصائيات
+  const cards = [
+    { lbl: isRtl ? 'المرحلة' : 'LEVEL', val: `${prof.reached}/${prof.totalLevels}`, col: '#a5b4fc' },
+    { lbl: isRtl ? 'النجوم ⭐' : 'STARS ⭐', val: `${prof.totalStars}/${prof.maxStars}`, col: '#facc15' },
+    { lbl: isRtl ? 'الكفاءة ⚡' : 'FAST ⚡', val: `${prof.fastCount}/${prof.totalLevels}`, col: '#fb923c' },
+    { lbl: isRtl ? 'الأوسمة 🏅' : 'BADGES 🏅', val: `${prof.badgesCount}/${prof.maxBadges}`, col: '#6ee7b7' },
+  ];
+  cards.forEach((c, i) => {
+    const cx = 62 + (i % 2) * 335;
+    const cy = 310 + Math.floor(i / 2) * 112;
+    ctx.fillStyle = 'rgba(255,255,255,0.1)';
+    drawRoundedRect(ctx, cx, cy, 315, 96, 18);
+    ctx.fill();
+    ctx.fillStyle = '#cbd5e1';
+    ctx.font = 'bold 20px Cairo, Arial, sans-serif';
+    ctx.fillText(c.lbl, cx + 22, cy + 36);
+    ctx.fillStyle = c.col;
+    ctx.font = '900 34px Cairo, Arial, sans-serif';
+    ctx.fillText(c.val, cx + 22, cy + 78);
+  });
+
+  // لوحة تقييم مستوى التفكير على اليمين
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+  drawRoundedRect(ctx, 754, 108, 386, 424, 26);
+  ctx.fill();
+  ctx.strokeStyle = prof.tierColor;
+  ctx.lineWidth = 3;
+  ctx.stroke();
+
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#e2e8f0';
+  ctx.font = 'bold 22px Cairo, Arial, sans-serif';
+  ctx.fillText(t('think_title').replace(/^[^\s]+\s/, ''), 947, 152);
+
+  // دائرة النقاط
+  const cx = 947, cy = 246, rad = 64;
+  ctx.strokeStyle = 'rgba(255,255,255,0.15)';
+  ctx.lineWidth = 14;
+  ctx.beginPath(); ctx.arc(cx, cy, rad, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = prof.tierColor;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.arc(cx, cy, rad, -Math.PI / 2, -Math.PI / 2 + (Math.PI * 2 * prof.score) / 100);
+  ctx.stroke();
+
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '900 38px Cairo, Arial, sans-serif';
+  ctx.fillText(`${prof.score}`, cx, cy + 12);
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = 'bold 16px Cairo, Arial, sans-serif';
+  ctx.fillText('/ 100', cx, cy + 34);
+
+  ctx.fillStyle = prof.tierColor;
+  ctx.font = '900 24px Cairo, Arial, sans-serif';
+  ctx.fillText(prof.tier, cx, 344);
+
+  // 4 أشرطة فرعية
+  const bars = [
+    { lbl: t('think_p_prog'), v: prof.pProg, col: '#6366f1' },
+    { lbl: t('think_p_code'), v: prof.pCode, col: '#facc15' },
+    { lbl: t('think_p_eff'), v: prof.pEff, col: '#fb923c' },
+    { lbl: t('think_p_create'), v: prof.pCreate, col: '#10b981' },
+  ];
+  ctx.textAlign = 'left';
+  bars.forEach((b, i) => {
+    const by = 372 + i * 36;
+    ctx.fillStyle = '#e2e8f0';
+    ctx.font = 'bold 16px Cairo, Arial, sans-serif';
+    ctx.fillText(`${b.lbl} (${b.v}%)`, 782, by + 12);
+    ctx.fillStyle = 'rgba(255,255,255,0.14)';
+    drawRoundedRect(ctx, 782, by + 18, 330, 10, 5);
+    ctx.fill();
+    ctx.fillStyle = b.col;
+    if (b.v > 0) {
+      drawRoundedRect(ctx, 782, by + 18, Math.max(10, (330 * b.v) / 100), 10, 5);
+      ctx.fill();
+    }
+  });
+
+  // تذييل المطور
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#cbd5e1';
+  ctx.font = 'bold 18px Cairo, Arial, sans-serif';
+  ctx.fillText('Genius Academy • Abdelkrim Mohamed Tahar • fb.com/GeniusAcademy.DZ', 62, 578);
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#94a3b8';
+  ctx.fillText(new Date().toLocaleDateString(), W - 62, 578);
+
+  return canvas;
+}
+
+function buildShareText() {
+  const p = evaluateThinkingProfile();
+  return t('share_text_tpl', {
+    reached: p.reached,
+    stars: p.totalStars,
+    fast: p.fastCount,
+    badges: p.badgesCount,
+    tier: p.tier,
+    score: p.score,
+    summary: p.summary,
+  });
+}
+
+function openShareProgressModal() {
+  const modal = document.getElementById('share-progress-modal');
+  if (!modal) return;
+  const prof = evaluateThinkingProfile();
+  const txtEl = document.getElementById('share-progress-text');
+  if (txtEl) txtEl.value = buildShareText();
+
+  const summaryEl = document.getElementById('share-thinking-summary');
+  if (summaryEl) {
+    summaryEl.innerHTML = `
+      <div class="flex items-center justify-between gap-2">
+        <span class="font-black text-sm text-slate-900">${escapeHtml(prof.tier)}</span>
+        <span class="px-2.5 py-0.5 rounded-full text-xs font-black text-white" style="background:${prof.tierColor}">${prof.score}/100</span>
+      </div>
+      <p class="text-xs font-semibold text-slate-600">${escapeHtml(prof.summary)}</p>
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 text-[11px] font-bold">
+        <div class="bg-white rounded-xl p-2 border border-slate-200"><div>${t('think_p_prog')}</div><div class="text-indigo-700 font-black">${prof.pProg}%</div></div>
+        <div class="bg-white rounded-xl p-2 border border-slate-200"><div>${t('think_p_code')}</div><div class="text-amber-600 font-black">${prof.pCode}%</div></div>
+        <div class="bg-white rounded-xl p-2 border border-slate-200"><div>${t('think_p_eff')}</div><div class="text-orange-600 font-black">${prof.pEff}%</div></div>
+        <div class="bg-white rounded-xl p-2 border border-slate-200"><div>${t('think_p_create')}</div><div class="text-emerald-600 font-black">${prof.pCreate}%</div></div>
+      </div>
+    `;
+  }
+
+  modal.classList.remove('hidden');
+  renderShareCardCanvas();
+  playSound('click');
+}
+
+function closeShareProgressModal() {
+  const modal = document.getElementById('share-progress-modal');
+  if (modal) modal.classList.add('hidden');
+}
+
+async function downloadShareCardImage() {
+  const canvas = await renderShareCardCanvas();
+  if (!canvas) return;
+  try {
+    canvas.toBlob((blob) => {
+      if (!blob) return;
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `GeniusAcademy_${sanitizeFileName(studentName || activeUsername || 'coder')}.png`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      playSound('win');
+      showToast('✅ PNG ✓', 1800);
+    }, 'image/png');
+  } catch (e) {
+    showToast('⚠️ Cannot export PNG on restricted origin.', 2200);
+  }
+}
+
+async function copyShareProgressText() {
+  const ok = await copyTextSafe(buildShareText());
+  showToast(ok ? t('btn_copied') : t('btn_copy_fail'), 1800);
+  playSound('click');
+}
+
+async function nativeShareProgress() {
+  const text = buildShareText();
+  if (navigator.share) {
+    try {
+      await navigator.share({ title: t('app_title'), text, url: window.location.href.split('#')[0] });
+      return;
+    } catch (e) {}
+  }
+  await copyShareProgressText();
+}
+
+function shareProgressToFacebook() {
+  copyTextSafe(buildShareText());
+  const url = encodeURIComponent(DEVELOPER_FACEBOOK_URL);
+  const quote = encodeURIComponent(buildShareText());
+  window.open(`https://www.facebook.com/sharer/sharer.php?u=${url}&quote=${quote}`, '_blank', 'noopener,noreferrer');
+  playSound('click');
+}
+
+// --- شاشة الترحيب وتسجيل الدخول الأولية ---
+function openWelcomeScreen() {
+  renderWelcomeAccountsList();
+  renderVisitedCountriesPanels();
+  switchWelcomeAuthTab(activeUsername ? 'active' : (Object.keys(loadAccountsMap()).length > 0 ? 'login' : 'register'));
+  const screen = document.getElementById('welcome-screen');
+  if (screen) screen.classList.remove('hidden');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeWelcomeScreen() {
+  const screen = document.getElementById('welcome-screen');
+  if (screen) screen.classList.add('hidden');
+  document.body.style.overflow = '';
+  try {
+    if (window.sessionStorage) window.sessionStorage.setItem(WELCOME_SHOWN_SESSION_KEY, '1');
+  } catch (e) {}
+  playSound('click');
+}
+
+function shouldShowWelcomeOnStart() {
+  try {
+    if (window.location.hash && window.location.hash.startsWith('#share=')) return false;
+    if (window.sessionStorage && window.sessionStorage.getItem(WELCOME_SHOWN_SESSION_KEY) === '1') return false;
+    return true;
+  } catch (e) {
+    return true;
+  }
+}
+
+function switchWelcomeAuthTab(tab) {
+  lastWelcomeTab = tab;
+  const activeBox = document.getElementById('welcome-active-box');
+  const formsWrap = document.getElementById('welcome-forms-wrap');
+  const loginForm = document.getElementById('welcome-login-form');
+  const regForm = document.getElementById('welcome-reg-form');
+  const tabL = document.getElementById('wtab-login');
+  const tabR = document.getElementById('wtab-reg');
+  const statusEl = document.getElementById('welcome-status-msg');
+  if (statusEl) statusEl.classList.add('hidden');
+
+  if (tab === 'active' && activeUsername && getActiveAccount()) {
+    const acct = getActiveAccount();
+    const label = acct.displayName || acct.username;
+    if (activeBox) activeBox.classList.remove('hidden');
+    if (formsWrap) formsWrap.classList.add('hidden');
+    const nameEl = document.getElementById('welcome-active-name');
+    if (nameEl) nameEl.textContent = label;
+    return;
+  }
+
+  if (activeBox) activeBox.classList.add('hidden');
+  if (formsWrap) formsWrap.classList.remove('hidden');
+  const isLogin = tab === 'login';
+  if (tabL) tabL.className = isLogin
+    ? 'flex-1 py-2 rounded-xl text-xs font-black bg-white text-indigo-700 shadow-sm transition'
+    : 'flex-1 py-2 rounded-xl text-xs font-black text-slate-600 hover:text-slate-900 transition';
+  if (tabR) tabR.className = !isLogin
+    ? 'flex-1 py-2 rounded-xl text-xs font-black bg-white text-emerald-700 shadow-sm transition'
+    : 'flex-1 py-2 rounded-xl text-xs font-black text-slate-600 hover:text-slate-900 transition';
+  if (loginForm) loginForm.classList.toggle('hidden', !isLogin);
+  if (regForm) regForm.classList.toggle('hidden', isLogin);
+  renderWelcomeAccountsList();
+}
+
+function showWelcomeStatus(msg, type = 'error') {
+  const el = document.getElementById('welcome-status-msg');
+  if (!el) return;
+  el.classList.remove('hidden', 'bg-rose-50', 'text-rose-800', 'border-rose-200', 'bg-emerald-50', 'text-emerald-800', 'border-emerald-200', 'bg-amber-50', 'text-amber-800', 'border-amber-200');
+  if (type === 'ok') el.classList.add('bg-emerald-50', 'text-emerald-800', 'border-emerald-200');
+  else if (type === 'warn') el.classList.add('bg-amber-50', 'text-amber-800', 'border-amber-200');
+  else el.classList.add('bg-rose-50', 'text-rose-800', 'border-rose-200');
+  el.textContent = msg;
+}
+
+function renderWelcomeAccountsList() {
+  const wrap = document.getElementById('welcome-accounts-wrap');
+  const list = document.getElementById('welcome-accounts-list');
+  if (!wrap || !list) return;
+  const accounts = Object.values(loadAccountsMap());
+  if (accounts.length === 0) {
+    wrap.classList.add('hidden');
+    return;
+  }
+  wrap.classList.remove('hidden');
+  list.innerHTML = '';
+  accounts.forEach((a) => {
+    const data = a.data || {};
+    const stars = Object.values(data.progress || {}).reduce((s, v) => s + (Number(v) || 0), 0);
+    const done = Object.values(data.progress || {}).filter((v) => v > 0).length;
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = 'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-900 border border-indigo-200 text-[11px] font-extrabold transition';
+    chip.innerHTML = `<span class="w-5 h-5 rounded-full bg-indigo-600 text-white text-[10px] inline-flex items-center justify-center font-black">${escapeHtml((a.displayName || a.username || '?')[0])}</span><span>${escapeHtml(a.displayName || a.username)}</span><span class="text-[10px] text-amber-600">⭐${stars}</span><span class="text-[10px] text-slate-500">(${done}/40)</span>`;
+    chip.onclick = () => {
+      switchWelcomeAuthTab('login');
+      const uInp = document.getElementById('w-login-user');
+      const pInp = document.getElementById('w-login-pass');
+      if (uInp) uInp.value = a.username;
+      if (pInp) pInp.focus();
+    };
+    list.appendChild(chip);
+  });
+}
+
+async function handleWelcomeLoginSubmit(event) {
+  event.preventDefault();
+  const rawUser = (document.getElementById('w-login-user').value || '').trim();
+  const pass = String(document.getElementById('w-login-pass').value || '');
+  const key = normalizeUsername(rawUser);
+  const accounts = loadAccountsMap();
+  const acct = accounts[key];
+  if (!acct) {
+    showWelcomeStatus('❌ ' + (currentLang === 'ar' ? 'الحساب غير موجود. أنشئ حساباً جديداً.' : 'Account not found. Please register.'), 'error');
+    playSound('error');
+    return;
+  }
+  const hash = await hashPassword(pass, acct.salt || '');
+  if (hash !== acct.passwordHash) {
+    showWelcomeStatus('❌ ' + (currentLang === 'ar' ? 'كلمة السر غير صحيحة.' : 'Incorrect password.'), 'error');
+    playSound('error');
+    return;
+  }
+  flushAutoSave();
+  acct.lastLoginAt = new Date().toISOString();
+  saveAccountsMap(accounts);
+  isLoadingAccountOrLevel = true;
+  activeUsername = key;
+  studentName = acct.displayName || acct.username;
+  safeSetStorage(ACTIVE_USER_STORAGE_KEY, key);
+  applyPlayerDataToGlobals(acct.data || createEmptyPlayerData());
+  isLoadingAccountOrLevel = false;
+  document.getElementById('w-login-pass').value = '';
+  const resumeIdx = Math.max(0, Math.min(LEVELS.length - 1, Number(lastSavedLevelIndex) || 0));
+  refreshAppAfterAccountChange(resumeIdx, `👋 ${studentName}!`);
+  closeWelcomeScreen();
+  playSound('win');
+}
+
+async function handleWelcomeRegisterSubmit(event) {
+  event.preventDefault();
+  const rawUser = (document.getElementById('w-reg-user').value || '').trim();
+  const pass = String(document.getElementById('w-reg-pass').value || '');
+  const conf = String(document.getElementById('w-reg-conf').value || '');
+  if (rawUser.length < 2 || pass.length < 4) {
+    showWelcomeStatus('⚠️ ' + (currentLang === 'ar' ? 'الاسم حرفان على الأقل وكلمة السر 4 أحرف.' : 'Name ≥ 2 chars & password ≥ 4 chars.'), 'warn');
+    return;
+  }
+  if (pass !== conf) {
+    showWelcomeStatus('⚠️ ' + (currentLang === 'ar' ? 'كلمتا السر غير متطابقتين.' : 'Passwords do not match.'), 'error');
+    return;
+  }
+  const key = normalizeUsername(rawUser);
+  const accounts = loadAccountsMap();
+  if (accounts[key]) {
+    showWelcomeStatus('⚠️ ' + (currentLang === 'ar' ? 'الاسم مسجّل مسبقاً، اختر الدخول أو اسماً آخر.' : 'Username already exists.'), 'warn');
+    return;
+  }
+  flushAutoSave();
+  const salt = generateSaltHex(16);
+  const passwordHash = await hashPassword(pass, salt);
+  const nowIso = new Date().toISOString();
+  const initialData = createEmptyPlayerData();
+  initialData.lastSavedAt = nowIso;
+  accounts[key] = { username: rawUser, displayName: rawUser, salt, passwordHash, createdAt: nowIso, lastLoginAt: nowIso, data: initialData };
+  saveAccountsMap(accounts);
+  isLoadingAccountOrLevel = true;
+  activeUsername = key;
+  studentName = rawUser;
+  safeSetStorage(ACTIVE_USER_STORAGE_KEY, key);
+  applyPlayerDataToGlobals(initialData);
+  isLoadingAccountOrLevel = false;
+  document.getElementById('w-reg-pass').value = '';
+  document.getElementById('w-reg-conf').value = '';
+  refreshAppAfterAccountChange(0, `🎉 ${rawUser}!`);
+  closeWelcomeScreen();
+  playSound('win');
+}
