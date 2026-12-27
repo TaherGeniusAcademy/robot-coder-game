@@ -214,12 +214,7 @@ function saveActiveStateToStorage(options = {}) {
   const nowIso = new Date().toISOString();
   lastAutoSaveTime = nowIso;
 
-  if (typeof isCloudSignedIn === 'function' && isCloudSignedIn()) {
-    const label = studentName || (fbUser && (fbUser.displayName || fbUser.email)) || 'Cloud';
-    nameEl.textContent = label;
-    btn.className = 'px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white border border-sky-700 text-[11px] sm:text-sm font-extrabold transition flex items-center gap-1 max-w-[140px] sm:max-w-[180px]';
-    btn.title = `${label} (Firebase Cloud)`;
-  } else if (activeUsername) {
+  if (activeUsername) {
     const accounts = loadAccountsMap();
     if (accounts[activeUsername]) {
       const snap = snapshotCurrentPlayerData();
