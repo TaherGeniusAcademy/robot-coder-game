@@ -5,7 +5,163 @@ const ACCOUNTS_STORAGE_KEY = 'robot_coder_v5_accounts';
 const ACTIVE_USER_STORAGE_KEY = 'robot_coder_v5_active_user';
 const GUEST_DRAFTS_KEY = 'robot_coder_v5_guest_drafts';
 const GUEST_LAST_LEVEL_KEY = 'robot_coder_v5_guest_last_level';
+const GUEST_AVATAR_KEY = 'robot_coder_v5_guest_avatar';
 const GUEST_ACK_SESSION_KEY = 'robot_coder_v5_guest_ack';
+
+// --- صور الحساب الجاهزة (SVG Data URLs تعمل بدون إنترنت وداخل Canvas بدون قيود CORS) ---
+function makePresetSvgUri(c1, c2, bodySvg) {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${c1}"/><stop offset="100%" stop-color="${c2}"/></linearGradient></defs><rect width="128" height="128" rx="64" fill="url(#g)"/>${bodySvg}</svg>`;
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
+
+const PRESET_AVATARS = [
+  { id: 'bot-indigo', label: 'Bot Blue', src: makePresetSvgUri('#4f46e5', '#0ea5e9', '<rect x="30" y="38" width="68" height="54" rx="18" fill="#ffffff"/><rect x="40" y="49" width="48" height="30" rx="10" fill="#0f172a"/><circle cx="54" cy="64" r="6" fill="#38bdf8"/><circle cx="74" cy="64" r="6" fill="#38bdf8"/><line x1="64" y1="38" x2="64" y2="24" stroke="#facc15" stroke-width="5" stroke-linecap="round"/><circle cx="64" cy="22" r="7" fill="#facc15"/>') },
+  { id: 'bot-emerald', label: 'Bot Green', src: makePresetSvgUri('#059669', '#06b6d4', '<rect x="30" y="40" width="68" height="52" rx="16" fill="#ecfdf5"/><rect x="40" y="51" width="48" height="28" rx="9" fill="#064e3b"/><path d="M50 65h8M70 65h8" stroke="#6ee7b7" stroke-width="6" stroke-linecap="round"/><path d="M54 74q10 6 20 0" stroke="#34d399" stroke-width="3.5" fill="none" stroke-linecap="round"/><circle cx="64" cy="26" r="8" fill="#fde047"/>') },
+  { id: 'bot-amber', label: 'Bot Gold', src: makePresetSvgUri('#f59e0b', '#ea580c', '<polygon points="64,18 96,44 86,92 42,92 32,44" fill="#fffbeb"/><rect x="42" y="50" width="44" height="24" rx="10" fill="#1e293b"/><circle cx="54" cy="62" r="5.5" fill="#fbbf24"/><circle cx="74" cy="62" r="5.5" fill="#fbbf24"/><path d="M52 84h24" stroke="#f59e0b" stroke-width="4" stroke-linecap="round"/>') },
+  { id: 'bot-violet', label: 'Bot Violet', src: makePresetSvgUri('#7c3aed', '#ec4899', '<circle cx="64" cy="66" r="34" fill="#faf5ff"/><rect x="40" y="50" width="48" height="28" rx="12" fill="#2e1065"/><circle cx="54" cy="64" r="6" fill="#f472b6"/><circle cx="74" cy="64" r="6" fill="#a78bfa"/><polygon points="48,30 64,16 80,30" fill="#fde047"/>') },
+  { id: 'rocket-sky', label: 'Rocket', src: makePresetSvgUri('#0284c7', '#1d4ed8', '<path d="M64 20c18 14 22 36 22 52l-22 14-22-14c0-16 4-38 22-52z" fill="#ffffff"/><circle cx="64" cy="52" r="10" fill="#38bdf8" stroke="#0f172a" stroke-width="3"/><path d="M42 64l-12 18 16-4zM86 64l12 18-16-4z" fill="#facc15"/><path d="M54 88l10 18 10-18z" fill="#fb923c"/>') },
+  { id: 'star-crown', label: 'Crown', src: makePresetSvgUri('#1e293b', '#4338ca', '<path d="M26 84l8-42 22 20 8-30 8 30 22-20 8 42z" fill="#facc15" stroke="#fef08a" stroke-width="3" stroke-linejoin="round"/><rect x="30" y="88" width="68" height="12" rx="6" fill="#f59e0b"/><circle cx="64" cy="70" r="6" fill="#38bdf8"/>') },
+  { id: 'gem-cyan', label: 'Gem', src: makePresetSvgUri('#0f766e', '#0ea5e9', '<polygon points="64,22 98,50 64,104 30,50" fill="#67e8f9" stroke="#ecfeff" stroke-width="4" stroke-linejoin="round"/><polygon points="64,22 80,50 64,104 48,50" fill="#22d3ee"/><polygon points="30,50 98,50 64,22" fill="#cffafe" opacity="0.55"/>') },
+  { id: 'code-dark', label: 'Coder', src: makePresetSvgUri('#0f172a', '#334155', '<circle cx="64" cy="64" r="44" fill="#1e293b" stroke="#38bdf8" stroke-width="4"/><path d="M48 48l-16 16 16 16M80 48l16 16-16 16M69 44l-10 40" stroke="#4ade80" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>') },
+];
+
+function resolveAvatarUrl(avatarVal) {
+  const val = String(avatarVal || '').trim();
+  if (!val) return '';
+  if (val.startsWith('preset:')) {
+    const id = val.slice(7);
+    const hit = PRESET_AVATARS.find((p) => p.id === id);
+    return hit ? hit.src : '';
+  }
+  if (val.startsWith('data:image/') || val.startsWith('https://') || val.startsWith('http://')) {
+    return val;
+  }
+  return '';
+}
+
+function buildAvatarImgHtml(avatarVal, fallbackLabel = '?', sizeClass = 'w-5 h-5') {
+  const src = resolveAvatarUrl(avatarVal);
+  if (src) {
+    return `<img src="${escapeHtml(src)}" alt="" class="${sizeClass} rounded-full object-cover border border-white/80 shadow-sm shrink-0" />`;
+  }
+  const initial = escapeHtml((String(fallbackLabel || '?').trim()[0] || '?').toUpperCase());
+  return `<span class="${sizeClass} rounded-full bg-indigo-600 text-white text-[10px] inline-flex items-center justify-center font-black shrink-0">${initial}</span>`;
+}
+
+function renderAvatarPicker() {
+  const preview = document.getElementById('profile-avatar-preview');
+  const presetsWrap = document.getElementById('profile-avatar-presets');
+  const removeBtn = document.getElementById('btn-avatar-remove');
+  const label = studentName || activeUsername || (typeof fbUser !== 'undefined' && fbUser && (fbUser.displayName || fbUser.email)) || '?';
+
+  if (preview) {
+    const src = resolveAvatarUrl(playerAvatar);
+    if (src) {
+      preview.innerHTML = `<img src="${escapeHtml(src)}" alt="avatar" class="w-full h-full object-cover rounded-2xl" />`;
+    } else {
+      const ch = escapeHtml((String(label).trim()[0] || '?').toUpperCase());
+      preview.innerHTML = `<span class="text-2xl font-black text-white">${ch}</span>`;
+    }
+  }
+  if (removeBtn) {
+    removeBtn.classList.toggle('hidden', !playerAvatar);
+  }
+  if (presetsWrap) {
+    presetsWrap.innerHTML = '';
+    PRESET_AVATARS.forEach((p) => {
+      const val = `preset:${p.id}`;
+      const selected = playerAvatar === val;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.title = p.label;
+      btn.className = `w-9 h-9 rounded-full p-0.5 transition border-2 ${selected ? 'border-indigo-600 scale-110 shadow-md' : 'border-transparent hover:border-indigo-300'}`;
+      btn.innerHTML = `<img src="${p.src}" alt="${escapeHtml(p.label)}" class="w-full h-full rounded-full object-cover" />`;
+      btn.onclick = () => selectPresetAvatar(p.id);
+      presetsWrap.appendChild(btn);
+    });
+  }
+}
+
+function persistAvatarChange() {
+  if (activeUsername) {
+    const accounts = loadAccountsMap();
+    if (accounts[activeUsername]) {
+      accounts[activeUsername].avatar = playerAvatar || '';
+      saveAccountsMap(accounts);
+    }
+  } else if (typeof isCloudSignedIn === 'function' && isCloudSignedIn()) {
+    if (typeof scheduleCloudSync === 'function') scheduleCloudSync();
+  } else {
+    safeSetStorage(GUEST_AVATAR_KEY, playerAvatar || '');
+  }
+  updatePlayerHeaderUI();
+  renderAvatarPicker();
+  if (typeof renderWelcomeAccountsList === 'function') renderWelcomeAccountsList();
+  if (typeof switchWelcomeAuthTab === 'function' && typeof lastWelcomeTab !== 'undefined' && lastWelcomeTab === 'active') {
+    const wAvatar = document.getElementById('welcome-active-avatar');
+    if (wAvatar) {
+      const label = studentName || activeUsername || (typeof fbUser !== 'undefined' && fbUser && (fbUser.displayName || fbUser.email)) || '?';
+      wAvatar.innerHTML = buildAvatarImgHtml(playerAvatar, label, 'w-14 h-14');
+    }
+  }
+}
+
+function selectPresetAvatar(presetId) {
+  playerAvatar = `preset:${presetId}`;
+  persistAvatarChange();
+  showAccountStatus(t('avatar_updated'), 'ok');
+  playSound('click');
+}
+
+function clearPlayerAvatar() {
+  playerAvatar = '';
+  persistAvatarChange();
+  showAccountStatus(t('avatar_removed'), 'ok');
+  playSound('click');
+}
+
+function handleAvatarFileUpload(event) {
+  const file = event && event.target && event.target.files ? event.target.files[0] : null;
+  if (!file) return;
+  if (!file.type || !file.type.startsWith('image/')) {
+    showAccountStatus(t('avatar_invalid'), 'warn');
+    event.target.value = '';
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const size = 128;
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        const minSide = Math.min(img.width, img.height);
+        const sx = (img.width - minSide) / 2;
+        const sy = (img.height - minSide) / 2;
+        ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+        if (dataUrl.length > 90000) {
+          showAccountStatus(t('avatar_too_large'), 'warn');
+          return;
+        }
+        playerAvatar = dataUrl;
+        persistAvatarChange();
+        showAccountStatus(t('avatar_updated'), 'ok');
+        playSound('gem');
+      } catch (err) {
+        showAccountStatus(t('avatar_invalid'), 'error');
+      }
+    };
+    img.onerror = () => showAccountStatus(t('avatar_invalid'), 'error');
+    img.src = String(reader.result || '');
+  };
+  reader.onerror = () => showAccountStatus(t('avatar_invalid'), 'error');
+  reader.readAsDataURL(file);
+  event.target.value = '';
+}
 
 let autoSaveTimer = null;
 let isLoadingAccountOrLevel = false;
@@ -167,8 +323,10 @@ function loadGuestDataIntoGlobals() {
   const gUnlock = safeGetStorage('robot_coder_v4_unlock_all', true);
   const gDrafts = safeGetStorage(GUEST_DRAFTS_KEY, {});
   const gLastLvl = safeGetStorage(GUEST_LAST_LEVEL_KEY, 0);
+  const gAvatar = safeGetStorage(GUEST_AVATAR_KEY, '');
 
   studentName = String(gName || '').trim();
+  playerAvatar = String(gAvatar || '').trim();
   applyPlayerDataToGlobals({
     progress: gProgress,
     fastRecords: gFast,
@@ -220,13 +378,17 @@ function saveActiveStateToStorage(options = {}) {
       const snap = snapshotCurrentPlayerData();
       snap.lastSavedAt = nowIso;
       accounts[activeUsername].data = snap;
+      accounts[activeUsername].avatar = playerAvatar || '';
       if (studentName && studentName.trim()) {
         accounts[activeUsername].displayName = studentName.trim();
       }
       saveAccountsMap(accounts);
     }
+  } else if (typeof isCloudSignedIn === 'function' && isCloudSignedIn()) {
+    // وضع السحابة: لا نكتب فوق بيانات الضيف المحلية إطلاقاً
+    if (typeof scheduleCloudSync === 'function') scheduleCloudSync();
   } else {
-    // وضع الضيف: تحديث مفاتيح التوافق القديمة + المسودات وآخر مرحلة
+    // وضع الضيف: تحديث مفاتيح التوافق القديمة + المسودات وآخر مرحلة والصورة
     safeSetStorage('robot_coder_v4_progress', progress);
     safeSetStorage('robot_coder_v4_fast', fastRecords);
     safeSetStorage('robot_coder_v4_badges', earnedBadges);
@@ -235,13 +397,16 @@ function saveActiveStateToStorage(options = {}) {
     safeSetStorage('robot_coder_v4_student_name', studentName);
     safeSetStorage('robot_coder_v4_unlock_all', unlockAllBlocks);
     safeSetStorage(GUEST_DRAFTS_KEY, savedDrafts);
+    safeSetStorage(GUEST_AVATAR_KEY, playerAvatar || '');
     const saveLvlIdx = isCustomLevelActive ? (Number(lastSavedLevelIndex) || 0) : currentLevelIndex;
     lastSavedLevelIndex = saveLvlIdx;
     safeSetStorage(GUEST_LAST_LEVEL_KEY, saveLvlIdx);
   }
 
   updateAutoSaveBadge('saved', nowIso);
-  if (typeof scheduleCloudSync === 'function') scheduleCloudSync();
+  if (typeof isCloudSignedIn === 'function' && isCloudSignedIn() && activeUsername) {
+    if (typeof scheduleCloudSync === 'function') scheduleCloudSync();
+  }
 }
 
 function scheduleAutoSave(options = {}) {
@@ -288,24 +453,43 @@ function updateAutoSaveBadge(state = 'saved', isoStr = lastAutoSaveTime) {
 function updatePlayerHeaderUI() {
   const btn = document.getElementById('btn-account');
   const nameEl = document.getElementById('header-player-name');
+  const avatarSlot = document.getElementById('header-player-avatar');
   if (!btn || !nameEl) return;
-  if (typeof isCloudSignedIn === 'function' && isCloudSignedIn()) {
-    const label = studentName || (fbUser && (fbUser.displayName || fbUser.email)) || 'Cloud';
-    nameEl.textContent = label;
-    btn.className = 'px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white border border-sky-700 text-[11px] sm:text-sm font-extrabold transition flex items-center gap-1 max-w-[140px] sm:max-w-[180px]';
-    btn.title = `${label} (Firebase Cloud)`;
+
+  const isCloud = typeof isCloudSignedIn === 'function' && isCloudSignedIn();
+  const displayLabel = isCloud
+    ? (studentName || (fbUser && (fbUser.displayName || fbUser.email)) || 'Cloud')
+    : activeUsername
+      ? (((getActiveAccount() || {}).displayName) || studentName || activeUsername)
+      : (studentName ? `${studentName} ${t('guest_suffix')}` : t('header_login'));
+
+  if (avatarSlot) {
+    const avSrc = resolveAvatarUrl(playerAvatar);
+    if (avSrc) {
+      avatarSlot.innerHTML = `<img src="${escapeHtml(avSrc)}" alt="" class="w-5 h-5 rounded-full object-cover border border-white/80 shrink-0" />`;
+    } else if (isCloud || activeUsername) {
+      const ch = escapeHtml((String(displayLabel || '?').trim()[0] || '?').toUpperCase());
+      avatarSlot.innerHTML = `<span class="w-5 h-5 rounded-full bg-white/25 text-white text-[10px] font-black inline-flex items-center justify-center shrink-0">${ch}</span>`;
+    } else {
+      avatarSlot.innerHTML = `<i data-lucide="user-circle-2" class="w-4 h-4 shrink-0"></i>`;
+    }
+  }
+
+  if (isCloud) {
+    nameEl.textContent = displayLabel;
+    btn.className = 'px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white border border-sky-700 text-[11px] sm:text-sm font-extrabold transition flex items-center gap-1.5 max-w-[155px] sm:max-w-[195px]';
+    btn.title = `${displayLabel} (Firebase Cloud)`;
   } else if (activeUsername) {
-    const acct = getActiveAccount();
-    const label = (acct && acct.displayName) || studentName || activeUsername;
-    nameEl.textContent = label;
-    btn.className = 'px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white border border-indigo-700 text-[11px] sm:text-sm font-extrabold transition flex items-center gap-1 max-w-[140px] sm:max-w-[180px]';
-    btn.title = `حساب اللاعب: ${label} (انقر لإدارة الحساب أو التبديل)`;
+    nameEl.textContent = displayLabel;
+    btn.className = 'px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white border border-indigo-700 text-[11px] sm:text-sm font-extrabold transition flex items-center gap-1.5 max-w-[155px] sm:max-w-[195px]';
+    btn.title = `حساب اللاعب: ${displayLabel}`;
   } else {
-    nameEl.textContent = studentName ? `${studentName} ${t('guest_suffix')}` : t('header_login');
-    btn.className = 'px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-[11px] sm:text-sm font-extrabold transition flex items-center gap-1 max-w-[140px] sm:max-w-[180px]';
-    btn.title = 'تسجيل الدخول أو إنشاء حساب لاعب بالاسم وكلمة السر';
+    nameEl.textContent = displayLabel;
+    btn.className = 'px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-[11px] sm:text-sm font-extrabold transition flex items-center gap-1.5 max-w-[155px] sm:max-w-[195px]';
+    btn.title = t('tt_account');
   }
   updateAutoSaveBadge('saved');
+  if (typeof refreshLucideIcons === 'function') refreshLucideIcons();
 }
 
 // --- تهيئة الحساب عند فتح اللعبة ---
@@ -317,6 +501,7 @@ function initAccountSession() {
     const acct = accounts[savedActiveKey];
     activeUsername = savedActiveKey;
     studentName = acct.displayName || acct.username;
+    playerAvatar = acct.avatar || '';
     applyPlayerDataToGlobals(acct.data || createEmptyPlayerData());
     updatePlayerHeaderUI();
     return { isLoggedIn: true, resumeLevelIndex: lastSavedLevelIndex };
@@ -344,11 +529,13 @@ function shouldPromptAccountOnStart() {
 function openAccountModal(preferredTab = null) {
   pendingDeleteAccountConfirm = false;
   clearAccountStatus();
-  if (!activeUsername) {
+  const isSignedIn = (typeof isCloudSignedIn === 'function' && isCloudSignedIn()) || !!(activeUsername && getActiveAccount());
+  if (!isSignedIn) {
     currentAccountTab = preferredTab || (Object.keys(loadAccountsMap()).length > 0 ? 'login' : 'register');
   }
   renderAccountModalContent();
   document.getElementById('account-modal').classList.remove('hidden');
+  if (typeof refreshLucideIcons === 'function') refreshLucideIcons();
   playSound('click');
 }
 
@@ -389,7 +576,10 @@ function togglePasswordVisibility(inputId, btn) {
   if (!inp) return;
   const isPass = inp.type === 'password';
   inp.type = isPass ? 'text' : 'password';
-  if (btn) btn.textContent = isPass ? '🙈' : '👁️';
+  if (btn) {
+    btn.innerHTML = `<i data-lucide="${isPass ? 'eye-off' : 'eye'}" class="w-4 h-4"></i>`;
+    if (typeof refreshLucideIcons === 'function') refreshLucideIcons();
+  }
 }
 
 function renderAccountModalContent() {
@@ -397,23 +587,44 @@ function renderAccountModalContent() {
   const profileView = document.getElementById('account-profile-view');
   if (!authView || !profileView) return;
 
-  if (activeUsername && getActiveAccount()) {
+  const isCloud = typeof isCloudSignedIn === 'function' && isCloudSignedIn();
+  const localAcct = activeUsername ? getActiveAccount() : null;
+
+  if (isCloud || localAcct) {
     authView.classList.add('hidden');
     profileView.classList.remove('hidden');
 
-    const acct = getActiveAccount();
     const completed = Object.keys(progress || {}).filter((k) => (progress[k] || 0) > 0).length;
     const totalStars = Object.values(progress || {}).reduce((a, b) => a + (Number(b) || 0), 0);
     const totalFast = Object.values(fastRecords || {}).filter((r) => r && r.achieved).length;
     const customCount = (savedCustomLevels || []).length;
 
-    document.getElementById('profile-display-name').textContent = acct.displayName || acct.username;
-    document.getElementById('profile-username').textContent = `@${acct.username}`;
+    const displayName = isCloud
+      ? (studentName || (fbUser && (fbUser.displayName || fbUser.email)) || 'Cloud Player')
+      : (localAcct.displayName || localAcct.username);
+    const subtitle = isCloud
+      ? ((fbUser && fbUser.email) || 'Firebase Cloud')
+      : `@${localAcct.username}`;
+
+    document.getElementById('profile-display-name').textContent = displayName;
+    document.getElementById('profile-username').textContent = subtitle;
+
+    const typeBadge = document.getElementById('profile-type-badge');
+    if (typeBadge) {
+      if (isCloud) {
+        typeBadge.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 border border-sky-200 text-[10px] font-black mt-1';
+        typeBadge.innerHTML = `<i data-lucide="cloud" class="w-3 h-3"></i><span>${t('acc_badge_cloud')}</span>`;
+      } else {
+        typeBadge.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 border border-indigo-200 text-[10px] font-black mt-1';
+        typeBadge.innerHTML = `<i data-lucide="hard-drive" class="w-3 h-3"></i><span>${t('acc_badge_local')}</span>`;
+      }
+    }
+
     const localeMap = { ar: 'ar', fr: 'fr-FR', en: 'en-US', zh: 'zh-CN', ja: 'ja-JP', tr: 'tr-TR' };
     document.getElementById('profile-last-save').textContent = lastAutoSaveTime
       ? t('profile_last_save', { dt: new Date(lastAutoSaveTime).toLocaleString(localeMap[currentLang] || 'en-US') })
       : t('profile_autosave_on');
-    document.getElementById('profile-name-input').value = acct.displayName || acct.username;
+    document.getElementById('profile-name-input').value = displayName;
     document.getElementById('profile-stats').innerHTML = `
       <div class="bg-slate-50 rounded-xl p-2 border border-slate-200">
         <div class="text-[10px] text-slate-500 font-bold">${t('acc_stat_levels')}</div>
@@ -421,20 +632,34 @@ function renderAccountModalContent() {
       </div>
       <div class="bg-slate-50 rounded-xl p-2 border border-slate-200">
         <div class="text-[10px] text-slate-500 font-bold">${t('acc_stat_stars')}</div>
-        <div class="text-sm font-black text-amber-600">⭐ ${totalStars}</div>
+        <div class="text-sm font-black text-amber-600 inline-flex items-center justify-center gap-0.5"><i class="ph-fill ph-star text-amber-500"></i> ${totalStars}</div>
       </div>
       <div class="bg-slate-50 rounded-xl p-2 border border-slate-200">
         <div class="text-[10px] text-slate-500 font-bold">${t('acc_stat_fast')}</div>
-        <div class="text-sm font-black text-orange-600">⚡ ${totalFast}</div>
+        <div class="text-sm font-black text-orange-600 inline-flex items-center justify-center gap-0.5"><i class="ph-fill ph-lightning text-orange-500"></i> ${totalFast}</div>
       </div>
       <div class="bg-slate-50 rounded-xl p-2 border border-slate-200">
         <div class="text-[10px] text-slate-500 font-bold">${t('acc_stat_custom')}</div>
-        <div class="text-sm font-black text-purple-700">🛠️ ${customCount}</div>
+        <div class="text-sm font-black text-purple-700">${customCount}</div>
       </div>
     `;
 
+    // إظهار/إخفاء عناصر الحساب المحلي مقابل السحابي
+    const localPassForm = document.getElementById('account-local-pass-form');
+    const localDeleteWrap = document.getElementById('account-local-delete-wrap');
+    const cloudResetWrap = document.getElementById('account-cloud-reset-wrap');
+    if (localPassForm) localPassForm.classList.toggle('hidden', isCloud);
+    if (localDeleteWrap) localDeleteWrap.classList.toggle('hidden', isCloud);
+    if (cloudResetWrap) {
+      const canReset = isCloud && typeof isCloudPasswordProvider === 'function' && isCloudPasswordProvider();
+      cloudResetWrap.classList.toggle('hidden', !canReset);
+    }
+
+    renderAvatarPicker();
+
     const delConfirmBox = document.getElementById('account-delete-confirm-box');
-    if (delConfirmBox) delConfirmBox.classList.toggle('hidden', !pendingDeleteAccountConfirm);
+    if (delConfirmBox) delConfirmBox.classList.toggle('hidden', isCloud || !pendingDeleteAccountConfirm);
+    if (typeof refreshLucideIcons === 'function') refreshLucideIcons();
     return;
   }
 
@@ -470,7 +695,7 @@ function renderAccountModalContent() {
         const chip = document.createElement('button');
         chip.type = 'button';
         chip.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-xs font-extrabold transition';
-        chip.innerHTML = `<span>👤 ${escapeHtml(a.displayName || a.username)}</span><span class="text-[10px] text-amber-600">⭐ ${stars}</span>`;
+        chip.innerHTML = `${buildAvatarImgHtml(a.avatar, a.displayName || a.username, 'w-5 h-5')}<span>${escapeHtml(a.displayName || a.username)}</span><span class="text-[10px] text-amber-600 inline-flex items-center gap-0.5"><i class="ph-fill ph-star text-amber-500"></i>${stars}</span>`;
         chip.onclick = () => {
           document.getElementById('login-username').value = a.username;
           document.getElementById('login-password').focus();
@@ -487,6 +712,8 @@ function renderAccountModalContent() {
   if (migrateWrap) {
     migrateWrap.classList.toggle('hidden', !hasAnyGuestProgress());
   }
+  if (typeof updateFirebaseUIState === 'function') updateFirebaseUIState();
+  if (typeof refreshLucideIcons === 'function') refreshLucideIcons();
 }
 
 async function handleAccountRegisterSubmit(event) {
@@ -517,8 +744,11 @@ async function handleAccountRegisterSubmit(event) {
     return;
   }
 
-  // حفظ حالة الضيف الحالية قبل التبديل
+  // حفظ حالة الحساب/الضيف الحالية قبل التبديل والخروج من السحابة إن وجدت
   flushAutoSave();
+  if (typeof isCloudSignedIn === 'function' && isCloudSignedIn()) {
+    try { await firebaseSignOut(); } catch (e) {}
+  }
 
   const salt = generateSaltHex(16);
   const passwordHash = await hashPassword(pass, salt);
@@ -529,6 +759,7 @@ async function handleAccountRegisterSubmit(event) {
   accounts[key] = {
     username: rawUser,
     displayName: rawUser,
+    avatar: shouldMigrate ? (playerAvatar || '') : '',
     salt,
     passwordHash,
     createdAt: nowIso,
@@ -541,6 +772,7 @@ async function handleAccountRegisterSubmit(event) {
   isLoadingAccountOrLevel = true;
   activeUsername = key;
   studentName = rawUser;
+  playerAvatar = accounts[key].avatar || '';
   safeSetStorage(ACTIVE_USER_STORAGE_KEY, key);
   applyPlayerDataToGlobals(initialData);
   isLoadingAccountOrLevel = false;
@@ -579,8 +811,11 @@ async function handleAccountLoginSubmit(event) {
     return;
   }
 
-  // حفظ تقدم الحساب السابق قبل التحويل
+  // حفظ تقدم الحساب السابق والخروج من السحابة إن وجدت
   flushAutoSave();
+  if (typeof isCloudSignedIn === 'function' && isCloudSignedIn()) {
+    try { await firebaseSignOut(); } catch (e) {}
+  }
 
   acct.lastLoginAt = new Date().toISOString();
   saveAccountsMap(accounts);
@@ -588,6 +823,7 @@ async function handleAccountLoginSubmit(event) {
   isLoadingAccountOrLevel = true;
   activeUsername = key;
   studentName = acct.displayName || acct.username;
+  playerAvatar = acct.avatar || '';
   safeSetStorage(ACTIVE_USER_STORAGE_KEY, key);
   applyPlayerDataToGlobals(acct.data || createEmptyPlayerData());
   isLoadingAccountOrLevel = false;
@@ -609,14 +845,21 @@ function continueAsGuest() {
 }
 
 async function handleLogoutClick() {
-  if (typeof isCloudSignedIn === 'function' && isCloudSignedIn()) {
-    try { await firebaseSignOut(); } catch (e) {}
-  }
-  if (!activeUsername) {
-    openAccountModal('login');
+  const wasCloud = typeof isCloudSignedIn === 'function' && isCloudSignedIn();
+  const wasLocal = !!activeUsername;
+
+  if (!wasCloud && !wasLocal) {
+    closeAccountModal();
     return;
   }
-  flushAutoSave();
+
+  if (wasLocal) {
+    flushAutoSave();
+  }
+  if (wasCloud) {
+    try { await firebaseSignOut(); } catch (e) { console.warn('Sign out warning:', e); }
+  }
+
   isLoadingAccountOrLevel = true;
   activeUsername = '';
   safeSetStorage(ACTIVE_USER_STORAGE_KEY, '');
@@ -627,28 +870,53 @@ async function handleLogoutClick() {
     if (window.sessionStorage) window.sessionStorage.setItem(GUEST_ACK_SESSION_KEY, '1');
   } catch (e) {}
 
-  refreshAppAfterAccountChange(lastSavedLevelIndex || 0, '🚪 تم تسجيل الخروج — تم حفظ تقدم حسابك بأمان.');
+  refreshAppAfterAccountChange(lastSavedLevelIndex || 0, t('acc_logged_out_msg'));
   closeAccountModal();
   playSound('click');
 }
 
-function handleUpdateDisplayName() {
-  if (!activeUsername) return;
+async function handleUpdateDisplayName() {
+  const isCloud = typeof isCloudSignedIn === 'function' && isCloudSignedIn();
+  if (!activeUsername && !isCloud) return;
   const newName = (document.getElementById('profile-name-input').value || '').trim();
   if (newName.length < 2) {
     showAccountStatus('⚠️ يرجى إدخال اسم من حرفين على الأقل.', 'warn');
     return;
   }
   studentName = newName;
-  const accounts = loadAccountsMap();
-  if (accounts[activeUsername]) {
-    accounts[activeUsername].displayName = newName;
-    saveAccountsMap(accounts);
+  if (activeUsername) {
+    const accounts = loadAccountsMap();
+    if (accounts[activeUsername]) {
+      accounts[activeUsername].displayName = newName;
+      saveAccountsMap(accounts);
+    }
+  }
+  if (isCloud) {
+    try {
+      if (fbUser && typeof fbUser.updateProfile === 'function') {
+        await fbUser.updateProfile({ displayName: newName });
+      }
+      await flushCloudSync();
+    } catch (e) {
+      console.warn('Cloud rename warning:', e);
+    }
   }
   updatePlayerHeaderUI();
   renderAccountModalContent();
   showAccountStatus('✅ تم تحديث اسم اللاعب الظاهر بنجاح.', 'ok');
   playSound('click');
+}
+
+async function handleCloudProfilePasswordReset() {
+  if (!(typeof isCloudSignedIn === 'function' && isCloudSignedIn()) || !fbUser || !fbUser.email) return;
+  try {
+    await firebaseResetPassword(fbUser.email);
+    showAccountStatus(t('cloud_reset_sent'), 'ok');
+    playSound('gem');
+  } catch (err) {
+    showAccountStatus(`❌ ${err.message || 'Could not send reset email'}`, 'error');
+    playSound('error');
+  }
 }
 
 async function handleChangePasswordSubmit(event) {
