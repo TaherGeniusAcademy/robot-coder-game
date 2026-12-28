@@ -14,6 +14,7 @@ const WORLD_3D_THEMES = {
   8: { skyTop: 0x020617, skyBot: 0x1e1b4b, accent: 0x6366f1, rim: 0xfacc15, base: 0x0f172a, roadA: 0xe2e8f0, roadB: 0xcbd5e1, wall: 0x312e81, wallCap: 0x4338ca },
   9: { skyTop: 0x042f2e, skyBot: 0x115e59, accent: 0xf59e0b, rim: 0x2dd4bf, base: 0x134e4a, roadA: 0xf0fdfa, roadB: 0xccfbf1, wall: 0x1f2937, wallCap: 0x374151 },
   10: { skyTop: 0x0c4a6e, skyBot: 0x0284c7, accent: 0x38bdf8, rim: 0xfb923c, base: 0x082f49, roadA: 0xf0f9ff, roadB: 0xe0f2fe, wall: 0x1e3a8a, wallCap: 0x2563eb },
+  11: { skyTop: 0x1f0a1d, skyBot: 0x581c87, accent: 0xf43f5e, rim: 0x38bdf8, base: 0x18181b, roadA: 0xf8fafc, roadB: 0xe2e8f0, wall: 0x3f3f46, wallCap: 0xf43f5e },
 };
 
 const r3d = {
@@ -39,7 +40,9 @@ const r3d = {
   robotWaitRing: null,
   robotThruster: null,
   robotJetFlames: null,
+  robotBlasterMesh: null,
   robotY: 0,
+  projectiles: [],
   elevatorTexLow: null,
   elevatorTexHigh: null,
   helipadTex: null,
@@ -113,11 +116,17 @@ function canUseThreeWebGL() {
 }
 
 const STYLE_3D_OVERRIDES = {
-  candy: { skyTop: 0x4c1d95, skyBot: 0xec4899, accent: 0xf472b6, rim: 0xfde047, base: 0x831843, roadA: 0xfdf2f8, roadB: 0xfce7f3, wall: 0xdb2777, wallCap: 0xf472b6 },
-  cyber: { skyTop: 0x020617, skyBot: 0x0e7490, accent: 0x22d3ee, rim: 0xa855f7, base: 0x090d16, roadA: 0x0f172a, roadB: 0x1e293b, wall: 0x0891b2, wallCap: 0x22d3ee },
-  lava:  { skyTop: 0x1c0a00, skyBot: 0x7c2d12, accent: 0xf97316, rim: 0xef4444, base: 0x27110a, roadA: 0x44403c, roadB: 0x292524, wall: 0x7f1d1d, wallCap: 0xf97316 },
-  space: { skyTop: 0x020617, skyBot: 0x312e81, accent: 0xa855f7, rim: 0x38bdf8, base: 0x0f0c29, roadA: 0x1e1b4b, roadB: 0x312e81, wall: 0x4c1d95, wallCap: 0x818cf8 },
-  gold:  { skyTop: 0x1c1917, skyBot: 0x78350f, accent: 0xfacc15, rim: 0xfef08a, base: 0x292524, roadA: 0xfffbeb, roadB: 0xfef3c7, wall: 0x92400e, wallCap: 0xfacc15 },
+  trees:     { skyTop: 0x064e3b, skyBot: 0x10b981, accent: 0x22c55e, rim: 0xbef264, base: 0x3f2e21, roadA: 0xdcfce7, roadB: 0xbbf7d0, wall: 0x166534, wallCap: 0x22c55e, wallProp: 'trees' },
+  spikes:    { skyTop: 0x0f172a, skyBot: 0x334155, accent: 0xf43f5e, rim: 0xfb7185, base: 0x1e293b, roadA: 0xe2e8f0, roadB: 0xcbd5e1, wall: 0x334155, wallCap: 0xe11d48, wallProp: 'spikes' },
+  cactus:    { skyTop: 0x78350f, skyBot: 0xf59e0b, accent: 0x16a34a, rim: 0xfef08a, base: 0x92400e, roadA: 0xfef3c7, roadB: 0xfde68a, wall: 0x15803d, wallCap: 0x22c55e, wallProp: 'cactus' },
+  crystals:  { skyTop: 0x1e1b4b, skyBot: 0x4c1d95, accent: 0x22d3ee, rim: 0xe879f9, base: 0x1e1b4b, roadA: 0xe0e7ff, roadB: 0xc7d2fe, wall: 0x6d28d9, wallCap: 0x22d3ee, wallProp: 'crystals' },
+  towers:    { skyTop: 0x1e293b, skyBot: 0x475569, accent: 0xf59e0b, rim: 0xfde047, base: 0x334155, roadA: 0xf1f5f9, roadB: 0xd6d3d1, wall: 0x64748b, wallCap: 0xb45309, wallProp: 'towers' },
+  mushrooms: { skyTop: 0x3b0764, skyBot: 0x6b21a8, accent: 0xf43f5e, rim: 0xfde047, base: 0x2e1065, roadA: 0xd9f99d, roadB: 0xbef264, wall: 0x991b1b, wallCap: 0xef4444, wallProp: 'mushrooms' },
+  candy:     { skyTop: 0x4c1d95, skyBot: 0xec4899, accent: 0xf472b6, rim: 0xfde047, base: 0x831843, roadA: 0xfdf2f8, roadB: 0xfce7f3, wall: 0xdb2777, wallCap: 0xf472b6 },
+  cyber:     { skyTop: 0x020617, skyBot: 0x0e7490, accent: 0x22d3ee, rim: 0xa855f7, base: 0x090d16, roadA: 0x0f172a, roadB: 0x1e293b, wall: 0x0891b2, wallCap: 0x22d3ee },
+  lava:      { skyTop: 0x1c0a00, skyBot: 0x7c2d12, accent: 0xf97316, rim: 0xef4444, base: 0x27110a, roadA: 0x44403c, roadB: 0x292524, wall: 0x7f1d1d, wallCap: 0xf97316 },
+  space:     { skyTop: 0x020617, skyBot: 0x312e81, accent: 0xa855f7, rim: 0x38bdf8, base: 0x0f0c29, roadA: 0x1e1b4b, roadB: 0x312e81, wall: 0x4c1d95, wallCap: 0x818cf8 },
+  gold:      { skyTop: 0x1c1917, skyBot: 0x78350f, accent: 0xfacc15, rim: 0xfef08a, base: 0x292524, roadA: 0xfffbeb, roadB: 0xfef3c7, wall: 0x92400e, wallCap: 0xfacc15 },
 };
 
 function getActiveTheme() {
@@ -145,6 +154,8 @@ function applyCosmeticsTo3D() {
   }
   build3DRobot();
   r3d.robotHasSnap = false;
+  const grid = getCurrentGridFor3D();
+  if (grid && grid.length > 0) rebuild3DBoard(grid);
   sync3DRobot(false);
 }
 
@@ -534,6 +545,23 @@ function build3DRobot() {
   flameGrp.visible = false;
   inner.add(flameGrp);
 
+  // سلاح الليزر المثبّت على جانب الروبوت عند التقاطه 🔫
+  const blasterGrp = new THREE.Group();
+  const blBody = new THREE.Mesh(
+    new THREE.BoxGeometry(0.32, 0.1, 0.1),
+    new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.85, roughness: 0.2 })
+  );
+  blBody.position.set(0.28, 0.36, 0.34);
+  const blTip = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.04, 0.04, 0.12, 10),
+    new THREE.MeshBasicMaterial({ color: 0x22d3ee })
+  );
+  blTip.rotation.z = Math.PI / 2;
+  blTip.position.set(0.46, 0.36, 0.34);
+  blasterGrp.add(blBody, blTip);
+  blasterGrp.visible = false;
+  inner.add(blasterGrp);
+
   r3d.robotGroup = g;
   r3d.robotInner = inner;
   r3d.robotEyeL = eyeL;
@@ -542,6 +570,7 @@ function build3DRobot() {
   r3d.robotWaitRing = waitRing;
   r3d.robotThruster = thruster;
   r3d.robotJetFlames = flameGrp;
+  r3d.robotBlasterMesh = blasterGrp;
   r3d.rootGroup.add(g);
 }
 
@@ -741,7 +770,134 @@ function rebuild3DBoard(grid) {
     });
   }
 
+  // رسم القطع النقدية الذهبية الدوّارة فوق المسار 🪙
+  if (!isEd && typeof activeBoardCoins !== 'undefined' && activeBoardCoins && activeBoardCoins.size > 0) {
+    const coinGeo = new THREE.CylinderGeometry(0.22, 0.22, 0.06, 20);
+    coinGeo.rotateX(Math.PI / 2);
+    const coinMat = new THREE.MeshStandardMaterial({
+      color: 0xfacc15,
+      emissive: 0xd97706,
+      emissiveIntensity: 0.45,
+      metalness: 0.9,
+      roughness: 0.16,
+    });
+    const coinInnerGeo = new THREE.TorusGeometry(0.14, 0.025, 8, 18);
+    const coinInnerMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+    activeBoardCoins.forEach((key) => {
+      const [cr, cc] = key.split(',').map(Number);
+      if (Number.isNaN(cr) || Number.isNaN(cc)) return;
+      const cp = cellToWorld(cr, cc, rows, cols);
+      const cg = new THREE.Group();
+      const baseH = (grid[cr] && grid[cr][cc] === 20) ? 1.18 : 0.42;
+      cg.position.set(cp.x, baseH, cp.z);
+      const disc = new THREE.Mesh(coinGeo, coinMat);
+      disc.castShadow = true;
+      const rim = new THREE.Mesh(coinInnerGeo, coinInnerMat);
+      cg.add(disc, rim);
+      r3d.dynamicGroup.add(cg);
+      r3d.animatedItems.push({ kind: 'floatSpin', mesh: cg, baseY: baseH, phase: cr * 0.9 + cc * 1.1 });
+    });
+  }
+
   sync3DTrail();
+}
+
+function buildWallProp3D(cellGroup, wallProp, r, c, th, addRoadBase) {
+  const THREE = window.THREE;
+  addRoadBase(th.roadA, 0.72, 0.05);
+  if (wallProp === 'trees') {
+    const trunk = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.09, 0.13, 0.34, 8),
+      new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.9 })
+    );
+    trunk.position.y = 0.17;
+    trunk.castShadow = true;
+    const leaf1 = new THREE.Mesh(
+      new THREE.ConeGeometry(0.42, 0.56, 8),
+      new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.7 })
+    );
+    leaf1.position.y = 0.52;
+    leaf1.castShadow = true;
+    const leaf2 = new THREE.Mesh(
+      new THREE.ConeGeometry(0.3, 0.46, 8),
+      new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.65 })
+    );
+    leaf2.position.y = 0.84;
+    leaf2.castShadow = true;
+    cellGroup.add(trunk, leaf1, leaf2);
+  } else if (wallProp === 'spikes') {
+    const base = new THREE.Mesh(
+      new THREE.BoxGeometry(0.88, 0.12, 0.88),
+      new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4, metalness: 0.7 })
+    );
+    base.position.y = 0.06;
+    cellGroup.add(base);
+    const spMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, emissive: 0xbe123c, emissiveIntensity: 0.25, metalness: 0.92, roughness: 0.18 });
+    [[0, 0, 0.82, 0.19], [-0.24, -0.24, 0.52, 0.13], [0.24, -0.24, 0.52, 0.13], [-0.24, 0.24, 0.52, 0.13], [0.24, 0.24, 0.52, 0.13]].forEach(([ox, oz, h, rad]) => {
+      const sp = new THREE.Mesh(new THREE.ConeGeometry(rad, h, 4), spMat);
+      sp.position.set(ox, 0.12 + h / 2, oz);
+      sp.castShadow = true;
+      cellGroup.add(sp);
+    });
+  } else if (wallProp === 'cactus') {
+    const cMat = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.75 });
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.17, 0.86, 10), cMat);
+    stem.position.y = 0.43;
+    stem.castShadow = true;
+    const armL = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.34, 8), cMat);
+    armL.position.set(-0.22, 0.52, 0);
+    const armLJ = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.1, 0.1), cMat);
+    armLJ.position.set(-0.14, 0.42, 0);
+    const armR = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.28, 8), cMat);
+    armR.position.set(0.22, 0.62, 0);
+    const armRJ = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.1, 0.1), cMat);
+    armRJ.position.set(0.14, 0.52, 0);
+    const flower = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 8), new THREE.MeshBasicMaterial({ color: 0xf43f5e }));
+    flower.position.y = 0.89;
+    cellGroup.add(stem, armL, armLJ, armR, armRJ, flower);
+  } else if (wallProp === 'crystals') {
+    const cMat1 = new THREE.MeshStandardMaterial({ color: 0x7c3aed, emissive: 0x6d28d9, emissiveIntensity: 0.55, roughness: 0.12, metalness: 0.35, transparent: true, opacity: 0.9 });
+    const cMat2 = new THREE.MeshStandardMaterial({ color: 0x22d3ee, emissive: 0x0891b2, emissiveIntensity: 0.6, roughness: 0.12, metalness: 0.35, transparent: true, opacity: 0.9 });
+    const main = new THREE.Mesh(new THREE.ConeGeometry(0.26, 1.05, 6), cMat1);
+    main.position.y = 0.52; main.rotation.z = 0.08; main.castShadow = true;
+    const s1 = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.65, 5), cMat2);
+    s1.position.set(-0.22, 0.32, 0.14); s1.rotation.z = 0.3;
+    const s2 = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.55, 5), cMat2);
+    s2.position.set(0.22, 0.27, -0.14); s2.rotation.z = -0.28;
+    cellGroup.add(main, s1, s2);
+  } else if (wallProp === 'towers') {
+    const stone = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.72, metalness: 0.15 });
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.86, 0.76), stone);
+    body.position.y = 0.43; body.castShadow = true; body.receiveShadow = true;
+    cellGroup.add(body);
+    const roofMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.4 });
+    [[-0.28, -0.28], [0.28, -0.28], [-0.28, 0.28], [0.28, 0.28]].forEach(([ox, oz]) => {
+      const bt = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.18, 0.2), stone);
+      bt.position.set(ox, 0.95, oz);
+      cellGroup.add(bt);
+    });
+    const spire = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.4, 4), roofMat);
+    spire.position.y = 1.06; spire.rotation.y = Math.PI / 4;
+    cellGroup.add(spire);
+  } else if (wallProp === 'mushrooms') {
+    const stalk = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.13, 0.19, 0.5, 10),
+      new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.7 })
+    );
+    stalk.position.y = 0.25; stalk.castShadow = true;
+    const cap = new THREE.Mesh(
+      new THREE.SphereGeometry(0.42, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2),
+      new THREE.MeshStandardMaterial({ color: 0xe11d48, roughness: 0.35 })
+    );
+    cap.position.y = 0.44; cap.castShadow = true;
+    const dotMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    [[0.18, 0.72, 0.15], [-0.2, 0.68, 0.1], [0, 0.74, -0.22]].forEach(([dx, dy, dz]) => {
+      const dot = new THREE.Mesh(new THREE.SphereGeometry(0.065, 8, 8), dotMat);
+      dot.position.set(dx, dy, dz);
+      cellGroup.add(dot);
+    });
+    cellGroup.add(stalk, cap);
+  }
 }
 
 function build3DTile(r, c, t, x, z, activeTick, isEd, th) {
@@ -804,28 +960,32 @@ function build3DTile(r, c, t, x, z, activeTick, isEd, th) {
   if (t === 0) {
     addRoadBase();
   } else if (t === 1) {
-    // جدار معماري مجسّم بقاعدة وتاج
-    const wallMat = new THREE.MeshStandardMaterial({ color: th.wall, roughness: 0.65, metalness: 0.15 });
-    const wall = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.78, 0.95), wallMat);
-    wall.position.y = 0.31;
-    wall.castShadow = true;
-    wall.receiveShadow = true;
-    cellGroup.add(wall);
+    if (th.wallProp) {
+      buildWallProp3D(cellGroup, th.wallProp, r, c, th, addRoadBase);
+    } else {
+      // جدار معماري مجسّم بقاعدة وتاج
+      const wallMat = new THREE.MeshStandardMaterial({ color: th.wall, roughness: 0.65, metalness: 0.15 });
+      const wall = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.78, 0.95), wallMat);
+      wall.position.y = 0.31;
+      wall.castShadow = true;
+      wall.receiveShadow = true;
+      cellGroup.add(wall);
 
-    const capMat = new THREE.MeshStandardMaterial({ color: th.wallCap, roughness: 0.5, metalness: 0.2 });
-    const cap = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.1, 0.84), capMat);
-    cap.position.y = 0.73;
-    cap.castShadow = true;
-    cap.receiveShadow = true;
-    cellGroup.add(cap);
+      const capMat = new THREE.MeshStandardMaterial({ color: th.wallCap, roughness: 0.5, metalness: 0.2 });
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.1, 0.84), capMat);
+      cap.position.y = 0.73;
+      cap.castShadow = true;
+      cap.receiveShadow = true;
+      cellGroup.add(cap);
 
-    // حافة زخرفية صغيرة
-    const groove = new THREE.Mesh(
-      new THREE.BoxGeometry(0.97, 0.06, 0.97),
-      new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.8 })
-    );
-    groove.position.y = 0.02;
-    cellGroup.add(groove);
+      // حافة زخرفية صغيرة
+      const groove = new THREE.Mesh(
+        new THREE.BoxGeometry(0.97, 0.06, 0.97),
+        new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.8 })
+      );
+      groove.position.y = 0.02;
+      cellGroup.add(groove);
+    }
   } else if (t === 2) {
     addWaterPool();
   } else if (t === 3) {
@@ -1318,6 +1478,57 @@ function build3DTile(r, c, t, x, z, activeTick, isEd, th) {
     const bar = new THREE.Mesh(barGeo, new THREE.MeshBasicMaterial({ color: 0xf43f5e, transparent: true, opacity: 0.65 }));
     bar.position.y = 0.025;
     cellGroup.add(bar);
+  } else if (t === 25) {
+    // سلاح الليزر ثلاثي الأبعاد 🔫
+    addRoadBase(0xfffbeb, 0.4, 0.2);
+    const pad = new THREE.Mesh(
+      new THREE.TorusGeometry(0.32, 0.038, 10, 24),
+      new THREE.MeshBasicMaterial({ color: 0xf43f5e })
+    );
+    pad.rotation.x = Math.PI / 2;
+    pad.position.y = 0.03;
+    cellGroup.add(pad);
+
+    const wGrp = new THREE.Group();
+    const metal = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.85, roughness: 0.22 });
+    const glow = new THREE.MeshStandardMaterial({ color: 0x22d3ee, emissive: 0x06b6d4, emissiveIntensity: 1.4 });
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.16, 0.14), metal);
+    body.castShadow = true;
+    const grip = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.2, 0.12), new THREE.MeshStandardMaterial({ color: 0xe11d48, roughness: 0.4 }));
+    grip.position.set(-0.1, -0.14, 0);
+    grip.rotation.z = -0.25;
+    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.22, 10), glow);
+    barrel.rotation.z = Math.PI / 2;
+    barrel.position.set(0.3, 0.02, 0);
+    wGrp.add(body, grip, barrel);
+    wGrp.position.y = 0.44;
+    cellGroup.add(wGrp);
+    r3d.animatedItems.push({ kind: 'floatSpin', mesh: wGrp, baseY: 0.44, phase: r + c });
+  } else if (t === 26) {
+    // روبوت معادي ثابت يسد الطريق 🤖🎯
+    addRoadBase(0x450a0a, 0.55, 0.2);
+    const eGrp = new THREE.Group();
+    const armorMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.3, metalness: 0.78 });
+    const eBody = new THREE.Mesh(createRoundedBoxGeometry(0.56, 0.52, 0.56, 0.06), armorMat);
+    eBody.position.y = 0.36;
+    eBody.castShadow = true;
+    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.16, 0.08), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+    visor.position.set(0, 0.44, 0.27);
+    const visorBack = visor.clone();
+    visorBack.position.z = -0.27;
+    const hornL = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.24, 6), new THREE.MeshBasicMaterial({ color: 0xf97316 }));
+    hornL.position.set(-0.2, 0.72, 0);
+    const hornR = hornL.clone();
+    hornR.position.x = 0.2;
+    const tgtRing = new THREE.Mesh(
+      new THREE.TorusGeometry(0.38, 0.032, 8, 24),
+      new THREE.MeshBasicMaterial({ color: 0xf43f5e, transparent: true, opacity: 0.85 })
+    );
+    tgtRing.rotation.x = Math.PI / 2;
+    tgtRing.position.y = 0.05;
+    eGrp.add(eBody, visor, visorBack, hornL, hornR, tgtRing);
+    cellGroup.add(eGrp);
+    r3d.animatedItems.push({ kind: 'pulse', mesh: visor, phase: r + c });
   } else {
     addRoadBase();
   }
@@ -1363,10 +1574,14 @@ function trigger3DEffect(kind, r, c) {
   }
 
   const palette = {
+    coin: [0xfacc15, 0xfef08a, 0xf59e0b],
     gem: [0x22d3ee, 0x67e8f9, 0xffffff],
     key: [0xfacc15, 0xfde047, 0xf59e0b],
     boots: [0x10b981, 0x34d399, 0xfacc15, 0xffffff],
     jetpack: [0xf97316, 0x38bdf8, 0xfacc15, 0xffffff],
+    weapon: [0xf43f5e, 0x22d3ee, 0xfacc15, 0xffffff],
+    explode: [0xef4444, 0xf97316, 0xfacc15, 0x1e293b],
+    laser_hit: [0x22d3ee, 0xfef08a],
     takeoff: [0xf97316, 0xfef08a, 0x38bdf8],
     land: [0x10b981, 0x6ee7b7, 0x38bdf8],
     portal: [0x818cf8, 0xe879f9, 0x38bdf8],
@@ -1378,8 +1593,8 @@ function trigger3DEffect(kind, r, c) {
   const colors = palette[kind];
   if (!colors) return;
 
-  const isBigPop = kind === 'win' || kind === 'boots' || kind === 'key' || kind === 'gem' || kind === 'jetpack' || kind === 'takeoff' || kind === 'land';
-  const count = kind === 'win' ? 36 : (kind === 'boots' || kind === 'jetpack' || kind === 'takeoff' ? 28 : (kind === 'jump' ? 10 : 18));
+  const isBigPop = kind === 'win' || kind === 'boots' || kind === 'key' || kind === 'gem' || kind === 'jetpack' || kind === 'weapon' || kind === 'explode' || kind === 'takeoff' || kind === 'land';
+  const count = kind === 'win' || kind === 'explode' ? 36 : (kind === 'boots' || kind === 'jetpack' || kind === 'weapon' || kind === 'takeoff' ? 28 : (kind === 'jump' || kind === 'coin' ? 12 : 18));
   for (let i = 0; i < count; i++) {
     const col = colors[i % colors.length];
     const geo = new THREE.OctahedronGeometry(isBigPop ? 0.085 : 0.06, 0);
@@ -1399,7 +1614,7 @@ function trigger3DEffect(kind, r, c) {
       scale: 1,
     });
   }
-  if (kind === 'boots' || kind === 'key' || kind === 'gem' || kind === 'jetpack' || kind === 'takeoff' || kind === 'land') {
+  if (kind === 'boots' || kind === 'key' || kind === 'gem' || kind === 'jetpack' || kind === 'weapon' || kind === 'explode' || kind === 'takeoff' || kind === 'land') {
     const ringGeo = new THREE.TorusGeometry(0.28, 0.05, 8, 28);
     const ringMat = new THREE.MeshBasicMaterial({ color: colors[0], transparent: true, opacity: 0.95 });
     const ring = new THREE.Mesh(ringGeo, ringMat);
@@ -1416,6 +1631,23 @@ function trigger3DEffect(kind, r, c) {
       scale: 1,
     });
   }
+}
+
+function trigger3DProjectile(startR, startC, endR, endC) {
+  if (!viewMode3D || !r3d.available || !r3d.initialized) return;
+  const THREE = window.THREE;
+  const sp = cellToWorld(startR, startC);
+  const ep = cellToWorld(endR, endC);
+  const orb = new THREE.Mesh(
+    new THREE.SphereGeometry(0.14, 12, 12),
+    new THREE.MeshBasicMaterial({ color: 0x22d3ee })
+  );
+  const startY = (r3d.robotY || 0) + 0.42;
+  orb.position.set(sp.x, startY, sp.z);
+  r3d.particlesGroup.add(orb);
+  r3d.projectiles.push({
+    mesh: orb, sx: sp.x, sz: sp.z, ex: ep.x, ez: ep.z, y: startY, t: 0, dur: 0.24,
+  });
 }
 
 // --- مزامنة اللوحة والروبوت مع حالة المحرك ---
@@ -1502,6 +1734,9 @@ function start3DLoop() {
         const flick = 0.85 + Math.sin(r3d.clock * 28) * 0.22;
         r3d.robotJetFlames.scale.set(1, flick, 1);
       }
+    }
+    if (r3d.robotBlasterMesh) {
+      r3d.robotBlasterMesh.visible = !isEd && !!weaponUnlocked;
     }
 
     let robotY = r3d.robotY;
@@ -1612,6 +1847,23 @@ function start3DLoop() {
       const frac = 1 - pt.life / pt.maxLife;
       pt.mesh.material.opacity = frac;
       pt.mesh.scale.setScalar(0.5 + frac * 0.7);
+    }
+
+    // تحريك مقذوفات الليزر 🔫
+    if (Array.isArray(r3d.projectiles)) {
+      for (let i = r3d.projectiles.length - 1; i >= 0; i--) {
+        const pr = r3d.projectiles[i];
+        pr.t += dt;
+        const p = Math.min(1, pr.t / pr.dur);
+        pr.mesh.position.set(pr.sx + (pr.ex - pr.sx) * p, pr.y, pr.sz + (pr.ez - pr.sz) * p);
+        pr.mesh.scale.setScalar(1 + Math.sin(p * Math.PI) * 0.6);
+        if (p >= 1) {
+          r3d.particlesGroup.remove(pr.mesh);
+          if (pr.mesh.geometry) pr.mesh.geometry.dispose();
+          if (pr.mesh.material) pr.mesh.material.dispose();
+          r3d.projectiles.splice(i, 1);
+        }
+      }
     }
 
     // دوران جزيئات السماء بهدوء
@@ -1830,6 +2082,7 @@ function getRobotFrontSensorLabel() {
     18: 'pov_elevator', 19: 'pov_elevator', 20: 'pov_high_deck',
     21: 'pov_jetpack', 22: 'pov_landing',
     23: 'pov_drone', 24: 'pov_drone',
+    25: 'pov_weapon', 26: 'pov_enemy',
   };
   const seen = t(tileKeys[tc] || 'pov_road');
   return `${dLbl} • ${t('pov_ahead')}: ${seen}`;
