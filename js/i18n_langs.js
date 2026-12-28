@@ -493,6 +493,9 @@
     fs_tab_edit: '🛠️ 编辑积木',
     tt_duplicate: '复制积木',
     msg_duplicated: '✅ 已复制积木',
+    tbot_export_enc_ok: '🔐 已加密保存{extra}至文件：{file}',
+    tbot_tampered_err: '🚫 文件被拒绝！此 .TBOT 文件未加密、已损坏或被篡改。',
+    tbot_rejected_count: '已拒绝 {n} 个无效或被篡改的文件',
     dev_fb: '访问 Facebook 主页',
   };
 
@@ -983,6 +986,9 @@
     fs_tab_edit: '🛠️ ブロック編集',
     tt_duplicate: 'ブロックを複製',
     msg_duplicated: '✅ 複製しました',
+    tbot_export_enc_ok: '🔐 暗号化して保存しました{extra}: {file}',
+    tbot_tampered_err: '🚫 拒否されました！非暗号化・破損または改ざんされた .TBOT ファイルです。',
+    tbot_rejected_count: '不正または改ざんされた {n} 件を拒否',
     dev_fb: 'Facebookページを見る',
   };
 
@@ -1473,6 +1479,9 @@
     fs_tab_edit: '🛠️ Blokları Düzenle',
     tt_duplicate: 'Bloku çoğalt',
     msg_duplicated: '✅ Blok kopyalandı',
+    tbot_export_enc_ok: '🔐 Şifreli kayıt oluşturuldu{extra}: {file}',
+    tbot_tampered_err: '🚫 Dosya reddedildi! Bu .TBOT dosyası şifresiz, bozuk veya değiştirilmiş.',
+    tbot_rejected_count: '{n} geçersiz veya değiştirilmiş dosya reddedildi',
     dev_fb: 'Facebook Sayfasını Ziyaret Et',
   };
 
