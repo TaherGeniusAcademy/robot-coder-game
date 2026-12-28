@@ -9,40 +9,102 @@ function handleWin() {
   const used = getTotalProgramBlocks();
   const par = activeLevelData.par;
   const optOps = getOptimalOps(activeLevelData);
-  const achievedFast = optOps != null && opsCount <= optOps;
 
+  // تقييم منفصل تماماً: (1) حجم الكود باللبنات (2) كفاءة التنفيذ بالعمليات
   const achievedPar = used <= par;
-  let stars = 1;
-  if (used <= par + 2 || (optOps != null && opsCount <= optOps + 2)) stars = 2;
-  if (achievedPar || achievedFast) stars = 3;
+  let starsBlocks = 1;
+  if (used <= par + 2) starsBlocks = 2;
+  if (achievedPar) starsBlocks = 3;
+
+  const achievedFast = optOps != null && opsCount <= optOps;
+  let starsOps = 1;
+  if (optOps != null) {
+    if (opsCount <= optOps + 2) starsOps = 2;
+    if (achievedFast) starsOps = 3;
+  } else {
+    starsOps = starsBlocks;
+  }
+
+  const stars = Math.max(starsBlocks, starsOps);
+  let earnedCoinsNow = 0;
+  let newTrackUnlocked = false;
+  let skillReport = null;
 
   if (!isCustomLevelActive) {
+    if (typeof ensureCosmeticsInitialized === 'function') ensureCosmeticsInitialized();
+    const lid = activeLevelData.id;
     let stateChanged = false;
-    if (stars > (progress[activeLevelData.id] || 0)) {
-      progress[activeLevelData.id] = stars;
+
+    const prevStars = progress[lid] || 0;
+    if (stars > prevStars) {
+      progress[lid] = stars;
       stateChanged = true;
     }
 
-    const prevFast = fastRecords[activeLevelData.id];
-    if (!prevFast || opsCount < prevFast.ops || (achievedFast && !prevFast.achieved)) {
-      fastRecords[activeLevelData.id] = {
-        ops: opsCount,
+    const prevBlk = blockRecords[lid] || { stars: 0, used: Infinity, par };
+    const prevBlkStars = Number(prevBlk.stars) || 0;
+    if (starsBlocks > prevBlkStars || used < (prevBlk.used || Infinity)) {
+      blockRecords[lid] = { stars: Math.max(starsBlocks, prevBlkStars), used: Math.min(used, prevBlk.used || used), par };
+      stateChanged = true;
+    }
+
+    const prevFast = fastRecords[lid];
+    const prevOpsStars = (prevFast && Number(prevFast.stars)) || 0;
+    if (!prevFast || opsCount < prevFast.ops || (achievedFast && !prevFast.achieved) || starsOps > prevOpsStars) {
+      fastRecords[lid] = {
+        ops: prevFast ? Math.min(opsCount, prevFast.ops) : opsCount,
         steps: stepCount,
         checks: checkCount,
         optimalOps: optOps,
+        stars: Math.max(starsOps, prevOpsStars),
         achieved: achievedFast || !!(prevFast && prevFast.achieved),
       };
       stateChanged = true;
     }
 
-    const existingSol = savedSolutions[activeLevelData.id];
+    // تسجيل جميع أنواع اللبنات التي استخدمها اللاعب بنجاح لتقييم المهارات
+    if (typeof collectUsedBlockTypes === 'function') {
+      const tSet = new Set(usedBlockTypes || []);
+      collectUsedBlockTypes(mainBlocks, tSet);
+      collectUsedBlockTypes(f1Blocks, tSet);
+      collectUsedBlockTypes(f2Blocks, tSet);
+      usedBlockTypes = Array.from(tSet);
+      stateChanged = true;
+    }
+
+    // تسجيل إنجاز مسار وضع التعليم (تعدد الحلول لنفس المرحلة!)
+    if (typeof learningModeActive !== 'undefined' && learningModeActive && typeof activeLearningTrack === 'string') {
+      if (!Array.isArray(completedTracks[lid])) completedTracks[lid] = [];
+      if (!completedTracks[lid].includes(activeLearningTrack)) {
+        completedTracks[lid].push(activeLearningTrack);
+        newTrackUnlocked = true;
+        stateChanged = true;
+      }
+    }
+
+    // حساب القطع النقدية المستحقة 🪙 (مكافأة أول فوز + تحسّن كل تقييم + إتقان مزدوج + مسار تعليم جديد)
+    const prevReward = levelCoinRewards[lid] || { cleared: false, blkStars: 0, opsStars: 0, dual: false };
+    if (!prevReward.cleared) { earnedCoinsNow += 15; prevReward.cleared = true; }
+    if (starsBlocks > prevReward.blkStars) { earnedCoinsNow += (starsBlocks - prevReward.blkStars) * 10; prevReward.blkStars = starsBlocks; }
+    if (starsOps > prevReward.opsStars) { earnedCoinsNow += (starsOps - prevReward.opsStars) * 10; prevReward.opsStars = starsOps; }
+    if (achievedPar && achievedFast && !prevReward.dual) { earnedCoinsNow += 20; prevReward.dual = true; }
+    if (newTrackUnlocked) earnedCoinsNow += 15;
+    levelCoinRewards[lid] = prevReward;
+    if (earnedCoinsNow > 0 && typeof addCoins === 'function') {
+      coins += earnedCoinsNow;
+      stateChanged = true;
+    }
+
+    const existingSol = savedSolutions[lid];
     if (!existingSol || stars > existingSol.stars || (stars === existingSol.stars && used <= existingSol.blocksUsed)) {
-      savedSolutions[activeLevelData.id] = {
+      savedSolutions[lid] = {
         mainBlocks: serializeBlocks(mainBlocks),
         f1Blocks: serializeBlocks(f1Blocks),
         f2Blocks: serializeBlocks(f2Blocks),
         blocksUsed: used,
         stars,
+        starsBlocks,
+        starsOps,
         steps: stepCount,
         checks: checkCount,
         ops: opsCount,
@@ -56,13 +118,15 @@ function handleWin() {
       }
     }
 
-    if (savedDrafts && savedDrafts[activeLevelData.id]) {
-      delete savedDrafts[activeLevelData.id];
+    if (savedDrafts && savedDrafts[lid]) {
+      delete savedDrafts[lid];
       stateChanged = true;
     }
 
     try {
       checkAndAwardBadges();
+      if (typeof renderLearningModeBar === 'function') renderLearningModeBar();
+      if (typeof buildPlayerSkillReport === 'function') skillReport = buildPlayerSkillReport();
       if (stateChanged) flushAutoSave({ includeDraft: false });
       else scheduleAutoSave({ includeDraft: false });
       renderQuickLevelBar();
@@ -87,25 +151,28 @@ function handleWin() {
   document.getElementById('win-subtitle').textContent = subtitle;
 
   document.getElementById('win-stars-display').innerHTML =
+    (earnedCoinsNow > 0 ? `<div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-100 border border-amber-300 text-amber-800 text-sm font-black mb-1">+${earnedCoinsNow} 🪙${newTrackUnlocked ? ` • ${t('learn_track_done_short')}` : ''}</div><br/>` : '') +
     '⭐'.repeat(stars) + '<span class="opacity-25">⭐</span>'.repeat(3 - stars) +
     (achievedFast ? ' <span class="inline-block text-2xl sm:text-3xl" title="Optimal Efficiency">⚡</span>' : '');
 
   const whoStr = activeUsername ? ` (${escapeHtml(studentName || activeUsername)})` : '';
+  const blkStarsHtml = '⭐'.repeat(starsBlocks) + '<span class="opacity-25">⭐</span>'.repeat(3 - starsBlocks);
+  const opsStarsHtml = '⭐'.repeat(starsOps) + '<span class="opacity-25">⭐</span>'.repeat(3 - starsOps);
   document.getElementById('win-stats').innerHTML = `
-    <div class="p-1.5 rounded-xl bg-white border border-slate-200/80">
-      <div class="text-[10px] text-slate-500">${t('win_stat_blocks')}</div>
-      <div class="text-sm font-black text-indigo-700">${used} <span class="text-[10px] text-emerald-600">${t('win_stat_opt_blocks', { par })}</span></div>
+    <div class="p-2 rounded-xl bg-white border ${achievedPar ? 'border-emerald-300 bg-emerald-50/40' : 'border-slate-200/80'}">
+      <div class="text-[10px] text-slate-500 font-extrabold">${t('win_stat_blocks')}</div>
+      <div class="text-sm leading-tight mt-0.5">${blkStarsHtml}</div>
+      <div class="text-xs font-black text-indigo-700 mt-0.5">${used} <span class="text-[10px] text-emerald-600">${t('win_stat_opt_blocks', { par })}</span></div>
     </div>
-    <div class="p-1.5 rounded-xl ${achievedFast ? 'bg-amber-50 border-amber-300' : 'bg-white border-slate-200/80'} border">
-      <div class="text-[10px] text-slate-500">${t('win_stat_ops')}</div>
-      <div class="text-sm font-black ${achievedFast ? 'text-amber-600' : 'text-slate-700'}">${opsCount} ${optOps != null ? `<span class="text-[10px] text-emerald-600">${t('win_stat_opt_ops', { opt: optOps })}</span>` : ''} ${achievedFast ? '⚡' : ''}</div>
+    <div class="p-2 rounded-xl bg-white border ${achievedFast ? 'border-amber-300 bg-amber-50/60' : 'border-slate-200/80'}">
+      <div class="text-[10px] text-slate-500 font-extrabold">${t('win_stat_ops')}</div>
+      <div class="text-sm leading-tight mt-0.5">${opsStarsHtml}</div>
+      <div class="text-xs font-black ${achievedFast ? 'text-amber-600' : 'text-slate-700'} mt-0.5">${opsCount} ${optOps != null ? `<span class="text-[10px] text-emerald-600">${t('win_stat_opt_ops', { opt: optOps })}</span>` : ''} ${achievedFast ? '⚡' : ''}</div>
     </div>
     <div class="col-span-2 text-[11px] text-slate-600 pt-1 border-t border-slate-200/70">
       ${t('win_stat_detail', { steps: stepCount, checks: checkCount, ops: opsCount })}
     </div>
-    <div class="col-span-2 text-[10px] text-slate-500">
-      ${t('win_stat_rule', { par, opt: optOps != null ? optOps : stepCount })}
-    </div>
+    ${skillReport ? `<div class="col-span-2 p-2 rounded-xl bg-indigo-50/80 border border-indigo-200 text-[11px] font-bold text-indigo-900">🎓 ${escapeHtml(skillReport.advice)} (${skillReport.masteredCount}/${skillReport.totalSkills})</div>` : ''}
     ${!isCustomLevelActive ? `<div class="col-span-2 text-[11px] text-emerald-700 font-extrabold">${t('win_autosaved', { who: whoStr })}</div>` : ''}
   `;
 
@@ -200,7 +267,12 @@ function openLevelMap() {
 
     wLevels.forEach((lvl) => {
       const stars = progress[lvl.id] || 0;
-      const isFast = !!(fastRecords[lvl.id] && fastRecords[lvl.id].achieved);
+      const bRec = (typeof blockRecords !== 'undefined' && blockRecords[lvl.id]) || null;
+      const fRec = fastRecords[lvl.id] || null;
+      const bStars = bRec ? (Number(bRec.stars) || 0) : 0;
+      const oStars = fRec ? (Number(fRec.stars) || (fRec.achieved ? 3 : 0)) : 0;
+      const isFast = !!(fRec && fRec.achieved);
+      const tDone = (typeof completedTracks !== 'undefined' && Array.isArray(completedTracks[lvl.id])) ? completedTracks[lvl.id].length : 0;
       const btn = document.createElement('button');
       btn.className = `p-2.5 rounded-xl border text-right transition hover:shadow-sm ${
         !isCustomLevelActive && LEVELS[currentLevelIndex].id === lvl.id
@@ -218,9 +290,10 @@ function openLevelMap() {
           <span class="text-[11px]">${stars > 0 ? '⭐'.repeat(stars) : '☆☆☆'}${isFast ? '⚡' : ''}</span>
         </div>
         <div class="text-[11px] font-bold text-slate-600 truncate mt-1">${getLevelText(lvl).title}</div>
-        <div class="flex items-center justify-between text-[10px] mt-0.5">
-          <span class="text-emerald-600 font-bold">${t('map_blocks_par', { par: lvl.par })}</span>
-          ${savedSolutions[lvl.id] ? `<span class="text-indigo-600 font-extrabold">${t('map_saved')}</span>` : ''}
+        <div class="flex items-center justify-between text-[9px] font-bold mt-0.5 text-slate-500">
+          <span class="text-indigo-700">🧩 ${bStars > 0 ? '★'.repeat(bStars) : '≤' + lvl.par}</span>
+          <span class="text-orange-600">⚡ ${oStars > 0 ? '★'.repeat(oStars) : '—'}</span>
+          ${tDone > 0 ? `<span class="text-teal-700">🎓${tDone}</span>` : ''}
         </div>
       `;
       gridEl.appendChild(btn);
