@@ -69,6 +69,7 @@ function getLocalizedCountryName(meta) {
   if (!meta) return '';
   if (currentLang === 'ar') return meta.ar || meta.en;
   if (currentLang === 'fr') return meta.fr || meta.en;
+  if (currentLang === 'de') return meta.de || meta.en;
   return meta.en || meta.ar;
 }
 
@@ -619,7 +620,14 @@ function closeWelcomeScreen() {
   if (screen) screen.classList.add('hidden');
   document.body.style.overflow = '';
   try {
-    if (window.sessionStorage) window.sessionStorage.setItem(WELCOME_SHOWN_SESSION_KEY, '1');
+    if (typeof setSessionCookie === 'function') {
+      setSessionCookie(WELCOME_SHOWN_SESSION_KEY, '1');
+      if (activeUsername) setSessionCookie('rc_active_session', activeUsername);
+      else if (typeof isCloudSignedIn === 'function' && isCloudSignedIn()) setSessionCookie('rc_active_session', 'cloud');
+      else setSessionCookie('rc_active_session', 'guest');
+    } else if (window.sessionStorage) {
+      window.sessionStorage.setItem(WELCOME_SHOWN_SESSION_KEY, '1');
+    }
   } catch (e) {}
   playSound('click');
 }
@@ -627,6 +635,11 @@ function closeWelcomeScreen() {
 function shouldShowWelcomeOnStart() {
   try {
     if (window.location.hash && window.location.hash.startsWith('#share=')) return false;
+    if (typeof getSessionCookie === 'function') {
+      if (getSessionCookie(WELCOME_SHOWN_SESSION_KEY) === '1') return false;
+      const ckUser = getSessionCookie('rc_active_session');
+      if (ckUser === 'cloud' || ckUser === 'guest' || (ckUser && ckUser === activeUsername)) return false;
+    }
     if (window.sessionStorage && window.sessionStorage.getItem(WELCOME_SHOWN_SESSION_KEY) === '1') return false;
     return true;
   } catch (e) {
