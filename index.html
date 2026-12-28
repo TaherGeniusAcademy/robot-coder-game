@@ -15,13 +15,13 @@
   <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/bold/style.css" />
   <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css" />
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
-  <link rel="stylesheet" href="styles.css?v=26" />
+  <link rel="stylesheet" href="styles.css?v=27" />
 </head>
 <body class="pb-16 sm:pb-12">
-  <canvas id="confetti-canvas" class="fixed inset-0 pointer-events-none z-50"></canvas>
+  <canvas id="confetti-canvas" class="fixed inset-0 pointer-events-none z-[80]"></canvas>
 
   <!-- إشعار عائم خفيف -->
-  <div id="mobile-toast" class="hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-50 bg-slate-900/95 text-white px-4 py-2 rounded-full text-xs font-extrabold shadow-xl border border-slate-700 whitespace-nowrap max-w-[92vw] truncate transition"></div>
+  <div id="mobile-toast" class="hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-[80] bg-slate-900/95 text-white px-4 py-2 rounded-full text-xs font-extrabold shadow-xl border border-slate-700 whitespace-nowrap max-w-[92vw] truncate transition"></div>
 
   <!-- الشريط العلوي -->
   <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200/80 shadow-sm">
@@ -267,7 +267,7 @@
         </div>
 
         <!-- شريط التبديل بين العرض ثلاثي الأبعاد 3D و ثنائي الأبعاد 2D + تحكم الكاميرا -->
-        <div class="flex flex-wrap items-center justify-between gap-2">
+        <div id="view-camera-toolbar" class="flex flex-wrap items-center justify-between gap-2 w-full">
           <div class="inline-flex items-center gap-0.5 bg-slate-100 p-1 rounded-xl border border-slate-200">
             <button id="btn-view-3d" data-i18n="view_3d" type="button" onclick="setViewMode3D(true)" class="px-2.5 py-1 rounded-lg text-[11px] font-black bg-indigo-600 text-white shadow-sm transition">
               🧊 3D احترافي
@@ -356,15 +356,11 @@
           </select>
         </div>
 
-        <div class="flex items-center justify-between gap-2 pt-0.5">
-          <button id="btn-fullscreen-run" type="button" onclick="openExecFullscreen()" class="px-2.5 py-1 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-[11px] font-extrabold transition inline-flex items-center gap-1.5">
+        <div class="flex items-center justify-end gap-2 pt-0.5">
+          <button id="btn-fullscreen-run" type="button" onclick="openExecFullscreen()" class="px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-[11px] font-extrabold transition inline-flex items-center gap-1.5 shadow-sm">
             <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i>
             <span data-i18n="fs_btn">ملء الشاشة</span>
           </button>
-          <label class="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-600 cursor-pointer select-none">
-            <input id="chk-auto-fs" type="checkbox" checked onchange="setAutoFullscreen(this.checked)" class="w-3.5 h-3.5 accent-indigo-600 rounded" />
-            <span data-i18n="fs_auto">تلقائي عند التشغيل</span>
-          </label>
         </div>
 
         <div class="hidden sm:flex items-center justify-center gap-3 text-[10px] font-bold text-slate-400">
@@ -582,7 +578,7 @@
   </main>
 
   <!-- نافذة الفوز -->
-  <div id="win-modal" class="hidden fixed inset-0 z-[58] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+  <div id="win-modal" class="hidden fixed inset-0 z-[62] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
     <div class="bg-white rounded-3xl max-w-md w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 text-center space-y-4 shadow-2xl border border-slate-100">
       <div class="text-4xl">🎉</div>
       <h3 data-i18n="win_title" class="text-xl sm:text-2xl font-black text-slate-900">أحسنت يا مبرمج!</h3>
@@ -604,7 +600,7 @@
   </div>
 
   <!-- نافذة خريطة الـ 90 مرحلة -->
-  <div id="level-map-modal" class="hidden fixed inset-0 z-40 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-2.5 sm:p-5">
+  <div id="level-map-modal" class="hidden fixed inset-0 z-[60] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-2.5 sm:p-5">
     <div class="bg-white rounded-3xl max-w-4xl w-full max-h-[88vh] flex flex-col shadow-2xl overflow-hidden">
       <div class="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-slate-100 flex items-center justify-between gap-2">
         <div>
@@ -618,7 +614,7 @@
   </div>
 
   <!-- نافذة كود Python -->
-  <div id="python-modal" class="hidden fixed inset-0 z-40 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+  <div id="python-modal" class="hidden fixed inset-0 z-[60] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
     <div class="bg-slate-900 text-slate-100 rounded-3xl max-w-xl w-full max-h-[90vh] flex flex-col p-4 sm:p-5 space-y-3 sm:space-y-4 shadow-2xl border border-slate-700">
       <div class="flex items-center justify-between">
         <h3 data-i18n="py_modal_title" class="text-sm sm:text-lg font-black text-emerald-300">&lt;/&gt; ترجمة لبناتك إلى كود Python</h3>
@@ -632,7 +628,7 @@
   </div>
 
   <!-- نافذة الأوسمة -->
-  <div id="badges-modal" class="hidden fixed inset-0 z-40 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+  <div id="badges-modal" class="hidden fixed inset-0 z-[60] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
     <div class="bg-white rounded-3xl max-w-2xl w-full max-h-[85vh] flex flex-col shadow-2xl overflow-hidden">
       <div class="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-slate-100 flex items-center justify-between">
         <h3 data-i18n="badges_title" class="text-base sm:text-lg font-black text-slate-900">🏅 الأوسمة والإنجازات البرمجية</h3>
@@ -643,7 +639,7 @@
   </div>
 
   <!-- نافذة حفظ واسترداد .TBOT وتقرير المعلم -->
-  <div id="tbot-modal" class="hidden fixed inset-0 z-40 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5">
+  <div id="tbot-modal" class="hidden fixed inset-0 z-[60] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5">
     <div class="bg-white rounded-3xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden border border-slate-100">
       <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-2 bg-gradient-to-l from-emerald-50 to-teal-50/60">
         <div>
@@ -763,7 +759,7 @@
   </div>
 
   <!-- نافذة حساب اللاعب (إنشاء حساب / دخول / إدارة الحساب) -->
-  <div id="account-modal" class="hidden fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5">
+  <div id="account-modal" class="hidden fixed inset-0 z-[60] bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5">
     <div class="bg-white rounded-3xl max-w-md w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden border border-slate-100">
       <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-2 bg-gradient-to-l from-indigo-50 to-violet-50">
         <div class="flex items-center gap-2.5">
@@ -1136,7 +1132,7 @@
   </div>
 
   <!-- نافذة المتجر وتخصيص الروبوت والمكعبات -->
-  <div id="shop-modal" class="hidden fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5">
+  <div id="shop-modal" class="hidden fixed inset-0 z-[60] bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5">
     <div class="bg-white rounded-3xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden border border-slate-100">
       <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-2 bg-gradient-to-l from-amber-50 to-indigo-50">
         <div>
@@ -1161,7 +1157,7 @@
   </div>
 
   <!-- نافذة مشاركة الإنجازات وتقييم مستوى التفكير -->
-  <div id="share-progress-modal" class="hidden fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5">
+  <div id="share-progress-modal" class="hidden fixed inset-0 z-[70] bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5">
     <div class="bg-white rounded-3xl max-w-2xl w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden border border-slate-100">
       <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-2 bg-gradient-to-l from-sky-50 to-indigo-50">
         <div>
@@ -1187,7 +1183,7 @@
   </div>
 
   <!-- نافذة تعديل مساحة عرض وقص صورة الحساب -->
-  <div id="avatar-crop-modal" class="hidden fixed inset-0 z-[60] bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5">
+  <div id="avatar-crop-modal" class="hidden fixed inset-0 z-[75] bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5">
     <div class="bg-white rounded-3xl max-w-sm w-full shadow-2xl overflow-hidden border border-slate-100">
       <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between gap-2 bg-gradient-to-l from-indigo-50 to-sky-50">
         <div class="flex items-center gap-2">
@@ -1340,8 +1336,8 @@
     </div>
   </aside>
 
-  <!-- شاشة العرض الكامل أثناء تنفيذ التعليمات (مساحة اللعب + لوحة تتبع التعليمات جانبياً) -->
-  <div id="exec-fullscreen-overlay" class="hidden fixed inset-0 z-[45] bg-slate-950/95 backdrop-blur-md text-white flex flex-col p-2.5 sm:p-4 gap-2.5 sm:gap-3 overflow-hidden">
+  <!-- شاشة العرض الكامل أثناء تنفيذ التعليمات (بدون backdrop-blur لمنع تثاقل WebGL) -->
+  <div id="exec-fullscreen-overlay" class="hidden fixed inset-0 z-[45] bg-slate-950/[0.97] text-white flex flex-col p-2.5 sm:p-4 gap-2.5 sm:gap-3 overflow-hidden">
     <!-- الشريط العلوي -->
     <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-900/90 border border-slate-700/80 rounded-2xl px-3 sm:px-4 py-2 shrink-0">
       <div class="flex items-center gap-2 min-w-0">
@@ -1355,10 +1351,6 @@
         <span id="exec-fs-key" class="px-2 py-0.5 rounded-lg bg-slate-800 border border-slate-700 text-yellow-300">🔑 لا</span>
         <span id="exec-fs-ops" class="px-2 py-0.5 rounded-lg bg-slate-800 border border-slate-700 text-indigo-300">0</span>
         <span id="exec-fs-blocks" class="px-2 py-0.5 rounded-lg bg-slate-800 border border-slate-700 text-emerald-300">0/2</span>
-        <label class="hidden md:inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-800 border border-slate-700 text-slate-300 text-[10px] font-bold cursor-pointer">
-          <input id="exec-fs-auto-chk" type="checkbox" checked onchange="setAutoFullscreen(this.checked)" class="accent-indigo-500" />
-          <span data-i18n="fs_auto">تلقائي</span>
-        </label>
         <button type="button" onclick="closeExecFullscreen()" class="px-3 py-1 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-black transition inline-flex items-center gap-1 shadow">
           <span>✕</span><span data-i18n="fs_exit">خروج</span>
         </button>
@@ -1368,7 +1360,8 @@
     <!-- المحتوى الرئيسي: ساحة اللعب الكبيرة + مكتبة اللبنات وساحة البرمجة القابلة للتعديل -->
     <div class="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch overflow-y-auto lg:overflow-hidden">
       <!-- مساحة اللعب -->
-      <div class="lg:col-span-5 min-h-0 flex flex-col items-center justify-center gap-2.5">
+      <div class="lg:col-span-5 min-h-0 flex flex-col items-center justify-center gap-2">
+        <div id="exec-fs-camera-slot" class="w-full max-w-[520px] bg-white/95 text-slate-900 rounded-xl px-2.5 py-1.5 shadow shrink-0"></div>
         <div id="exec-fs-board-slot" class="flex-1 min-h-0 w-full flex items-center justify-center"></div>
         <div id="exec-fs-feedback" class="hidden w-full max-w-2xl rounded-xl border px-3 py-2 text-xs sm:text-sm font-extrabold text-center"></div>
         <div class="flex flex-wrap items-center justify-center gap-2 shrink-0">
@@ -1407,24 +1400,24 @@
   <!-- محرك Three.js للعرض ثلاثي الأبعاد الاحترافي (مع بديل CSS 3D تلقائي عند عدم توفر الإنترنت) -->
   <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
   <!-- الوحدات البرمجية بالترتيب (تعمل مباشرة عبر file:// أو HTTP/HTTPS) -->
-  <script src="js/utils.js?v=26"></script>
-  <script src="js/levels.js?v=26"></script>
-  <script src="js/data.js?v=26"></script>
-  <script src="js/state.js?v=26"></script>
-  <script src="js/shop.js?v=26"></script>
-  <script src="js/i18n.js?v=26"></script>
-  <script src="js/i18n_langs.js?v=26"></script>
-  <script src="js/i18n_de.js?v=26"></script>
-  <script src="js/menu.js?v=26"></script>
-  <script src="js/fullscreen.js?v=26"></script>
-  <script src="js/firebase-sync.js?v=26"></script>
-  <script src="js/account.js?v=26"></script>
-  <script src="js/social.js?v=26"></script>
-  <script src="js/renderer3d.js?v=26"></script>
-  <script src="js/engine.js?v=26"></script>
-  <script src="js/workspace.js?v=26"></script>
-  <script src="js/modals.js?v=26"></script>
-  <script src="js/editor.js?v=26"></script>
-  <script src="js/main.js?v=26"></script>
+  <script src="js/utils.js?v=27"></script>
+  <script src="js/levels.js?v=27"></script>
+  <script src="js/data.js?v=27"></script>
+  <script src="js/state.js?v=27"></script>
+  <script src="js/shop.js?v=27"></script>
+  <script src="js/i18n.js?v=27"></script>
+  <script src="js/i18n_langs.js?v=27"></script>
+  <script src="js/i18n_de.js?v=27"></script>
+  <script src="js/menu.js?v=27"></script>
+  <script src="js/fullscreen.js?v=27"></script>
+  <script src="js/firebase-sync.js?v=27"></script>
+  <script src="js/account.js?v=27"></script>
+  <script src="js/social.js?v=27"></script>
+  <script src="js/renderer3d.js?v=27"></script>
+  <script src="js/engine.js?v=27"></script>
+  <script src="js/workspace.js?v=27"></script>
+  <script src="js/modals.js?v=27"></script>
+  <script src="js/editor.js?v=27"></script>
+  <script src="js/main.js?v=27"></script>
 </body>
 </html>
