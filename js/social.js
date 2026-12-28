@@ -259,10 +259,13 @@ function evaluateThinkingProfile() {
   const pProg = Math.min(100, Math.round((completed / totalLevels) * 100));
   const pCode = completed > 0 ? Math.min(100, Math.round((threeStars / completed) * 100)) : 0;
   const pEff = completed > 0 ? Math.min(100, Math.round((fastCount / completed) * 100)) : 0;
-  const pCreate = Math.min(100, Math.round(((badgesCount + Math.min(customCount, 3)) / (BADGES_DEF.length + 3)) * 100));
+  const skillReport = typeof buildPlayerSkillReport === 'function' ? buildPlayerSkillReport() : null;
+  const pCreate = skillReport
+    ? Math.min(100, Math.round(skillReport.diversityPct * 0.65 + ((badgesCount + Math.min(customCount, 3)) / (BADGES_DEF.length + 3)) * 35))
+    : Math.min(100, Math.round(((badgesCount + Math.min(customCount, 3)) / (BADGES_DEF.length + 3)) * 100));
 
-  // الدرجة الكلية (0..100) مرجّحة بشكل عادل
-  const score = Math.min(100, Math.round(pProg * 0.45 + pCode * 0.22 + pEff * 0.20 + pCreate * 0.13));
+  // الدرجة الكلية (0..100) مرجّحة بشكل عادل مع تنوّع استخدام أنواع اللبنات
+  const score = Math.min(100, Math.round(pProg * 0.40 + pCode * 0.22 + pEff * 0.18 + pCreate * 0.20));
 
   let tierKey = 'think_t1', sumKey = 'think_s1', tierColor = '#64748b';
   if (score >= 92) { tierKey = 'think_t6'; sumKey = 'think_s6'; tierColor = '#f59e0b'; }
@@ -289,8 +292,9 @@ function evaluateThinkingProfile() {
     pEff,
     pCreate,
     tier: t(tierKey),
-    summary: t(sumKey),
+    summary: skillReport ? `${t(sumKey)} — ${skillReport.advice}` : t(sumKey),
     tierColor,
+    skillReport,
   };
 }
 
@@ -519,6 +523,12 @@ function openShareProgressModal() {
 
   const summaryEl = document.getElementById('share-thinking-summary');
   if (summaryEl) {
+    const skillsHtml = prof.skillReport
+      ? `<div class="pt-1.5 border-t border-slate-200/80 space-y-1.5">
+          <div class="text-[11px] font-black text-slate-700">${t('sk_title')} (${prof.skillReport.masteredCount}/${prof.skillReport.totalSkills})</div>
+          <div class="flex flex-wrap gap-1">${prof.skillReport.skills.map((s) => `<span class="px-2 py-0.5 rounded-lg text-[10px] font-extrabold border ${s.mastered ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-slate-100 text-slate-400 border-slate-200'}">${s.mastered ? '✓' : '○'} ${escapeHtml(s.label)}</span>`).join('')}</div>
+        </div>`
+      : '';
     summaryEl.innerHTML = `
       <div class="flex items-center justify-between gap-2">
         <span class="font-black text-sm text-slate-900">${escapeHtml(prof.tier)}</span>
@@ -531,6 +541,7 @@ function openShareProgressModal() {
         <div class="bg-white rounded-xl p-2 border border-slate-200"><div>${t('think_p_eff')}</div><div class="text-orange-600 font-black">${prof.pEff}%</div></div>
         <div class="bg-white rounded-xl p-2 border border-slate-200"><div>${t('think_p_create')}</div><div class="text-emerald-600 font-black">${prof.pCreate}%</div></div>
       </div>
+      ${skillsHtml}
     `;
   }
 
