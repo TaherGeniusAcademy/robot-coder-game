@@ -12,6 +12,7 @@ const WORLDS = [
   { id: 8, name: 'العالم 8: متاهة التروس والزمن', color: 'from-slate-700 to-indigo-900', icon: '⚙️' },
   { id: 9, name: 'العالم 9: المصاعد والمنصات المرتفعة', color: 'from-teal-600 to-amber-600', icon: '🛗' },
   { id: 10, name: 'العالم 10: التحليق والمحرك النفاث', color: 'from-sky-600 to-indigo-700', icon: '🚀' },
+  { id: 11, name: 'العالم 11: السلاح ومواجهة الروبوتات', color: 'from-rose-600 to-purple-800', icon: '🔫' },
 ];
 
 const BADGES_DEF = [
@@ -29,6 +30,7 @@ const BADGES_DEF = [
   { id: 'grand_master', icon: '👑', title: 'أسطورة البرمجة', desc: 'أكمل جميع مراحل العالم الثامن (36–40).' },
   { id: 'elevator_master', icon: '🛗', title: 'مهندس المصاعد', desc: 'أكمل جميع مراحل العالم التاسع (41–50).' },
   { id: 'sky_pilot', icon: '🚀', title: 'قبطان السماء', desc: 'أكمل جميع مراحل العالم العاشر (51–60).' },
+  { id: 'blaster_master', icon: '🎯', title: 'قناص الروبوتات', desc: 'أكمل جميع مراحل العالم الحادي عشر (61–70).' },
 ];
 
 const PALETTE_GROUPS = [
@@ -62,6 +64,7 @@ const PALETTE_GROUPS = [
       { type: 'wait', label: '⏳ انتظار (نبضة واحدة)', cat: 'cat-timing', minWorld: 7 },
       { type: 'wait_until_open', label: '⌛ انتظر حتى يُفتح الطريق', cat: 'cat-timing', minWorld: 7 },
       { type: 'fly_toggle', label: '🛫 إقلاع / هبوط (نفاث)', cat: 'cat-action', minWorld: 10 },
+      { type: 'fire_weapon', label: '🔫 أطلق الليزر (سلاح)', cat: 'cat-action', minWorld: 11 },
     ]
   },
   {
@@ -89,6 +92,8 @@ const CONDITION_OPTIONS = [
   { value: 'on_landing', label: 'على منصة هبوط 🛬' },
   { value: 'can_fly', label: 'المحرك النفاث متاح 🚀' },
   { value: 'is_flying', label: 'أطير الآن في الهواء ✈️' },
+  { value: 'has_weapon', label: 'أمتلك السلاح 🔫' },
+  { value: 'enemy_ahead', label: 'أمامي روبوت عدو 🎯' },
   { value: 'on_goal', label: 'أقف على العلم 🏁' },
 ];
 
@@ -122,6 +127,7 @@ function getProgressiveHints(level) {
   const hasIntLaser = flat.includes(15) || flat.includes(16);
   const hasElevator = flat.includes(18) || flat.includes(19) || flat.includes(20);
   const hasJetpack = flat.includes(21) || flat.includes(22);
+  const hasWeapon = flat.includes(25) || flat.includes(26);
 
   const tips1 = [];
   if (hasGems) tips1.push('لا تنس جمع كل الجواهر 💎 قبل الوصول إلى العلم 🏁.');
@@ -136,6 +142,7 @@ function getProgressiveHints(level) {
   if (hasPit && !hasBoots) tips1.push('يمكنك القفز فوق الفجوة المائية 🌊 باستخدام لبنة القفز.');
   if (hasElevator) tips1.push('المكعب المخطط يرتفع وينخفض مع كل نبضة — اصعد وهو منخفض، وانتظر ليرتفع بك إلى السطح العلوي ثم انزل عبر مصعد آخر.');
   if (hasJetpack) tips1.push('التقط المحرك النفاث 🚀 ثم استخدم لبنة «إقلاع / هبوط» للتحليق فوق العوائق والهبوط على المنصة المميزة 🛬.');
+  if (hasWeapon) tips1.push('التقط سلاح الليزر 🔫 ثم أطلقه أمامك لتدمير الروبوتات المعادية التي تسد الطريق!');
   if (typeof currentLang !== 'undefined' && currentLang !== 'ar' && typeof t === 'function') {
     const l1 = [];
     if (hasGems) l1.push(t('lg_1_d'));
@@ -153,6 +160,7 @@ function getProgressiveHints(level) {
     else if (level.world === 7 || level.world === 8) tx2 = t('hint_t2_time');
     else if (level.world === 9) tx2 = t('hint_t2_elev');
     else if (level.world === 10) tx2 = t('hint_t2_fly');
+    else if (level.world === 11) tx2 = t('hint_t2_weapon');
     const tx3 = getLevelText(level).hint || t('map_blocks_par', { par: level.par });
     return [
       { label: t('hint_label_1'), text: tx1 },
