@@ -428,7 +428,7 @@ function highlightPythonLineForBlock(blockId) {
     const lineEl = document.getElementById(`${prefix}-line-${lineIdx}`);
     if (lineEl) {
       lineEl.classList.add('py-line-active');
-      lineEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      if (typeof scrollChildIfNeeded === 'function') scrollChildIfNeeded(lineEl);
     }
   });
 }
