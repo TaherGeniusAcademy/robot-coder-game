@@ -81,6 +81,8 @@ const r3d = {
   povPitchOffset: 0,
   targetPovYaw: 0,
   targetPovPitch: 0,
+  povFov: 66,
+  targetPovFov: 66,
   robotHasSnap: false,
   jumpAnim: { active: false, t: 0, duration: 0.34, startX: 0, startZ: 0, endX: 0, endZ: 0 },
   waitAnimTimer: 0,
@@ -2527,9 +2529,10 @@ function start3DLoop() {
     }
 
     if (r3d.cam.preset === 'pov') {
-      if (r3d.lastCamFov !== 66) {
-        r3d.lastCamFov = 66;
-        r3d.camera.fov = 66;
+      r3d.povFov = dampVal(r3d.povFov, r3d.targetPovFov, 12.0, dt);
+      if (Math.abs(r3d.lastCamFov - r3d.povFov) > 0.08) {
+        r3d.lastCamFov = r3d.povFov;
+        r3d.camera.fov = r3d.povFov;
         r3d.camera.updateProjectionMatrix();
       }
       const headYaw = r3d.robotRotY + r3d.povYawOffset;
@@ -2680,6 +2683,10 @@ function bind3DPointerControls(dom) {
 
   dom.addEventListener('wheel', (e) => {
     e.preventDefault();
+    if (r3d.cam.preset === 'pov') {
+      r3d.targetPovFov = Math.max(28, Math.min(82, r3d.targetPovFov + e.deltaY * 0.035));
+      return;
+    }
     const delta = e.deltaY * 0.004;
     r3d.cam.targetRadius = Math.max(4.6, Math.min(18, r3d.cam.targetRadius + delta));
   }, { passive: false });
@@ -2688,6 +2695,7 @@ function bind3DPointerControls(dom) {
 function resetPovLook(playAudio = false) {
   r3d.targetPovYaw = 0;
   r3d.targetPovPitch = 0;
+  r3d.targetPovFov = 66;
   if (playAudio && typeof playSound === 'function') playSound('click');
 }
 
@@ -2804,6 +2812,10 @@ function updateRobotPovHud() {
 }
 
 function zoom3DCamera(delta) {
+  if (r3d.cam.preset === 'pov') {
+    r3d.targetPovFov = Math.max(28, Math.min(82, r3d.targetPovFov + delta * 6));
+    return;
+  }
   r3d.cam.targetRadius = Math.max(4.6, Math.min(18, r3d.cam.targetRadius + delta));
 }
 
