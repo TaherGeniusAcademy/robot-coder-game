@@ -366,6 +366,35 @@ function deleteBlockById(id) {
   }
 }
 
+function deepCloneBlockWithNewIds(block) {
+  if (!block || !BLOCK_META[block.type]) return null;
+  const meta = BLOCK_META[block.type];
+  const copy = { id: 'blk_' + (blockIdCounter++), type: block.type };
+  if (block.type === 'repeat') copy.count = Math.max(1, Math.min(20, Number(block.count) || 3));
+  if (block.type === 'if_cond' || block.type === 'if_else') copy.condition = block.condition || meta.defaultCond || 'on_switch';
+  if (meta.isContainer) {
+    copy.children = (block.children || []).map(deepCloneBlockWithNewIds).filter(Boolean);
+    if (meta.hasElse) {
+      copy.elseChildren = (block.elseChildren || []).map(deepCloneBlockWithNewIds).filter(Boolean);
+    }
+  }
+  return copy;
+}
+
+function duplicateBlockById(id) {
+  if (isRunning) return;
+  const root = getCurrentTabArray();
+  const found = findBlockById(root, id);
+  if (!found) return;
+  const cloned = deepCloneBlockWithNewIds(found.block);
+  if (!cloned) return;
+  pushWorkspaceUndo();
+  found.parentList.splice(found.index + 1, 0, cloned);
+  playSound('click');
+  if (typeof showToast === 'function') showToast(t('msg_duplicated'), 1100);
+  renderWorkspace();
+}
+
 function moveBlockOrder(id, delta) {
   if (isRunning) return;
   const root = getCurrentTabArray();
@@ -783,6 +812,16 @@ function renderBlockList(list, containerEl, parentContainerId, parentBranch = 'c
       outBtn.onclick = (e) => { e.stopPropagation(); moveBlockOut(block.id); };
       actions.appendChild(outBtn);
     }
+
+    const dupBtn = document.createElement('button');
+    dupBtn.className = 'w-6 h-6 rounded-lg bg-black/15 hover:bg-sky-600 text-white flex items-center justify-center text-[11px]';
+    dupBtn.textContent = '⧉';
+    dupBtn.title = t('tt_duplicate');
+    dupBtn.onclick = (e) => {
+      e.stopPropagation();
+      duplicateBlockById(block.id);
+    };
+    actions.appendChild(dupBtn);
 
     const delBtn = document.createElement('button');
     delBtn.className = 'w-6 h-6 rounded-lg bg-black/20 hover:bg-rose-600 text-white flex items-center justify-center text-[11px]';
