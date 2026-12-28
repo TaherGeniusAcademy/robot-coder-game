@@ -376,10 +376,13 @@ async function renderShareCardCanvas() {
   }
 
   // عنوان الأكاديمية واللعبة
+  ctx.direction = 'ltr';
   ctx.textAlign = 'left';
   ctx.fillStyle = '#fde047';
   ctx.font = 'bold 28px Cairo, Arial, sans-serif';
   ctx.fillText('Genius Academy', 202, 92);
+  ctx.direction = isRtl ? 'rtl' : 'ltr';
+  ctx.textAlign = 'left';
   ctx.fillStyle = '#ffffff';
   ctx.font = '900 40px Cairo, Arial, sans-serif';
   ctx.fillText(t('app_title'), 202, 144);
@@ -404,6 +407,8 @@ async function renderShareCardCanvas() {
     ctx.arc(108, 245, 29, 0, Math.PI * 2);
     ctx.stroke();
   }
+  ctx.direction = isRtl ? 'rtl' : 'ltr';
+  ctx.textAlign = 'left';
   ctx.fillStyle = '#e2e8f0';
   ctx.font = 'bold 22px Cairo, Arial, sans-serif';
   ctx.fillText(isRtl ? 'اللاعب' : 'PLAYER', textX, 238);
@@ -411,7 +416,7 @@ async function renderShareCardCanvas() {
   ctx.font = '900 32px Cairo, Arial, sans-serif';
   ctx.fillText(prof.playerName.slice(0, 22), textX, 272);
 
-  // 4 بطاقات إحصائيات
+  // 4 بطاقات إحصائيات (الأرقام دائماً باتجاه LTR لتجنب انقلاب '/')
   const cards = [
     { lbl: isRtl ? 'المرحلة' : 'LEVEL', val: `${prof.reached}/${prof.totalLevels}`, col: '#a5b4fc' },
     { lbl: isRtl ? 'النجوم ⭐' : 'STARS ⭐', val: `${prof.totalStars}/${prof.maxStars}`, col: '#facc15' },
@@ -424,9 +429,13 @@ async function renderShareCardCanvas() {
     ctx.fillStyle = 'rgba(255,255,255,0.1)';
     drawRoundedRect(ctx, cx, cy, 315, 96, 18);
     ctx.fill();
+    ctx.direction = isRtl ? 'rtl' : 'ltr';
+    ctx.textAlign = 'left';
     ctx.fillStyle = '#cbd5e1';
     ctx.font = 'bold 20px Cairo, Arial, sans-serif';
     ctx.fillText(c.lbl, cx + 22, cy + 36);
+    ctx.direction = 'ltr';
+    ctx.textAlign = 'left';
     ctx.fillStyle = c.col;
     ctx.font = '900 34px Cairo, Arial, sans-serif';
     ctx.fillText(c.val, cx + 22, cy + 78);
@@ -440,12 +449,13 @@ async function renderShareCardCanvas() {
   ctx.lineWidth = 3;
   ctx.stroke();
 
+  ctx.direction = isRtl ? 'rtl' : 'ltr';
   ctx.textAlign = 'center';
   ctx.fillStyle = '#e2e8f0';
   ctx.font = 'bold 22px Cairo, Arial, sans-serif';
   ctx.fillText(t('think_title').replace(/^[^\s]+\s/, ''), 947, 152);
 
-  // دائرة النقاط
+  // دائرة النقاط (LTR ثابت حتى لا تنقلب '/ 100' إلى '100 /')
   const cx = 947, cy = 246, rad = 64;
   ctx.strokeStyle = 'rgba(255,255,255,0.15)';
   ctx.lineWidth = 14;
@@ -456,6 +466,8 @@ async function renderShareCardCanvas() {
   ctx.arc(cx, cy, rad, -Math.PI / 2, -Math.PI / 2 + (Math.PI * 2 * prof.score) / 100);
   ctx.stroke();
 
+  ctx.direction = 'ltr';
+  ctx.textAlign = 'center';
   ctx.fillStyle = '#ffffff';
   ctx.font = '900 38px Cairo, Arial, sans-serif';
   ctx.fillText(`${prof.score}`, cx, cy + 12);
@@ -463,23 +475,38 @@ async function renderShareCardCanvas() {
   ctx.font = 'bold 16px Cairo, Arial, sans-serif';
   ctx.fillText('/ 100', cx, cy + 34);
 
+  ctx.direction = isRtl ? 'rtl' : 'ltr';
   ctx.fillStyle = prof.tierColor;
   ctx.font = '900 24px Cairo, Arial, sans-serif';
   ctx.fillText(prof.tier, cx, 344);
 
-  // 4 أشرطة فرعية
+  // 4 أشرطة فرعية (فصل النص عن النسبة المئوية LTR لمحاذاة احترافية في RTL و LTR)
   const bars = [
     { lbl: t('think_p_prog'), v: prof.pProg, col: '#6366f1' },
     { lbl: t('think_p_code'), v: prof.pCode, col: '#facc15' },
     { lbl: t('think_p_eff'), v: prof.pEff, col: '#fb923c' },
     { lbl: t('think_p_create'), v: prof.pCreate, col: '#10b981' },
   ];
-  ctx.textAlign = 'left';
   bars.forEach((b, i) => {
     const by = 372 + i * 36;
     ctx.fillStyle = '#e2e8f0';
     ctx.font = 'bold 16px Cairo, Arial, sans-serif';
-    ctx.fillText(`${b.lbl} (${b.v}%)`, 782, by + 12);
+    if (isRtl) {
+      ctx.direction = 'rtl';
+      ctx.textAlign = 'right';
+      ctx.fillText(b.lbl, 1112, by + 12);
+      ctx.direction = 'ltr';
+      ctx.textAlign = 'left';
+      ctx.fillStyle = b.col;
+      ctx.fillText(`${b.v}%`, 782, by + 12);
+    } else {
+      ctx.direction = 'ltr';
+      ctx.textAlign = 'left';
+      ctx.fillText(b.lbl, 782, by + 12);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = b.col;
+      ctx.fillText(`${b.v}%`, 1112, by + 12);
+    }
     ctx.fillStyle = 'rgba(255,255,255,0.14)';
     drawRoundedRect(ctx, 782, by + 18, 330, 10, 5);
     ctx.fill();
@@ -490,21 +517,24 @@ async function renderShareCardCanvas() {
     }
   });
 
-  // تذييل المطور
+  // تذييل المطور (LTR ثابت)
+  ctx.direction = 'ltr';
   ctx.textAlign = 'left';
   ctx.fillStyle = '#cbd5e1';
   ctx.font = 'bold 18px Cairo, Arial, sans-serif';
   ctx.fillText('Genius Academy • Abdelkrim Mohamed Tahar • fb.com/GeniusAcademy.DZ', 62, 578);
   ctx.textAlign = 'right';
   ctx.fillStyle = '#94a3b8';
-  ctx.fillText(new Date().toLocaleDateString(), W - 62, 578);
+  ctx.fillText(new Date().toLocaleDateString('en-GB'), W - 62, 578);
 
   return canvas;
 }
 
+const PUBLIC_GAME_URL = 'https://tahergeniusacademy.github.io/robot-coder-game/';
+
 function buildShareText() {
   const p = evaluateThinkingProfile();
-  return t('share_text_tpl', {
+  const base = t('share_text_tpl', {
     reached: p.reached,
     stars: p.totalStars,
     fast: p.fastCount,
@@ -513,6 +543,43 @@ function buildShareText() {
     score: p.score,
     summary: p.summary,
   });
+  const playerLine = currentLang === 'ar'
+    ? `👤 ${p.playerName}`
+    : `👤 ${p.playerName}`;
+  const linkLine = `🎮 ${PUBLIC_GAME_URL}`;
+  const tagsLine = '#ProgrammerRobotAdventure #GeniusAcademy';
+  return `${playerLine}\n${base}\n\n${linkLine}\n${tagsLine}`;
+}
+
+function getShareCanvasBlob(canvas) {
+  return new Promise((resolve) => {
+    try {
+      canvas.toBlob((blob) => resolve(blob || null), 'image/png');
+    } catch (_) {
+      resolve(null);
+    }
+  });
+}
+
+function triggerBlobDownload(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1200);
+}
+
+function showShareFbHelper(sharerUrl) {
+  const box = document.getElementById('share-fb-helper');
+  if (!box) return;
+  box.classList.remove('hidden');
+  const msgEl = document.getElementById('share-fb-helper-msg');
+  if (msgEl) msgEl.textContent = t('share_fb_hint');
+  const linkEl = document.getElementById('share-fb-helper-link');
+  if (linkEl && sharerUrl) linkEl.href = sharerUrl;
 }
 
 function openShareProgressModal() {
@@ -546,6 +613,8 @@ function openShareProgressModal() {
     `;
   }
 
+  const helper = document.getElementById('share-fb-helper');
+  if (helper) helper.classList.add('hidden');
   modal.classList.remove('hidden');
   renderShareCardCanvas();
   playSound('click');
@@ -559,23 +628,14 @@ function closeShareProgressModal() {
 async function downloadShareCardImage() {
   const canvas = await renderShareCardCanvas();
   if (!canvas) return;
-  try {
-    canvas.toBlob((blob) => {
-      if (!blob) return;
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `GeniusAcademy_${sanitizeFileName(studentName || activeUsername || 'coder')}.png`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-      playSound('win');
-      showToast('✅ PNG ✓', 1800);
-    }, 'image/png');
-  } catch (e) {
+  const blob = await getShareCanvasBlob(canvas);
+  if (!blob) {
     showToast('⚠️ Cannot export PNG on restricted origin.', 2200);
+    return;
   }
+  triggerBlobDownload(blob, 'robot-coder-achievement.png');
+  playSound('win');
+  showToast('✅ PNG ✓', 1800);
 }
 
 async function copyShareProgressText() {
@@ -585,22 +645,72 @@ async function copyShareProgressText() {
 }
 
 async function nativeShareProgress() {
-  const text = buildShareText();
+  const caption = buildShareText();
+  const canvas = await renderShareCardCanvas();
+  const blob = canvas ? await getShareCanvasBlob(canvas) : null;
+  if (blob && typeof File === 'function' && navigator.canShare) {
+    try {
+      const pngFile = new File([blob], 'robot-coder-achievement.png', { type: 'image/png' });
+      if (navigator.canShare({ files: [pngFile] })) {
+        await navigator.share({
+          title: t('app_title'),
+          text: caption,
+          url: PUBLIC_GAME_URL,
+          files: [pngFile],
+        });
+        return;
+      }
+    } catch (e) {
+      if (e && e.name === 'AbortError') return;
+    }
+  }
   if (navigator.share) {
     try {
-      await navigator.share({ title: t('app_title'), text, url: window.location.href.split('#')[0] });
+      await navigator.share({ title: t('app_title'), text: caption, url: PUBLIC_GAME_URL });
       return;
-    } catch (e) {}
+    } catch (e) {
+      if (e && e.name === 'AbortError') return;
+    }
   }
   await copyShareProgressText();
 }
 
-function shareProgressToFacebook() {
-  copyTextSafe(buildShareText());
-  const url = encodeURIComponent(DEVELOPER_FACEBOOK_URL);
-  const quote = encodeURIComponent(buildShareText());
-  window.open(`https://www.facebook.com/sharer/sharer.php?u=${url}&quote=${quote}`, '_blank', 'noopener,noreferrer');
+async function shareProgressToFacebook() {
+  const caption = buildShareText();
+  const canvas = await renderShareCardCanvas();
+  const blob = canvas ? await getShareCanvasBlob(canvas) : null;
+
+  // المسار A: الهواتف والمتصفحات الداعمة لمشاركة الملفات (الصورة + النص معاً عبر نافذة النظام!)
+  if (blob && typeof File === 'function' && navigator.share && navigator.canShare) {
+    try {
+      const pngFile = new File([blob], 'robot-coder-achievement.png', { type: 'image/png' });
+      if (navigator.canShare({ files: [pngFile] })) {
+        await navigator.share({
+          title: t('app_title'),
+          text: caption,
+          url: PUBLIC_GAME_URL,
+          files: [pngFile],
+        });
+        playSound('win');
+        return;
+      }
+    } catch (e) {
+      if (e && e.name === 'AbortError') return;
+    }
+  }
+
+  // المسار B: الحاسوب (تنزيل PNG تلقائياً + نسخ النص + إرشاد واضح + فتح Facebook Sharer)
+  if (blob) {
+    triggerBlobDownload(blob, 'robot-coder-achievement.png');
+  }
+  await copyTextSafe(caption);
+  const sharerUrl = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(PUBLIC_GAME_URL)}&quote=${encodeURIComponent(caption)}`;
+  showShareFbHelper(sharerUrl);
+  showToast(t('share_fb_hint'), 4200);
   playSound('click');
+  try {
+    window.open(sharerUrl, '_blank', 'noopener,noreferrer');
+  } catch (_) {}
 }
 
 // --- شاشة الترحيب وتسجيل الدخول الأولية ---
