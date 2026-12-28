@@ -490,6 +490,9 @@
     fs_exit: '退出 (Esc)',
     fs_tab_blocks: '🧩 当前积木',
     fs_tab_python: '</> 实时 Python',
+    fs_tab_edit: '🛠️ 编辑积木',
+    tt_duplicate: '复制积木',
+    msg_duplicated: '✅ 已复制积木',
     dev_fb: '访问 Facebook 主页',
   };
 
@@ -977,6 +980,9 @@
     fs_exit: '終了 (Esc)',
     fs_tab_blocks: '🧩 実行ブロック',
     fs_tab_python: '</> ライブ Python',
+    fs_tab_edit: '🛠️ ブロック編集',
+    tt_duplicate: 'ブロックを複製',
+    msg_duplicated: '✅ 複製しました',
     dev_fb: 'Facebookページを見る',
   };
 
@@ -1464,6 +1470,9 @@
     fs_exit: 'Çık (Esc)',
     fs_tab_blocks: '🧩 Aktif Bloklar',
     fs_tab_python: '</> Canlı Python',
+    fs_tab_edit: '🛠️ Blokları Düzenle',
+    tt_duplicate: 'Bloku çoğalt',
+    msg_duplicated: '✅ Blok kopyalandı',
     dev_fb: 'Facebook Sayfasını Ziyaret Et',
   };
 
