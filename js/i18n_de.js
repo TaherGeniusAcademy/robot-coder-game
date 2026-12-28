@@ -117,6 +117,11 @@ I18N_UI.de = Object.assign({}, I18N_UI.en, {
   welcome_f1: '90 Level • 13 Welten',
   welcome_enter_btn: '🚀 Abenteuer starten',
   acc_logout_btn: 'Abmelden',
+  fs_btn: 'Vollbild',
+  fs_auto: 'Auto beim Start',
+  fs_exit: 'Schließen (Esc)',
+  fs_tab_blocks: '🧩 Aktive Blöcke',
+  fs_tab_python: '</> Live-Python',
   dev_fb: 'Facebook-Seite besuchen',
   share_text_tpl: '🤖 Mein Ergebnis in «Programmier-Roboter-Abenteuer» (Genius Academy):\n🏁 Level: {reached}/90\n⭐ Sterne: {stars}/270\n⚡ Effizienz: {fast}/90\n🏅 Abzeichen: {badges}/17\n🧠 Denklevel: {tier} ({score}/100)\n{summary}',
 });
