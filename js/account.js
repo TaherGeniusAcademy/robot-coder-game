@@ -795,7 +795,11 @@ function shouldPromptAccountOnStart() {
   try {
     if (window.location.hash && window.location.hash.startsWith('#share=')) return false;
     if (activeUsername) return false;
-    if (typeof getSessionCookie === 'function' && (getSessionCookie(GUEST_ACK_SESSION_KEY) === '1' || getSessionCookie('rc_active_session') === 'guest')) return false;
+    if (typeof isCloudSignedIn === 'function' && isCloudSignedIn()) return false;
+    if (typeof getSessionCookie === 'function') {
+      const ck = getSessionCookie('rc_active_session');
+      if (getSessionCookie(GUEST_ACK_SESSION_KEY) === '1' || ck === 'guest' || ck === 'cloud' || !!ck) return false;
+    }
     if (window.sessionStorage && window.sessionStorage.getItem(GUEST_ACK_SESSION_KEY) === '1') return false;
     return true;
   } catch (e) {
