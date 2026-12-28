@@ -516,6 +516,7 @@ function createEmptyPlayerData() {
     savedDrafts: {},
     coins: 0,
     levelCoinRewards: {},
+    collectedBoardCoinsMap: {},
     ownedItems: ['model:classic','model:cube','model:round','model:rover','color:indigo','acc:none','acc:antenna','style:auto'],
     equippedCosmetics: { model: 'classic', color: 'indigo', accessory: 'none', style: 'auto' },
     lastLevelIndex: 0,
@@ -537,6 +538,7 @@ function snapshotCurrentPlayerData() {
     savedDrafts: JSON.parse(JSON.stringify(savedDrafts || {})),
     coins: Number(coins) || 0,
     levelCoinRewards: JSON.parse(JSON.stringify(levelCoinRewards || {})),
+    collectedBoardCoinsMap: JSON.parse(JSON.stringify(collectedBoardCoinsMap || {})),
     ownedItems: Array.isArray(ownedItems) ? [...ownedItems] : ['model:classic','model:cube','model:round','model:rover','color:indigo','acc:none','acc:antenna','style:auto'],
     equippedCosmetics: { ...(equippedCosmetics || { model: 'classic', color: 'indigo', accessory: 'none', style: 'auto' }) },
     lastLevelIndex: isCustomLevelActive ? (Number(lastSavedLevelIndex) || 0) : Math.max(0, Math.min(LEVELS.length - 1, Number(currentLevelIndex) || 0)),
@@ -558,6 +560,7 @@ function applyPlayerDataToGlobals(data) {
   savedDrafts = (src.savedDrafts && typeof src.savedDrafts === 'object') ? JSON.parse(JSON.stringify(src.savedDrafts)) : {};
   coins = Number(src.coins) || 0;
   levelCoinRewards = (src.levelCoinRewards && typeof src.levelCoinRewards === 'object') ? JSON.parse(JSON.stringify(src.levelCoinRewards)) : {};
+  collectedBoardCoinsMap = (src.collectedBoardCoinsMap && typeof src.collectedBoardCoinsMap === 'object') ? JSON.parse(JSON.stringify(src.collectedBoardCoinsMap)) : {};
   ownedItems = Array.isArray(src.ownedItems) ? [...src.ownedItems] : ['model:classic','model:cube','model:round','model:rover','color:indigo','acc:none','acc:antenna','style:auto'];
   equippedCosmetics = (src.equippedCosmetics && typeof src.equippedCosmetics === 'object')
     ? { model: 'classic', color: 'indigo', accessory: 'none', style: 'auto', ...src.equippedCosmetics }
@@ -597,6 +600,7 @@ function loadGuestDataIntoGlobals() {
     savedDrafts: gDrafts,
     coins: Number(safeGetStorage('robot_coder_v5_coins', 0)) || 0,
     levelCoinRewards: safeGetStorage('robot_coder_v5_coin_rewards', {}),
+    collectedBoardCoinsMap: safeGetStorage('robot_coder_v5_board_coins', {}),
     ownedItems: safeGetStorage('robot_coder_v5_owned', ['model:classic','model:cube','model:round','model:rover','color:indigo','acc:none','acc:antenna','style:auto']),
     equippedCosmetics: safeGetStorage('robot_coder_v5_equipped', { model: 'classic', color: 'indigo', accessory: 'none', style: 'auto' }),
     lastLevelIndex: gLastLvl,
@@ -666,6 +670,7 @@ function saveActiveStateToStorage(options = {}) {
     safeSetStorage('robot_coder_v4_unlock_all', unlockAllBlocks);
     safeSetStorage('robot_coder_v5_coins', coins);
     safeSetStorage('robot_coder_v5_coin_rewards', levelCoinRewards);
+    safeSetStorage('robot_coder_v5_board_coins', collectedBoardCoinsMap);
     safeSetStorage('robot_coder_v5_owned', ownedItems);
     safeSetStorage('robot_coder_v5_equipped', equippedCosmetics);
     safeSetStorage(GUEST_DRAFTS_KEY, savedDrafts);
