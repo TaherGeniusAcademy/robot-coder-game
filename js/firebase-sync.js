@@ -203,6 +203,20 @@ function mergeTwoPlayerData(localData, cloudData) {
     }
   });
 
+  const mergedBlockRecs = JSON.parse(JSON.stringify(a.blockRecords || {}));
+  Object.entries(b.blockRecords || {}).forEach(([k, rec]) => {
+    const cur = mergedBlockRecs[k];
+    if (!cur || (rec && rec.stars > cur.stars) || (rec && rec.used < cur.used)) mergedBlockRecs[k] = rec;
+  });
+  const mergedTracks = JSON.parse(JSON.stringify(a.completedTracks || {}));
+  Object.entries(b.completedTracks || {}).forEach(([k, arr]) => {
+    if (Array.isArray(arr)) mergedTracks[k] = Array.from(new Set([...(mergedTracks[k] || []), ...arr]));
+  });
+  const mergedUsedTypes = Array.from(new Set([...(a.usedBlockTypes || []), ...(b.usedBlockTypes || [])]));
+  const mergedCoins = Math.max(Number(a.coins) || 0, Number(b.coins) || 0);
+  const mergedRewards = { ...(a.levelCoinRewards || {}), ...(b.levelCoinRewards || {}) };
+  const mergedOwned = Array.from(new Set([...(a.ownedItems || []), ...(b.ownedItems || [])]));
+  const mergedEquipped = { ...(a.equippedCosmetics || {}), ...(b.equippedCosmetics || {}) };
   const lastIdx = Math.max(Number(a.lastLevelIndex) || 0, Number(b.lastLevelIndex) || 0);
   return {
     progress: mergedProgress,
@@ -211,6 +225,13 @@ function mergeTwoPlayerData(localData, cloudData) {
     savedSolutions: mergedSolutions,
     savedCustomLevels: mergedCustom.slice(0, 100),
     savedDrafts: mergedDrafts,
+    blockRecords: mergedBlockRecs,
+    completedTracks: mergedTracks,
+    usedBlockTypes: mergedUsedTypes,
+    coins: mergedCoins,
+    levelCoinRewards: mergedRewards,
+    ownedItems: mergedOwned,
+    equippedCosmetics: mergedEquipped,
     lastLevelIndex: Math.max(0, Math.min(LEVELS.length - 1, lastIdx)),
     unlockAllBlocks: a.unlockAllBlocks !== undefined ? !!a.unlockAllBlocks : !!b.unlockAllBlocks,
     lastSavedAt: new Date().toISOString(),
