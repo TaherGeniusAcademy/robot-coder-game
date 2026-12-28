@@ -456,3 +456,17 @@ html[data-theme="ocean"] .bg-white\/95 {
   background-color: #f7fcff !important;
   border-color: #7dd3fc !important;
 }
+
+/* وضع ملء الشاشة التفاعلي لتنفيذ التعليمات */
+#exec-fs-board-slot #board-container {
+  max-width: min(72vh, 100%) !important;
+  width: min(72vh, 100%) !important;
+  height: auto !important;
+  aspect-ratio: 1 / 1;
+}
+.exec-fs-block.executing {
+  outline: 3px solid #facc15;
+  box-shadow: 0 0 0 5px rgba(250, 204, 21, 0.35), 0 8px 20px rgba(0, 0, 0, 0.45);
+  transform: scale(1.03);
+  z-index: 10;
+}
