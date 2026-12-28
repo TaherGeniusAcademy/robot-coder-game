@@ -5,10 +5,11 @@
  *****************************************************************/
 let execFullscreenOpen = false;
 let execFsSideTab = 'edit'; // 'edit' | 'python'
-let autoFullscreenEnabled = safeGetStorage('robot_coder_v5_auto_fs', true);
+let autoFullscreenEnabled = false;
 
 const fsSlots = {
   board: { homeParent: null, placeholder: null },
+  camera: { homeParent: null, placeholder: null },
   palette: { homeParent: null, placeholder: null },
   workspace: { homeParent: null, placeholder: null },
 };
@@ -59,7 +60,8 @@ function openExecFullscreen() {
   if (!overlay) return;
 
   if (!execFullscreenOpen) {
-    // نقل اللوحة الحقيقية + مكتبة اللبنات + ساحة البرمجة القابلة للتعديل
+    // نقل شريط الكاميرا والعرض 2D/3D + اللوحة الحقيقية + مكتبة اللبنات + ساحة البرمجة
+    moveNodeToFsSlot('view-camera-toolbar', 'exec-fs-camera-slot', 'camera');
     moveNodeToFsSlot('board-container', 'exec-fs-board-slot', 'board');
     moveNodeToFsSlot('palette-panel', 'exec-fs-palette-slot', 'palette');
     moveNodeToFsSlot('workspace-panel', 'exec-fs-workspace-slot', 'workspace');
@@ -101,6 +103,7 @@ function closeExecFullscreen() {
   if (!execFullscreenOpen) return;
   const overlay = document.getElementById('exec-fullscreen-overlay');
 
+  restoreNodeFromFsSlot('view-camera-toolbar', 'camera');
   restoreNodeFromFsSlot('board-container', 'board');
   restoreNodeFromFsSlot('palette-panel', 'palette');
   restoreNodeFromFsSlot('workspace-panel', 'workspace');
