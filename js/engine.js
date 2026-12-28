@@ -122,10 +122,12 @@ function resetBoardState() {
   gridState = activeLevelData.grid.map((row) => [...row]);
   totalGems = 0;
   levelHasJumpBoots = false;
+  levelHasJetpack = false;
   for (const row of gridState) {
     for (const cell of row) {
       if (cell === 4) totalGems++;
       if (cell === 17) levelHasJumpBoots = true;
+      if (cell === 21) levelHasJetpack = true;
     }
   }
 
@@ -134,12 +136,14 @@ function resetBoardState() {
     c: activeLevelData.start.c,
     dir: activeLevelData.start.dir,
     visualAngle: DIR_ANGLES[activeLevelData.start.dir],
+    flying: false,
   };
   pathTrail = [{ r: robot.r, c: robot.c }];
   collectedGems = 0;
   lasersOff = false;
   hasKey = false;
   jumpUnlocked = !levelHasJumpBoots;
+  jetpackUnlocked = false;
   stepCount = 0;
   checkCount = 0;
   opsCount = 0;
@@ -187,6 +191,19 @@ function updateStatusHUD() {
   } else {
     jumpEl.textContent = t('hud_jump_lock');
     jumpEl.className = 'text-xs sm:text-sm font-black text-rose-600';
+  }
+  const flyEl = document.getElementById('status-fly');
+  if (flyEl) {
+    if (robot.flying) {
+      flyEl.textContent = t('hud_fly_air');
+      flyEl.className = 'text-xs sm:text-sm font-black text-sky-600';
+    } else if (jetpackUnlocked) {
+      flyEl.textContent = t('hud_fly_ready');
+      flyEl.className = 'text-xs sm:text-sm font-black text-emerald-600';
+    } else {
+      flyEl.textContent = t('hud_fly_none');
+      flyEl.className = 'text-xs sm:text-sm font-black text-slate-400';
+    }
   }
   const usedBlocks = getTotalProgramBlocks();
   const parBlocks = activeLevelData ? activeLevelData.par : 0;
@@ -325,6 +342,25 @@ function isIntermittentLaserOpen(tileCode, tick) {
   return tileCode === 15 ? (tick % 2 === 1) : (tick % 2 === 0);
 }
 
+function isElevatorTile(tileCode) {
+  return tileCode === 18 || tileCode === 19;
+}
+
+function isElevatorHigh(tileCode, tick) {
+  return tileCode === 18 ? (tick % 2 === 1) : (tick % 2 === 0);
+}
+
+function getTileElevation(tileCode, tick) {
+  if (tileCode === 20) return 1;
+  if (isElevatorTile(tileCode)) return isElevatorHigh(tileCode, tick) ? 1 : 0;
+  return 0;
+}
+
+function getRobotElevation(tick = tickCount) {
+  if (!gridState || !gridState[robot.r]) return 0;
+  return getTileElevation(gridState[robot.r][robot.c], tick);
+}
+
 function renderGrid() {
   const board = document.getElementById('game-board');
   const grid = currentMode === 'editor' ? editorGrid : gridState;
@@ -426,6 +462,24 @@ function renderGrid() {
       } else if (t === 17) {
         cell.classList.add('bg-emerald-50', 'border', 'border-emerald-300');
         cell.innerHTML = '<span class="animate-float">🥾</span>';
+      } else if (t === 18 || t === 19) {
+        const high = isElevatorHigh(t, activeTick);
+        cell.className += high
+          ? ' bg-amber-400/90 border-2 border-amber-700 shadow-inner'
+          : ' bg-teal-100 border-2 border-teal-500 border-dashed';
+        cell.style.backgroundImage = high
+          ? 'repeating-linear-gradient(45deg, rgba(15,23,42,0.14) 0 6px, transparent 6px 12px)'
+          : 'repeating-linear-gradient(45deg, rgba(13,148,136,0.18) 0 6px, transparent 6px 12px)';
+        cell.innerHTML = `<span class="text-[11px] sm:text-xs font-black ${high ? 'text-slate-900' : 'text-teal-800'}">${high ? '▲' : '▼'}</span><span class="absolute bottom-0.5 left-0.5 text-[8px] font-black ${high ? 'text-amber-950' : 'text-teal-700'}">${high ? 'H' : 'L'}</span>`;
+      } else if (t === 20) {
+        cell.classList.add('bg-slate-600', 'border-2', 'border-amber-400/80', 'shadow-md');
+        cell.innerHTML = '<span class="text-[10px] sm:text-xs font-black text-amber-300">⬆</span>';
+      } else if (t === 21) {
+        cell.classList.add('bg-orange-50', 'border-2', 'border-orange-300');
+        cell.innerHTML = '<span class="animate-float">🚀</span>';
+      } else if (t === 22) {
+        cell.classList.add('bg-cyan-50', 'border-2', 'border-emerald-500');
+        cell.innerHTML = '<span class="w-[74%] h-[74%] rounded-full border-2 border-dashed border-emerald-500 bg-emerald-100/80 flex items-center justify-center text-[10px] sm:text-xs font-black text-emerald-800">H</span>';
       }
 
       // إضافة أثر الخطوات البصري الخفيف للروبوت
@@ -467,6 +521,7 @@ function positionRobotSprite(rows, cols) {
 // --- التحقق من العوائق والشروط ---
 function isCellBlocked(r, c, dir) {
   if (r < 0 || r >= gridState.length || c < 0 || c >= gridState[0].length) return true;
+  if (robot.flying) return false; // أثناء الطيران يتجاوز الروبوت الجدران والماء والليزر والأسطح المرتفعة
   const t = gridState[r][c];
   if (t === 1) return true;
   if (t === 6 && !lasersOff) return true;
@@ -479,11 +534,15 @@ function isCellBlocked(r, c, dir) {
   if (t === 15 || t === 16) {
     if (!isIntermittentLaserOpen(t, tickCount)) return true;
   }
+  const curH = getRobotElevation(tickCount);
+  const nextH = getTileElevation(t, tickCount);
+  if (curH !== nextH) return true;
   return false;
 }
 
 function isCellSafeToWalk(r, c, dir) {
   if (isCellBlocked(r, c, dir)) return false;
+  if (robot.flying) return true;
   return gridState[r][c] !== 2;
 }
 
@@ -493,21 +552,24 @@ function checkCondition(cond) {
   const nc = robot.c + d.dc;
   const inBounds = nr >= 0 && nr < gridState.length && nc >= 0 && nc < gridState[0].length;
 
-  if (cond === 'on_switch') return gridState[robot.r][robot.c] === 5;
-  if (cond === 'on_spinner') return gridState[robot.r][robot.c] === 14;
-  if (cond === 'pit') return inBounds && gridState[nr][nc] === 2;
+  if (cond === 'on_switch') return !robot.flying && gridState[robot.r][robot.c] === 5;
+  if (cond === 'on_spinner') return !robot.flying && gridState[robot.r][robot.c] === 14;
+  if (cond === 'pit') return !robot.flying && inBounds && gridState[nr][nc] === 2;
   if (cond === 'blocked') return !isCellSafeToWalk(nr, nc, robot.dir);
   if (cond === 'wall_ahead') return !inBounds || gridState[nr][nc] === 1;
   if (cond === 'path_open') return isCellSafeToWalk(nr, nc, robot.dir);
   if (cond === 'gem_ahead') return inBounds && gridState[nr][nc] === 4;
   if (cond === 'has_key') return hasKey;
-  if (cond === 'can_jump') return jumpUnlocked;
-  if (cond === 'on_goal') return gridState[robot.r][robot.c] === 3;
+  if (cond === 'can_jump') return jumpUnlocked && !robot.flying;
+  if (cond === 'on_landing') return gridState[robot.r][robot.c] === 22;
+  if (cond === 'can_fly') return jetpackUnlocked;
+  if (cond === 'is_flying') return !!robot.flying;
+  if (cond === 'on_goal') return !robot.flying && gridState[robot.r][robot.c] === 3;
   return false;
 }
 
 function isGoalReached() {
-  return gridState[robot.r][robot.c] === 3 && collectedGems >= totalGems;
+  return !robot.flying && gridState[robot.r][robot.c] === 3 && collectedGems >= totalGems;
 }
 
 function showWaitBubble() {
@@ -521,11 +583,14 @@ function showWaitBubble() {
 }
 
 function validateJump(d) {
+  if (robot.flying) {
+    return { ok: false, message: t('msg_jump_flying') };
+  }
   if (!jumpUnlocked) {
     return { ok: false, message: t('msg_jump_locked') };
   }
   const cur = gridState[robot.r][robot.c];
-  if (cur === 12 || cur === 13 || cur === 14) {
+  if (cur === 12 || cur === 13 || cur === 14 || cur === 18 || cur === 19 || cur === 20) {
     return { ok: false, message: t('msg_jump_rot_from') };
   }
   const mr = robot.r + d.dr, mc = robot.c + d.dc;
@@ -539,6 +604,7 @@ function validateJump(d) {
   if (mid === 12 || mid === 13) return { ok: false, message: t('msg_jump_bridge') };
   if (mid === 14) return { ok: false, message: t('msg_jump_spinner') };
   if (mid === 15 || mid === 16) return { ok: false, message: t('msg_jump_ilaser') };
+  if (mid === 18 || mid === 19 || mid === 20) return { ok: false, message: t('msg_jump_water_only') };
   if (mid !== 2) return { ok: false, message: t('msg_jump_water_only') };
 
   const jr = robot.r + d.dr * 2, jc = robot.c + d.dc * 2;
@@ -546,7 +612,7 @@ function validateJump(d) {
     return { ok: false, message: t('msg_jump_land_oob') };
   }
   const land = gridState[jr][jc];
-  if (land === 12 || land === 13 || land === 14) {
+  if (land === 12 || land === 13 || land === 14 || land === 18 || land === 19 || land === 20) {
     return { ok: false, message: t('msg_jump_rot_land') };
   }
   if (isCellBlocked(jr, jc, robot.dir)) {
@@ -557,6 +623,22 @@ function validateJump(d) {
 
 function handleStepOnTile(prevR, prevC) {
   recordTrailPoint(robot.r, robot.c);
+
+  if (robot.flying) {
+    const fTile = gridState[robot.r][robot.c];
+    if (fTile === 4) {
+      gridState[robot.r][robot.c] = 0;
+      collectedGems++;
+      playSound('gem');
+      if (typeof trigger3DEffect === 'function') trigger3DEffect('gem', robot.r, robot.c);
+    }
+    tickCount++;
+    stepCount++;
+    opsCount++;
+    renderGrid();
+    updateStatusHUD();
+    return { status: 'ok' };
+  }
 
   if ((prevR !== robot.r || prevC !== robot.c) && gridState[prevR][prevC] === 11) {
     gridState[prevR][prevC] = 2;
@@ -588,6 +670,13 @@ function handleStepOnTile(prevR, prevC) {
     playSound('key');
     if (typeof trigger3DEffect === 'function') trigger3DEffect('boots', robot.r, robot.c);
     showFeedback(t('msg_got_boots'), 'ok');
+  }
+  if (tile === 21) {
+    gridState[robot.r][robot.c] = 0;
+    jetpackUnlocked = true;
+    playSound('portal');
+    if (typeof trigger3DEffect === 'function') trigger3DEffect('jetpack', robot.r, robot.c);
+    showFeedback(t('msg_got_jetpack'), 'ok');
   }
 
   if (tile === 10) {
@@ -723,10 +812,12 @@ function executeSingleBlock(block) {
 
       const inBounds = cnr >= 0 && cnr < gridState.length && cnc >= 0 && cnc < gridState[0].length;
       const frontTile = inBounds ? gridState[cnr][cnc] : -1;
-      const isTimedFront = frontTile === 12 || frontTile === 13 || frontTile === 15 || frontTile === 16;
-      const isOnSpinner = gridState[robot.r][robot.c] === 14;
+      const curTile = gridState[robot.r][robot.c];
+      const isTimedFront = frontTile === 12 || frontTile === 13 || frontTile === 15 || frontTile === 16 || frontTile === 18 || frontTile === 19 || frontTile === 20;
+      const isOnSpinner = !robot.flying && curTile === 14;
+      const isOnElevator = !robot.flying && isElevatorTile(curTile) && frontTile !== -1 && frontTile !== 1 && frontTile !== 2;
 
-      if (!isTimedFront && !isOnSpinner) break;
+      if (!isTimedFront && !isOnSpinner && !isOnElevator) break;
 
       waited++;
       tickCount++;
@@ -763,8 +854,35 @@ function executeSingleBlock(block) {
     return handleStepOnTile(prevR, prevC);
   }
 
+  if (block.type === 'fly_toggle') {
+    if (!robot.flying) {
+      if (!jetpackUnlocked) {
+        return { status: 'error', message: t('msg_fly_locked') };
+      }
+      robot.flying = true;
+      playSound('portal');
+      if (typeof trigger3DEffect === 'function') trigger3DEffect('takeoff', robot.r, robot.c);
+      showFeedback(t('msg_fly_on'), 'ok');
+    } else {
+      if (gridState[robot.r][robot.c] !== 22) {
+        return { status: 'error', message: t('msg_land_pad_only') };
+      }
+      robot.flying = false;
+      playSound('key');
+      if (typeof trigger3DEffect === 'function') trigger3DEffect('land', robot.r, robot.c);
+      showFeedback(t('msg_fly_off'), 'ok');
+    }
+    tickCount++;
+    stepCount++;
+    opsCount++;
+    renderGrid();
+    updateStatusHUD();
+    if (isGoalReached()) return { status: 'win' };
+    return { status: 'ok' };
+  }
+
   if (block.type === 'toggle_switch') {
-    if (gridState[robot.r][robot.c] === 5) {
+    if (!robot.flying && gridState[robot.r][robot.c] === 5) {
       lasersOff = !lasersOff;
       playSound('key');
       if (typeof trigger3DEffect === 'function') trigger3DEffect('switch', robot.r, robot.c);
@@ -993,6 +1111,9 @@ async function runProgram() {
     stopExecution();
     if (isGoalReached()) {
       handleWin();
+    } else if (robot.flying && gridState[robot.r][robot.c] === 3) {
+      showFeedback(t('msg_land_before_goal'), 'warn');
+      playSound('error');
     } else if (gridState[robot.r][robot.c] === 3 && collectedGems < totalGems) {
       showFeedback(t('msg_missing_gems', { c: collectedGems, t: totalGems }), 'warn');
       playSound('error');
