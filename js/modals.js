@@ -235,6 +235,8 @@ function checkAndAwardBadges() {
     elevator_master: rangeDone(41, 50),
     sky_pilot: rangeDone(51, 60),
     blaster_master: rangeDone(61, 70),
+    tactic_master: rangeDone(71, 80),
+    legend_master: rangeDone(81, 90),
   };
 
   let changed = false;
