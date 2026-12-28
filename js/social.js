@@ -635,10 +635,12 @@ function closeWelcomeScreen() {
 function shouldShowWelcomeOnStart() {
   try {
     if (window.location.hash && window.location.hash.startsWith('#share=')) return false;
+    if (activeUsername) return false;
+    if (typeof isCloudSignedIn === 'function' && isCloudSignedIn()) return false;
     if (typeof getSessionCookie === 'function') {
       if (getSessionCookie(WELCOME_SHOWN_SESSION_KEY) === '1') return false;
       const ckUser = getSessionCookie('rc_active_session');
-      if (ckUser === 'cloud' || ckUser === 'guest' || (ckUser && ckUser === activeUsername)) return false;
+      if (ckUser === 'cloud' || ckUser === 'guest' || (ckUser && ckUser === activeUsername) || !!ckUser) return false;
     }
     if (window.sessionStorage && window.sessionStorage.getItem(WELCOME_SHOWN_SESSION_KEY) === '1') return false;
     return true;
