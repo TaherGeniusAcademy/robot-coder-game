@@ -69,16 +69,17 @@ function syncFloatingBoardRunBtn() {
   }
 }
 
-function resizeLiveBoardCanvas(explicitSide = null, forceNow = false) {
+function resizeLiveBoardCanvas(explicitW = null, explicitH = null, forceNow = false) {
   const doResize = () => {
     floatBoardState.rafId = null;
     const board = floatBoardState.boardEl || document.getElementById('board-container');
     const wrap3d = floatBoardState.wrap3dEl || document.getElementById('board-3d-wrap');
-    if (explicitSide && board) {
-      board.style.width = `${explicitSide}px`;
-      board.style.height = `${explicitSide}px`;
-      board.style.maxWidth = `${explicitSide}px`;
-      board.style.maxHeight = `${explicitSide}px`;
+    if (explicitW && explicitH && board) {
+      board.style.width = `${explicitW}px`;
+      board.style.height = `${explicitH}px`;
+      board.style.maxWidth = 'none';
+      board.style.maxHeight = 'none';
+      board.style.aspectRatio = 'auto';
     }
     if (wrap3d && floatBoardState.pipWindow) {
       wrap3d.style.position = 'absolute';
@@ -90,10 +91,10 @@ function resizeLiveBoardCanvas(explicitSide = null, forceNow = false) {
     if (grid && grid.length > 0 && typeof positionRobotSprite === 'function') {
       positionRobotSprite(grid.length, grid[0].length);
     }
-    // في حالة وجود اللوحة داخل نافذة Document PiP نحدّث Renderer مباشرة مع updateStyle = true
+    // في حالة وجود اللوحة داخل نافذة Document PiP نحدّث Renderer مباشرة لملء كامل النافذة
     if (floatBoardState.pipWindow && wrap3d && typeof r3d !== 'undefined' && r3d.available && r3d.renderer && r3d.camera) {
-      const w = Math.max(150, Math.floor(explicitSide || wrap3d.clientWidth || board.clientWidth || 280));
-      const h = Math.max(150, Math.floor(explicitSide || wrap3d.clientHeight || board.clientHeight || 280));
+      const w = Math.max(150, Math.floor(explicitW || wrap3d.clientWidth || board.clientWidth || 400));
+      const h = Math.max(150, Math.floor(explicitH || wrap3d.clientHeight || board.clientHeight || 400));
       r3d.canvasW = w;
       r3d.canvasH = h;
       r3d.camera.aspect = w / h;
@@ -206,7 +207,7 @@ function initFloatingBoardControls() {
     } else {
       positionFloatingShellDefault();
     }
-    resizeLiveBoardCanvas(width - 12);
+    resizeLiveBoardCanvas(width - 12, width - 12);
   });
 }
 
@@ -238,9 +239,17 @@ function openFloatingMiniBoard() {
       floatBoardState.placeholder = ph;
     }
     const curRect = board.getBoundingClientRect();
-    const keepH = Math.max(220, Math.round(curRect.height || 320));
+    const keepH = Math.max(240, Math.round(curRect.height || 340));
     floatBoardState.placeholder.style.height = `${keepH}px`;
-    floatBoardState.placeholder.innerHTML = `<span class="text-2xl">📌</span><span>${escapeHtml(t('float_board_btn'))}</span><span class="px-2.5 py-1 rounded-full bg-indigo-600 text-white text-[10px]">${escapeHtml(t('float_restore_btn'))}</span>`;
+    floatBoardState.placeholder.innerHTML = `
+      <div class="flex flex-col items-center justify-center gap-2.5 px-4 text-center">
+        <div class="w-24 h-24 sm:w-28 sm:h-28 rounded-3xl bg-white p-2.5 shadow-lg border border-indigo-200/80 flex items-center justify-center">
+          <img src="assets/genius-academy-logo.png" alt="Genius Academy" class="w-full h-full object-contain drop-shadow-sm" />
+        </div>
+        <div class="text-sm font-black tracking-tight opacity-90">Genius Academy</div>
+        <div class="text-[11px] font-bold opacity-70">${escapeHtml(t('float_board_btn'))}</div>
+        <span class="mt-0.5 px-3.5 py-1.5 rounded-full bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-black shadow-sm transition">↩ ${escapeHtml(t('float_restore_btn'))}</span>
+      </div>`;
 
     floatBoardState.homeParent = board.parentNode;
     if (floatBoardState.homeParent) {
@@ -255,8 +264,12 @@ function openFloatingMiniBoard() {
 
   positionFloatingShellDefault();
   syncFloatBoardToggleUI();
-  resizeLiveBoardCanvas(getFloatBoardSize() - 12);
-  setTimeout(() => resizeLiveBoardCanvas(getFloatBoardSize() - 12), 120);
+  const sideInit = getFloatBoardSize() - 12;
+  resizeLiveBoardCanvas(sideInit, sideInit, true);
+  setTimeout(() => {
+    const s = getFloatBoardSize() - 12;
+    resizeLiveBoardCanvas(s, s, true);
+  }, 120);
   playSound('click');
 }
 
@@ -274,6 +287,7 @@ function closeFloatingMiniBoard() {
     board.style.height = '';
     board.style.maxWidth = '';
     board.style.maxHeight = '';
+    board.style.aspectRatio = '';
     if (floatBoardState.wrap3dEl) {
       floatBoardState.wrap3dEl.style.position = '';
       floatBoardState.wrap3dEl.style.inset = '';
@@ -293,8 +307,8 @@ function closeFloatingMiniBoard() {
   if (shell) shell.classList.add('hidden');
   floatBoardState.floating = false;
   syncFloatBoardToggleUI();
-  resizeLiveBoardCanvas(null);
-  setTimeout(() => resizeLiveBoardCanvas(null), 100);
+  resizeLiveBoardCanvas(null, null, true);
+  setTimeout(() => resizeLiveBoardCanvas(null, null, true), 100);
 }
 
 function restoreFloatingMiniBoard(scrollToBoard = true) {
@@ -320,8 +334,8 @@ async function openDocumentPipBoard() {
   if (!board) return;
 
   try {
-    const pipW = 300;
-    const pipH = 344;
+    const pipW = 440;
+    const pipH = 480;
     const pipWin = await window.documentPictureInPicture.requestWindow({ width: pipW, height: pipH });
     floatBoardState.pipWindow = pipWin;
 
@@ -355,7 +369,7 @@ async function openDocumentPipBoard() {
       .pip-btn { border: 0; border-radius: 9px; padding: 5px 12px; font-size: 12px; font-weight: 800; cursor: pointer; color: #fff; background: #4f46e5; white-space: nowrap; }
       .pip-btn.run { background: #059669; }
       .pip-stage { flex: 1; min-height: 0; width: 100%; display: flex; align-items: center; justify-content: center; overflow: hidden; }
-      #board-container { position: relative !important; margin: 0 auto !important; overflow: hidden !important; flex-shrink: 0; border-radius: 16px !important; box-sizing: border-box !important; }
+      #board-container { position: relative !important; margin: 0 !important; overflow: hidden !important; flex-shrink: 0; border-radius: 16px !important; box-sizing: border-box !important; max-width: none !important; max-height: none !important; }
       #board-3d-wrap { position: absolute !important; inset: 0 !important; width: 100% !important; height: 100% !important; }
       #board-3d-wrap canvas { display: block !important; width: 100% !important; height: 100% !important; }
     `;
@@ -388,10 +402,17 @@ async function openDocumentPipBoard() {
     if (shell) shell.classList.add('hidden');
 
     const fitPip = () => {
-      const availW = Math.max(160, stage.clientWidth || (pipWin.innerWidth - 16));
-      const availH = Math.max(160, stage.clientHeight || (pipWin.innerHeight - 58));
-      const side = Math.floor(Math.min(availW, availH) - 2);
-      resizeLiveBoardCanvas(side, true);
+      const availW = Math.max(180, Math.floor(stage.clientWidth || (pipWin.innerWidth - 16)));
+      const availH = Math.max(180, Math.floor(stage.clientHeight || (pipWin.innerHeight - 58)));
+      const is3DNow = typeof viewMode3D !== 'undefined' && viewMode3D && typeof r3d !== 'undefined' && r3d.available;
+      if (is3DNow) {
+        // في الوضع ثلاثي الأبعاد تملأ الساحة كامل عرض وارتفاع النافذة المستقلة بدون حواف فارغة!
+        resizeLiveBoardCanvas(availW, availH, true);
+      } else {
+        // في الوضع ثنائي الأبعاد نحافظ على أكبر مربّع متناسب 1:1
+        const side = Math.floor(Math.min(availW, availH));
+        resizeLiveBoardCanvas(side, side, true);
+      }
     };
     fitPip();
     requestAnimationFrame(fitPip);
@@ -422,9 +443,11 @@ async function openDocumentPipBoard() {
       if (floatBoardState.floating && host && board) {
         host.appendChild(board);
         board.style.maxHeight = '';
+        board.style.aspectRatio = '';
         if (shell) shell.classList.remove('hidden');
         positionFloatingShellDefault();
-        resizeLiveBoardCanvas(getFloatBoardSize() - 12, true);
+        const sBack = getFloatBoardSize() - 12;
+        resizeLiveBoardCanvas(sBack, sBack, true);
       } else {
         closeFloatingMiniBoard();
       }
