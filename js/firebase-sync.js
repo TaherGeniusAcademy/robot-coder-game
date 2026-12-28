@@ -104,6 +104,21 @@ function initFirebaseSync() {
       const nextUid = user ? user.uid : null;
       fbUser = user || null;
       if (fbUser) {
+        // تثبيت جلسة Cookie فوراً لتفادي ظهور نافذة الدخول/الحساب عند تحديث الصفحة
+        if (typeof setSessionCookie === 'function') {
+          setSessionCookie('rc_active_session', 'cloud');
+          if (typeof WELCOME_SHOWN_SESSION_KEY !== 'undefined') setSessionCookie(WELCOME_SHOWN_SESSION_KEY, '1');
+        }
+        // إغلاق أي نافذة دخول أو حساب مفتوحة تلقائياً عند استعادة الجلسة السحابية
+        const wScr = document.getElementById('welcome-screen');
+        if (wScr && !wScr.classList.contains('hidden')) {
+          wScr.classList.add('hidden');
+          document.body.style.overflow = '';
+        }
+        const aMod = document.getElementById('account-modal');
+        if (aMod && !aMod.classList.contains('hidden')) {
+          aMod.classList.add('hidden');
+        }
         if (nextUid !== fbPrevUid) {
           fbPrevUid = nextUid;
           updateCloudStatusBadge('syncing');
@@ -294,6 +309,15 @@ async function pullAndMergeCloudUserData(user) {
     if (typeof setSessionCookie === 'function') {
       setSessionCookie('rc_active_session', 'cloud');
       if (typeof WELCOME_SHOWN_SESSION_KEY !== 'undefined') setSessionCookie(WELCOME_SHOWN_SESSION_KEY, '1');
+    }
+    const wScr2 = document.getElementById('welcome-screen');
+    if (wScr2 && !wScr2.classList.contains('hidden')) {
+      wScr2.classList.add('hidden');
+      document.body.style.overflow = '';
+    }
+    const aMod2 = document.getElementById('account-modal');
+    if (aMod2 && !aMod2.classList.contains('hidden')) {
+      aMod2.classList.add('hidden');
     }
     if (typeof refreshAppAfterAccountChange === 'function') {
       refreshAppAfterAccountChange(targetIdx);
