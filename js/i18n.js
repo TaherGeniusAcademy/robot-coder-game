@@ -3,13 +3,13 @@
  * تبديل فوري للواجهة، الاتجاه RTL/LTR، اللبنات، العوالم، الأوسمة، والمراحل.
  *****************************************************************/
 let currentLang = safeGetStorage('robot_coder_v4_lang', 'ar');
-if (!['ar', 'fr', 'en', 'zh', 'ja', 'tr'].includes(currentLang)) currentLang = 'ar';
+if (!['ar', 'en', 'fr', 'de', 'ja', 'zh', 'tr'].includes(currentLang)) currentLang = 'ar';
 
 const I18N_UI = {
   ar: {
-    doc_title: 'مغامرة الروبوت المبرمج — 70 مرحلة',
+    doc_title: 'مغامرة الروبوت المبرمج — 90 مرحلة',
     app_title: 'مغامرة الروبوت المبرمج',
-    app_subtitle: '70 مرحلة • 11 عالماً • F1/F2 • Python حي • مصاعد • طيران • 3D',
+    app_subtitle: '90 مرحلة • 13 عالماً • F1/F2 • Python حي • مصاعد • طيران • 3D',
     mode_play: 'اللعب',
     mode_editor: 'صمّم مرحلتك',
     mode_editor_short: 'محرر',
@@ -136,7 +136,7 @@ const I18N_UI = {
     win_replay: '🔄 تحسين الحل',
     win_next: 'المرحلة التالية ⬅️',
     win_back_editor: '🛠️ العودة للمحرر',
-    win_all_done: '👑 أتممت الـ 70 مرحلة!',
+    win_all_done: '👑 أتممت الـ 90 مرحلة!',
     win_dual: '👑 إتقان مزدوج! حققت أقصر كود (≤ {par} لبنات) وأقل عمليات تنفيذ (≤ {opt} عمليات) ⚡!',
     win_fast: '⚡ أسرع تنفيذ (3 نجوم)! نفّذت بأقل عدد عمليات ({ops}). للإتقان المزدوج قلّص الكود إلى ≤ {par} لبنات.',
     win_par: '🏆 أقصر كود (3 نجوم)! استخدمت ≤ {par} لبنات. لتحقيق شارة الكفاءة ⚡ نفّذ بـ ≤ {opt} عمليات (حالياً {ops}).',
@@ -150,8 +150,8 @@ const I18N_UI = {
     win_stat_rule: 'التقييم المزدوج (3 نجوم): أقصر كود (≤ {par} لبنات) <strong>أو</strong> أسرع تنفيذ (≤ {opt} عمليات) — مستقلان عن بعضهما',
     win_autosaved: '💾 تم الحفظ التلقائي{who} — يمكنك أيضاً تصدير ملف .TBOT من الشريط العلوي.',
 
-    map_title: '🗺️ خريطة العوالم العشرة (70 مرحلة)',
-    map_sub: 'جميع المراحل مفتوحة للتجربة مباشرة — اجمع 210 نجمة!',
+    map_title: '🗺️ خريطة العوالم العشرة (90 مرحلة)',
+    map_sub: 'جميع المراحل مفتوحة للتجربة مباشرة — اجمع 270 نجمة!',
     map_saved: '💾 محفوظ',
     map_blocks_par: '🧩 ≤ {par} لبنات',
 
@@ -270,7 +270,7 @@ const I18N_UI = {
     guide_c2_t: 'تتبّع المسار وكود Python الحي',
     guide_c2_d: 'شغّل البرنامج (Space) أو خطوة بخطوة (S)، وافتح زر </> حي لرؤية سطر Python يتظلل لحظياً مع أثر خطوات الروبوت.',
     guide_c3_t: 'تلميحات متدرجة و3 نجوم (⭐⭐⭐)',
-    guide_c3_d: 'استخدم نظام التلميح من 3 مستويات لتتعلم تدريجياً دون كشف الحل مباشرة، وحقق أقصر كود أو أسرع تنفيذ لجمع 210 نجمة!',
+    guide_c3_d: 'استخدم نظام التلميح من 3 مستويات لتتعلم تدريجياً دون كشف الحل مباشرة، وحقق أقصر كود أو أسرع تنفيذ لجمع 270 نجمة!',
     guide_legend_title: '🗺️ رموز وعناصر ساحة اللعب',
     lg_1_t: 'الهدف والجواهر',
     lg_1_d: 'اجمع كل الجواهر الموجودة في المرحلة ثم صل إلى العلم.',
@@ -368,8 +368,8 @@ const I18N_UI = {
     header_share: 'مشاركة',
     welcome_badge: '🎓 إنتاج أكاديمية العبقري Genius Academy',
     welcome_title: 'مغامرة الروبوت المبرمج',
-    welcome_desc: 'لعبة ألغاز تعليمية ثلاثية الأبعاد لتعلّم الخوارزميات والتفكير المنطقي باللبنات البرمجية. 11 عالماً و70 مرحلة مع ترجمة Python الحية وحفظ تلقائي مستقل لعدة مستخدمين على نفس الحاسوب!',
-    welcome_f1: '70 مرحلة • 11 عالماً',
+    welcome_desc: 'لعبة ألغاز تعليمية ثلاثية الأبعاد لتعلّم الخوارزميات والتفكير المنطقي باللبنات البرمجية. 13 عالماً و90 مرحلة مع ترجمة Python الحية وحفظ تلقائي مستقل لعدة مستخدمين على نفس الحاسوب!',
+    welcome_f1: '90 مرحلة • 13 عالماً',
     welcome_f2: 'عرض 3D احترافي / 2D',
     welcome_f3: 'Python حي + محرر مراحل',
     welcome_f4: 'حسابات متعددة محلياً',
@@ -386,7 +386,7 @@ const I18N_UI = {
     share_copy_txt: 'نسخ نص المشاركة',
     share_native: 'مشاركة مباشرة',
     share_fb: 'مشاركة على Facebook',
-    share_text_tpl: '🤖 إنجازي في لعبة «مغامرة الروبوت المبرمج» (Genius Academy):\n🏁 المرحلة التي وصلت إليها: {reached}/70\n⭐ النجوم: {stars}/210\n⚡ شارات الكفاءة: {fast}/70\n🏅 الأوسمة: {badges}/15\n🧠 مستوى التفكير: {tier} ({score}/100)\n{summary}',
+    share_text_tpl: '🤖 إنجازي في لعبة «مغامرة الروبوت المبرمج» (Genius Academy):\n🏁 المرحلة التي وصلت إليها: {reached}/90\n⭐ النجوم: {stars}/270\n⚡ شارات الكفاءة: {fast}/90\n🏅 الأوسمة: {badges}/17\n🧠 مستوى التفكير: {tier} ({score}/100)\n{summary}',
     think_title: '🧠 تقييم مستوى التفكير الخوارزمي',
     think_score_lbl: 'الدرجة الكلية',
     think_p_prog: 'التقدّم والاستمرارية',
@@ -476,13 +476,23 @@ const I18N_UI = {
     sk_weapon: 'السلاح والتصويب',
     lg_11_t: 'سلاح الليزر والروبوتات المعادية',
     lg_11_d: 'التقط السلاح ثم أطلق الليزر لتدمير الروبوتات والدرونات التي تسد طريقك نحو الهدف!',
+    menu_btn: 'القائمة',
+    menu_title: 'قائمة اللعبة الشاملة',
+    menu_sec_nav: 'التنقل والأوضاع',
+    menu_sec_learn: 'التعلّم والبرمجة',
+    menu_sec_shop: 'المتجر والمكافآت',
+    menu_sec_cam: 'العرض ثلاثي الأبعاد والكاميرا',
+    menu_sec_prefs: 'المظهر، اللغة والصوت',
+    menu_sec_acc: 'الحساب والتقدم',
+    menu_sec_help: 'الدليل والمطور',
+    hint_t2_master: 'اجمع بين التكرار والشروط («أمامي روبوت عدو»)، التوقيت، المصعد، والطيران لحل اللغز بذكاء!',
     dev_fb: 'زيارة صفحة Facebook',
   },
 
   fr: {
-    doc_title: 'Aventure du Robot Programmeur — 70 niveaux',
+    doc_title: 'Aventure du Robot Programmeur — 90 niveaux',
     app_title: 'Robot Programmeur',
-    app_subtitle: '70 niveaux • 11 mondes • F1/F2 • Python • Ascenseurs • Vol • 3D',
+    app_subtitle: '90 niveaux • 13 mondes • F1/F2 • Python • Ascenseurs • Vol • 3D',
     mode_play: 'Jouer',
     mode_editor: 'Éditeur',
     mode_editor_short: 'Édit.',
@@ -609,7 +619,7 @@ const I18N_UI = {
     win_replay: '🔄 Optimiser',
     win_next: 'Niveau suivant ➡️',
     win_back_editor: '🛠️ Retour éditeur',
-    win_all_done: '👑 70 niveaux réussis !',
+    win_all_done: '👑 90 niveaux réussis !',
     win_dual: '👑 Maîtrise double ! Code le plus court (≤ {par} blocs) ET exécution optimale (≤ {opt} ops) ⚡ !',
     win_fast: '⚡ Exécution optimale (3 étoiles) ! ({ops} ops). Réduis à ≤ {par} blocs pour la maîtrise double.',
     win_par: '🏆 Code le plus court (3 étoiles) ! (≤ {par} blocs). Pour ⚡, exécute en ≤ {opt} ops (actuellement {ops}).',
@@ -623,8 +633,8 @@ const I18N_UI = {
     win_stat_rule: 'Double défi (3 étoiles) : code le plus court (≤ {par} blocs) <strong>OU</strong> exécution la plus rapide (≤ {opt} ops)',
     win_autosaved: '💾 Sauvegarde automatique{who} — vous pouvez aussi exporter un fichier .TBOT.',
 
-    map_title: '🗺️ Carte des 11 mondes (70 niveaux)',
-    map_sub: 'Tous les niveaux sont accessibles librement — récolte 210 étoiles !',
+    map_title: '🗺️ Carte des 13 mondes (90 niveaux)',
+    map_sub: 'Tous les niveaux sont accessibles librement — récolte 270 étoiles !',
     map_saved: '💾 Sauvé',
     map_blocks_par: '🧩 ≤ {par} blocs',
 
@@ -743,7 +753,7 @@ const I18N_UI = {
     guide_c2_t: 'Trajectoire et Python en direct',
     guide_c2_d: 'Lancez (Space) ou pas à pas (S), et ouvrez </> live pour suivre le code Python surligné.',
     guide_c3_t: 'Indices progressifs et 3 étoiles',
-    guide_c3_d: '3 niveaux d’indices pour apprendre sans révéler la réponse, et un double défi pour 210 étoiles !',
+    guide_c3_d: '3 niveaux d’indices pour apprendre sans révéler la réponse, et un double défi pour 270 étoiles !',
     guide_legend_title: '🗺️ Légende des éléments du plateau',
     lg_1_t: 'Objectif et gemmes',
     lg_1_d: 'Récoltez toutes les gemmes du niveau puis rejoignez le drapeau.',
@@ -841,8 +851,8 @@ const I18N_UI = {
     header_share: 'Partager',
     welcome_badge: '🎓 Présenté par Genius Academy',
     welcome_title: 'Aventure du Robot Programmeur',
-    welcome_desc: 'Un jeu éducatif 3D pour apprendre les algorithmes et la logique par blocs visuels. 11 mondes, 70 niveaux, Python en direct et comptes locaux multi-utilisateurs sur le même ordinateur !',
-    welcome_f1: '70 niveaux • 11 mondes',
+    welcome_desc: 'Un jeu éducatif 3D pour apprendre les algorithmes et la logique par blocs visuels. 13 mondes, 90 niveaux, Python en direct et comptes locaux multi-utilisateurs sur le même ordinateur !',
+    welcome_f1: '90 niveaux • 13 mondes',
     welcome_f2: 'Vue 3D Pro / 2D',
     welcome_f3: 'Python live + Éditeur',
     welcome_f4: 'Multi-utilisateurs local',
@@ -859,7 +869,7 @@ const I18N_UI = {
     share_copy_txt: 'Copier le texte',
     share_native: 'Partager',
     share_fb: 'Facebook',
-    share_text_tpl: '🤖 Mon score sur « Robot Programmeur » (Genius Academy) :\n🏁 Niveau atteint : {reached}/70\n⭐ Étoiles : {stars}/210\n⚡ Badges d’efficacité : {fast}/70\n🏅 Badges : {badges}/15\n🧠 Niveau de pensée : {tier} ({score}/100)\n{summary}',
+    share_text_tpl: '🤖 Mon score sur « Robot Programmeur » (Genius Academy) :\n🏁 Niveau atteint : {reached}/90\n⭐ Étoiles : {stars}/270\n⚡ Badges d’efficacité : {fast}/90\n🏅 Badges : {badges}/17\n🧠 Niveau de pensée : {tier} ({score}/100)\n{summary}',
     think_title: '🧠 Évaluation de la pensée algorithmique',
     think_score_lbl: 'Score global',
     think_p_prog: 'Progression',
@@ -949,13 +959,23 @@ const I18N_UI = {
     sk_weapon: 'Laser & Tir',
     lg_11_t: 'Laser et Robots Ennemis',
     lg_11_d: 'Ramasse l’arme et tire pour détruire les robots et drones qui bloquent le chemin !',
+    menu_btn: 'Menu',
+    menu_title: 'Menu complet du jeu',
+    menu_sec_nav: 'Navigation & Modes',
+    menu_sec_learn: 'Apprentissage & Code',
+    menu_sec_shop: 'Boutique & Récompenses',
+    menu_sec_cam: '3D & Caméra',
+    menu_sec_prefs: 'Thème, Langue & Audio',
+    menu_sec_acc: 'Compte & Progression',
+    menu_sec_help: 'Aide & À propos',
+    hint_t2_master: 'Combine boucles, conditions (« Ennemi devant »), timing et blaster !',
     dev_fb: 'Visiter la page Facebook',
   },
 
   en: {
-    doc_title: 'Programmer Robot Adventure — 70 Levels',
+    doc_title: 'Programmer Robot Adventure — 90 Levels',
     app_title: 'Programmer Robot',
-    app_subtitle: '70 levels • 11 worlds • F1/F2 • Live Python • Elevators • Flight • 3D',
+    app_subtitle: '90 levels • 13 worlds • F1/F2 • Live Python • Elevators • Flight • 3D',
     mode_play: 'Play',
     mode_editor: 'Level Editor',
     mode_editor_short: 'Editor',
@@ -1082,7 +1102,7 @@ const I18N_UI = {
     win_replay: '🔄 Optimize',
     win_next: 'Next Level ➡️',
     win_back_editor: '🛠️ Back to Editor',
-    win_all_done: '👑 All 70 levels cleared!',
+    win_all_done: '👑 All 90 levels cleared!',
     win_dual: '👑 Dual Mastery! Shortest code (≤ {par} blocks) AND optimal execution (≤ {opt} ops) ⚡!',
     win_fast: '⚡ Optimal execution (3 stars)! ({ops} ops). Shrink code to ≤ {par} blocks for dual mastery.',
     win_par: '🏆 Shortest code (3 stars)! (≤ {par} blocks). For ⚡, run in ≤ {opt} ops (currently {ops}).',
@@ -1096,8 +1116,8 @@ const I18N_UI = {
     win_stat_rule: 'Dual challenge (3 stars): shortest code (≤ {par} blocks) <strong>OR</strong> fastest execution (≤ {opt} ops)',
     win_autosaved: '💾 Auto-saved{who} — you can also export a .TBOT backup file.',
 
-    map_title: '🗺️ Ten Worlds Map (70 Levels)',
-    map_sub: 'All levels are unlocked to try right away — collect 210 stars!',
+    map_title: '🗺️ Ten Worlds Map (90 Levels)',
+    map_sub: 'All levels are unlocked to try right away — collect 270 stars!',
     map_saved: '💾 Saved',
     map_blocks_par: '🧩 ≤ {par} blocks',
 
@@ -1314,8 +1334,8 @@ const I18N_UI = {
     header_share: 'Share',
     welcome_badge: '🎓 Presented by Genius Academy',
     welcome_title: 'Programmer Robot Adventure',
-    welcome_desc: 'A 3D educational puzzle game teaching algorithms and logical thinking through visual blocks. 11 worlds, 70 levels, live Python translation, and multi-user local accounts on the same PC!',
-    welcome_f1: '70 Levels • 11 Worlds',
+    welcome_desc: 'A 3D educational puzzle game teaching algorithms and logical thinking through visual blocks. 13 worlds, 90 levels, live Python translation, and multi-user local accounts on the same PC!',
+    welcome_f1: '90 Levels • 13 Worlds',
     welcome_f2: 'Pro 3D / 2D View',
     welcome_f3: 'Live Python + Editor',
     welcome_f4: 'Multi-User Local Saves',
@@ -1332,7 +1352,7 @@ const I18N_UI = {
     share_copy_txt: 'Copy Share Text',
     share_native: 'Share',
     share_fb: 'Share on Facebook',
-    share_text_tpl: '🤖 My progress in Programmer Robot Adventure (Genius Academy):\n🏁 Level Reached: {reached}/70\n⭐ Stars: {stars}/210\n⚡ Efficiency Badges: {fast}/70\n🏅 Achievement Badges: {badges}/15\n🧠 Thinking Level: {tier} ({score}/100)\n{summary}',
+    share_text_tpl: '🤖 My progress in Programmer Robot Adventure (Genius Academy):\n🏁 Level Reached: {reached}/90\n⭐ Stars: {stars}/270\n⚡ Efficiency Badges: {fast}/90\n🏅 Achievement Badges: {badges}/17\n🧠 Thinking Level: {tier} ({score}/100)\n{summary}',
     think_title: '🧠 Algorithmic Thinking Evaluation',
     think_score_lbl: 'Overall Score',
     think_p_prog: 'Progression',
@@ -1422,6 +1442,16 @@ const I18N_UI = {
     sk_weapon: 'Blaster Combat',
     lg_11_t: 'Blaster & Enemy Robots',
     lg_11_d: 'Pick up the blaster to shoot down enemy robots and patrol drones blocking your path!',
+    menu_btn: 'Menu',
+    menu_title: 'All-in-One Game Menu',
+    menu_sec_nav: 'Navigation & Modes',
+    menu_sec_learn: 'Learning & Code',
+    menu_sec_shop: 'Shop & Rewards',
+    menu_sec_cam: '3D View & Camera',
+    menu_sec_prefs: 'Theme, Language & Audio',
+    menu_sec_acc: 'Account & Progress',
+    menu_sec_help: 'Help & Credits',
+    hint_t2_master: 'Combine loops, Enemy-Ahead checks, timing, elevators, flight & blaster!',
     dev_fb: 'Visit Facebook Page',
   },
 };
@@ -1439,6 +1469,8 @@ const I18N_WORLDS = {
     9: 'Monde 9 : Ascenseurs et plateformes',
     10: 'Monde 10 : Vol et Jetpack',
     11: 'Monde 11 : Laser et Robots',
+    12: 'Monde 12 : Arène tactique (Mix)',
+    13: 'Monde 13 : Sommet des Légendes 👑',
   },
   en: {
     1: 'World 1: Movement Basics',
@@ -1452,6 +1484,8 @@ const I18N_WORLDS = {
     9: 'World 9: Elevators & High Decks',
     10: 'World 10: Jetpack Flight & Helipads',
     11: 'World 11: Blaster & Enemy Bots',
+    12: 'World 12: Tactical Arena (Mix)',
+    13: 'World 13: Legends Summit 👑',
   },
 };
 
@@ -1472,6 +1506,8 @@ const I18N_BADGES = {
     elevator_master: ['Ingénieur ascenseurs', 'Terminez tout le Monde 9 (41–50).'],
     sky_pilot: ['Pilote du ciel', 'Terminez tout le Monde 10 (51–60).'],
     blaster_master: ['Tireur d’élite', 'Terminez tout le Monde 11 (61–70).'],
+    tactic_master: ['Chef tactique', 'Terminez le Monde 12 (71–80).'],
+    legend_master: ['Légende Genius', 'Terminez le Monde 13 (81–90).'],
   },
   en: {
     first_win: ['Rising Coder', 'Complete your first level.'],
@@ -1489,6 +1525,8 @@ const I18N_BADGES = {
     elevator_master: ['Elevator Engineer', 'Clear all of World 9 (41–50).'],
     sky_pilot: ['Sky Pilot', 'Clear all of World 10 (51–60).'],
     blaster_master: ['Robot Sharpshooter', 'Clear all of World 11 (61–70).'],
+    tactic_master: ['Tactic Commander', 'Clear all of World 12 (71–80).'],
+    legend_master: ['Academy Legend', 'Clear all of World 13 (81–90).'],
   },
 };
 
@@ -1666,6 +1704,26 @@ const I18N_LEVELS = {
       68: ['Laser et interrupteur ⚡', 'Détruis les robots pour atteindre le bouton et couper le laser.', 'Avance, tire, active le bouton puis descends vers le drapeau.'],
       69: ['Couloir intelligent 🧠', 'Utilise « Répéter jusqu’à la cible » + « Ennemi devant ».', 'Détruis automatiquement chaque ennemi sur le chemin.'],
       70: ['Héros galactique 👑🔫', 'Finale 70 : laser, gardes, portail, gemmes et clé vers la victoire !', 'Combine boucle conditionnelle et tir pour gagner !'],
+      71: ['Glace et Feu ❄️🔫', 'Élimine les gardes puis glisse vers le drapeau !'],
+      72: ['Pont et Blaster 🌉🔫', 'Détruis le robot et synchronise-toi avec le pont tournant.'],
+      73: ['Laser rythmé 🔴🔫', 'Alterne tirs et attente du laser clignotant.'],
+      74: ['Ascenseur de tir 🛗🔫', 'Prends l’arme, monte l’ascenseur et nettoie le passage.'],
+      75: ['Trio de drones 👾🔫', 'Détruis les drones mobiles sur la route des gemmes !'],
+      76: ['Engrenage précis ⚙️🔫', 'Les roues te tournent vers la cible : tire juste !'],
+      77: ['Pont fissuré 🟫🔫', 'Aucun retour arrière possible — tire avant d’avancer !'],
+      78: ['Portail embuscade 🌀🔫', 'Téléporte-toi derrière les gardes et récupère la clé.'],
+      79: ['Clé, Bouton & Drone 🔘🔑', 'Mix complet : interrupteur, laser, clé, porte et robots !'],
+      80: ['Ciel de feu 🚀🔫', 'Vole par-dessus l’eau et le drone avec ton blaster !'],
+      81: ['Double assaut 🔫🚀', 'Enchaîne jetpack et tirs vers la plateforme H.'],
+      82: ['Forteresse 🛡️⚔️', 'Une seule boucle intelligente conquiert le labyrinthe !'],
+      83: ['Cyclone d’engrenages ⚙️🔫', 'Ascenseur, laser rythmé et tirs de précision.'],
+      84: ['Pont mobile 🌉👾', 'Synchronise pont tournant, laser et drone.'],
+      85: ['Couloir glacé ❄️⚡', 'Active le bouton puis glisse jusqu’à la gemme !'],
+      86: ['Portail dimensionnel 🌀⚔️', 'Trois fronts reliés par téléportation !'],
+      87: ['Atterrissage d’urgence 🛬🔫', 'Atterris sur H, prends l’arme et finis le garde.'],
+      88: ['Bouclier des génies 🛡️👾', 'Ascenseur, pont, laser et drone en ligne droite !'],
+      89: ['Avant-dernière épreuve 💎⚔️', 'Clé, glace, laser rythmé et gardes !'],
+      90: ['Couronne suprême 👑🔥', 'Finale 90 : absolument toutes les mécaniques réunies !'],
   },
   en: {
     1: ['First Step', 'Use "Move forward" to guide the robot to the flag 🏁.'],
@@ -1738,6 +1796,26 @@ const I18N_LEVELS = {
       68: ['Switch & Shield ⚡', 'Blast the bots to reach the switch and disable the laser gate!', 'Clear the top row, hit switch, turn right, blast and finish.'],
       69: ['Smart Corridor 🧠', 'Use Repeat-Until-Goal with the Enemy-Ahead condition!', 'Auto-shoot every bot blocking your path and turn right at walls.'],
       70: ['Galaxy Champion 👑🔫', 'Finale 70: blaster, enemy bots, portal, key, gems & crown!', 'Combine smart shooting loops with portals to win!'],
+      71: ['Ice & Fire ❄️🔫', 'Blast the guards and slide across the ice to the flag!'],
+      72: ['Bridge & Blaster 🌉🔫', 'Clear the guard and sync with the rotating bridge.'],
+      73: ['Timed Laser Duel 🔴🔫', 'Alternate laser timing with smart blaster shots.'],
+      74: ['Elevator Sniper 🛗🔫', 'Ride the lift, clear the guard, and claim the gem!'],
+      75: ['Drone Trio 👾🔫', 'Outsmart patrolling drones along the gem corridor!'],
+      76: ['Spinner Target ⚙️🔫', 'Use gear rotations to line up your shots!'],
+      77: ['Cracked Assault 🟫🔫', 'No turning back — blast every bot ahead!'],
+      78: ['Portal Ambush 🌀🔫', 'Warp behind enemy lines to snatch the golden key!'],
+      79: ['Switch, Key & Drone 🔘🔑', 'Full tactical mix: switch, laser, key, door & bots!'],
+      80: ['Sky of Fire 🚀🔫', 'Grab blaster and jetpack to soar over water and drones!'],
+      81: ['Twin Assault 🔫🚀', 'Combine jetpack flight with mid-air tactics!'],
+      82: ['Iron Fortress 🛡️⚔️', 'One smart conditional loop conquers the whole maze!'],
+      83: ['Gear Cyclone ⚙️🔫', 'Lifts, timed lasers & enemy bots in one lane.'],
+      84: ['Moving Bridge Duel 🌉👾', 'Sync rotating bridges, lasers and patrol drones.'],
+      85: ['Blazing Ice Lane ❄️⚡', 'Hit the switch and skate straight through the gems!'],
+      86: ['Dimensional Gate 🌀⚔️', 'Three tactical fronts linked by a warp portal!'],
+      87: ['Emergency Landing 🛬🔫', 'Land on H, grab the blaster, and clear the guard.'],
+      88: ['Genius Shield 🛡️👾', 'Elevator, bridge, laser, drone & bot in a grand run!'],
+      89: ['Before the Crown 💎⚔️', 'Key, ice, blinking lasers & armored guards!'],
+      90: ['Supreme Coding Crown 👑🔥', 'Grand Finale 90: every single mechanic combined!'],
   },
 };
 
@@ -1813,10 +1891,11 @@ function getEditorToolLabel(id, fallback) {
 
 const LANG_OPTIONS = [
   { code: 'ar', short: 'AR', name: 'العربية', flag: 'dz', emoji: '🇩🇿' },
-  { code: 'fr', short: 'FR', name: 'Français', flag: 'fr', emoji: '🇫🇷' },
   { code: 'en', short: 'EN', name: 'English', flag: 'gb', emoji: '🇬🇧' },
-  { code: 'zh', short: 'ZH', name: '中文', flag: 'cn', emoji: '🇨🇳' },
+  { code: 'fr', short: 'FR', name: 'Français', flag: 'fr', emoji: '🇫🇷' },
+  { code: 'de', short: 'DE', name: 'Deutsch', flag: 'de', emoji: '🇩🇪' },
   { code: 'ja', short: 'JA', name: '日本語', flag: 'jp', emoji: '🇯🇵' },
+  { code: 'zh', short: 'ZH', name: '中文', flag: 'cn', emoji: '🇨🇳' },
   { code: 'tr', short: 'TR', name: 'Türkçe', flag: 'tr', emoji: '🇹🇷' },
 ];
 
@@ -1991,16 +2070,18 @@ function applyTranslationsToDOM() {
   if (typeof renderWelcomeAccountsList === 'function') renderWelcomeAccountsList();
   if (typeof renderLearningModeBar === 'function') renderLearningModeBar();
   if (typeof updateCoinsHeaderUI === 'function') updateCoinsHeaderUI();
+  if (typeof renderMenuDrawerDynamic === 'function') renderMenuDrawerDynamic();
   const shareModal = document.getElementById('share-progress-modal');
   if (shareModal && !shareModal.classList.contains('hidden') && typeof openShareProgressModal === 'function') openShareProgressModal();
   if (typeof refreshLucideIcons === 'function') refreshLucideIcons();
 }
 
 function setLanguage(lang) {
-  if (!['ar', 'fr', 'en', 'zh', 'ja', 'tr'].includes(lang)) return;
+  if (!['ar', 'en', 'fr', 'de', 'ja', 'zh', 'tr'].includes(lang)) return;
   currentLang = lang;
   safeSetStorage('robot_coder_v4_lang', lang);
   closeAllLangMenus();
   applyTranslationsToDOM();
+  if (typeof renderMenuDrawerDynamic === 'function') renderMenuDrawerDynamic();
   playSound('click');
 }
