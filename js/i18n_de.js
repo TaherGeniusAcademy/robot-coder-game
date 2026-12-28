@@ -122,6 +122,9 @@ I18N_UI.de = Object.assign({}, I18N_UI.en, {
   fs_exit: 'Schließen (Esc)',
   fs_tab_blocks: '🧩 Aktive Blöcke',
   fs_tab_python: '</> Live-Python',
+  fs_tab_edit: '🛠️ Blöcke bearbeiten',
+  tt_duplicate: 'Block duplizieren',
+  msg_duplicated: '✅ Block dupliziert',
   dev_fb: 'Facebook-Seite besuchen',
   share_text_tpl: '🤖 Mein Ergebnis in «Programmier-Roboter-Abenteuer» (Genius Academy):\n🏁 Level: {reached}/90\n⭐ Sterne: {stars}/270\n⚡ Effizienz: {fast}/90\n🏅 Abzeichen: {badges}/17\n🧠 Denklevel: {tier} ({score}/100)\n{summary}',
 });
