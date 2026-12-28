@@ -11,7 +11,8 @@ const EDITOR_TOOLS = [
   { id: 16, label: '🟢 ليزر عكسي' }, { id: 17, label: '🥾 حذاء قفز' },
   { id: 18, label: '🛗 مصعد منخفض' }, { id: 19, label: '🛗 مصعد مرتفع' },
   { id: 20, label: '⬆ منصة علوية' }, { id: 21, label: '🚀 محرك نفاث' },
-  { id: 22, label: '🛬 منصة هبوط' }, { id: 'R', label: '🤖 روبوت' },
+  { id: 22, label: '🛬 منصة هبوط' }, { id: 23, label: '👾 حارس أفقي' },
+  { id: 24, label: '👾 حارس عمودي' }, { id: 'R', label: '🤖 روبوت' },
 ];
 
 function setMode(mode) {
@@ -499,7 +500,7 @@ function solveCustomLevelBFS(grid, start) {
         if (t === 11) cracked.push(`${r},${c}`);
         if (t === 9) portals.push({ r, c });
         if (t === 17) hasBoots = true;
-        if (t === 12 || t === 13 || t === 15 || t === 16 || t === 18 || t === 19) hasTimed = true;
+        if (t === 12 || t === 13 || t === 15 || t === 16 || t === 18 || t === 19 || t === 23 || t === 24) hasTimed = true;
       }
     }
     if (!hasGoal) return { solvable: false, reason: 'لا يوجد علم هدف 🏁 في المرحلة.', par: 8 };
