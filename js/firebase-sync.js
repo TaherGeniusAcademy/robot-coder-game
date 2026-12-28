@@ -215,6 +215,10 @@ function mergeTwoPlayerData(localData, cloudData) {
   const mergedUsedTypes = Array.from(new Set([...(a.usedBlockTypes || []), ...(b.usedBlockTypes || [])]));
   const mergedCoins = Math.max(Number(a.coins) || 0, Number(b.coins) || 0);
   const mergedRewards = { ...(a.levelCoinRewards || {}), ...(b.levelCoinRewards || {}) };
+  const mergedBoardCoins = { ...(a.collectedBoardCoinsMap || {}) };
+  Object.entries(b.collectedBoardCoinsMap || {}).forEach(([k, arr]) => {
+    mergedBoardCoins[k] = Array.from(new Set([...(mergedBoardCoins[k] || []), ...(Array.isArray(arr) ? arr : [])]));
+  });
   const mergedOwned = Array.from(new Set([...(a.ownedItems || []), ...(b.ownedItems || [])]));
   const mergedEquipped = { ...(a.equippedCosmetics || {}), ...(b.equippedCosmetics || {}) };
   const lastIdx = Math.max(Number(a.lastLevelIndex) || 0, Number(b.lastLevelIndex) || 0);
@@ -230,6 +234,7 @@ function mergeTwoPlayerData(localData, cloudData) {
     usedBlockTypes: mergedUsedTypes,
     coins: mergedCoins,
     levelCoinRewards: mergedRewards,
+    collectedBoardCoinsMap: mergedBoardCoins,
     ownedItems: mergedOwned,
     equippedCosmetics: mergedEquipped,
     lastLevelIndex: Math.max(0, Math.min(LEVELS.length - 1, lastIdx)),
