@@ -15,7 +15,7 @@
   <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/bold/style.css" />
   <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css" />
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
-  <link rel="stylesheet" href="styles.css?v=24" />
+  <link rel="stylesheet" href="styles.css?v=25" />
 </head>
 <body class="pb-16 sm:pb-12">
   <canvas id="confetti-canvas" class="fixed inset-0 pointer-events-none z-50"></canvas>
@@ -356,6 +356,17 @@
           </select>
         </div>
 
+        <div class="flex items-center justify-between gap-2 pt-0.5">
+          <button id="btn-fullscreen-run" type="button" onclick="openExecFullscreen()" class="px-2.5 py-1 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-[11px] font-extrabold transition inline-flex items-center gap-1.5">
+            <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i>
+            <span data-i18n="fs_btn">ملء الشاشة</span>
+          </button>
+          <label class="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-600 cursor-pointer select-none">
+            <input id="chk-auto-fs" type="checkbox" checked onchange="setAutoFullscreen(this.checked)" class="w-3.5 h-3.5 accent-indigo-600 rounded" />
+            <span data-i18n="fs_auto">تلقائي عند التشغيل</span>
+          </label>
+        </div>
+
         <div class="hidden sm:flex items-center justify-center gap-3 text-[10px] font-bold text-slate-400">
           <span><kbd class="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200">Space</kbd> <span data-i18n="kbd_run">تشغيل</span></span>
           <span><kbd class="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200">S</kbd> <span data-i18n="kbd_step">خطوة</span></span>
@@ -571,7 +582,7 @@
   </main>
 
   <!-- نافذة الفوز -->
-  <div id="win-modal" class="hidden fixed inset-0 z-40 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+  <div id="win-modal" class="hidden fixed inset-0 z-[58] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
     <div class="bg-white rounded-3xl max-w-md w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 text-center space-y-4 shadow-2xl border border-slate-100">
       <div class="text-4xl">🎉</div>
       <h3 data-i18n="win_title" class="text-xl sm:text-2xl font-black text-slate-900">أحسنت يا مبرمج!</h3>
@@ -1283,6 +1294,7 @@
       <div class="space-y-1.5">
         <div data-i18n="menu_sec_cam" class="text-[10px] font-black text-slate-400 uppercase tracking-wide px-1">العرض ثلاثي الأبعاد والكاميرا</div>
         <div class="grid grid-cols-3 gap-1.5">
+          <button type="button" onclick="menuAction(openExecFullscreen)" class="py-2 px-1 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-800 font-extrabold">⛶ Full</button>
           <button type="button" onclick="menuAction(() => setViewMode3D(true))" class="py-2 px-1 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-800 font-extrabold">🧊 3D</button>
           <button type="button" onclick="menuAction(() => setViewMode3D(false))" class="py-2 px-1 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 font-extrabold">▦ 2D</button>
           <button type="button" onclick="menuAction(toggleRobotPipCam)" class="py-2 px-1 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 font-extrabold">👁️ PiP</button>
@@ -1328,6 +1340,63 @@
     </div>
   </aside>
 
+  <!-- شاشة العرض الكامل أثناء تنفيذ التعليمات (مساحة اللعب + لوحة تتبع التعليمات جانبياً) -->
+  <div id="exec-fullscreen-overlay" class="hidden fixed inset-0 z-[45] bg-slate-950/95 backdrop-blur-md text-white flex flex-col p-2.5 sm:p-4 gap-2.5 sm:gap-3 overflow-hidden">
+    <!-- الشريط العلوي -->
+    <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-900/90 border border-slate-700/80 rounded-2xl px-3 sm:px-4 py-2 shrink-0">
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
+        <span id="exec-fs-level-title" class="text-xs sm:text-base font-black text-white truncate"></span>
+      </div>
+      <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-black">
+        <span id="exec-fs-tick" class="px-2 py-0.5 rounded-lg bg-slate-800 border border-slate-700 text-orange-300">⏱️ 0</span>
+        <span id="exec-fs-gems" class="px-2 py-0.5 rounded-lg bg-slate-800 border border-slate-700 text-cyan-300">💎 0/0</span>
+        <span id="exec-fs-coins" class="px-2 py-0.5 rounded-lg bg-slate-800 border border-slate-700 text-amber-300">🪙 0/0</span>
+        <span id="exec-fs-key" class="px-2 py-0.5 rounded-lg bg-slate-800 border border-slate-700 text-yellow-300">🔑 لا</span>
+        <span id="exec-fs-ops" class="px-2 py-0.5 rounded-lg bg-slate-800 border border-slate-700 text-indigo-300">0</span>
+        <span id="exec-fs-blocks" class="px-2 py-0.5 rounded-lg bg-slate-800 border border-slate-700 text-emerald-300">0/2</span>
+        <label class="hidden md:inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-800 border border-slate-700 text-slate-300 text-[10px] font-bold cursor-pointer">
+          <input id="exec-fs-auto-chk" type="checkbox" checked onchange="setAutoFullscreen(this.checked)" class="accent-indigo-500" />
+          <span data-i18n="fs_auto">تلقائي</span>
+        </label>
+        <button type="button" onclick="closeExecFullscreen()" class="px-3 py-1 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-black transition inline-flex items-center gap-1 shadow">
+          <span>✕</span><span data-i18n="fs_exit">خروج</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- المحتوى الرئيسي: ساحة اللعب الكبيرة + لوحة تنفيذ التعليمات بجانبها -->
+    <div class="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
+      <!-- مساحة اللعب -->
+      <div class="lg:col-span-8 min-h-0 flex flex-col items-center justify-center gap-2.5">
+        <div id="exec-fs-board-slot" class="flex-1 min-h-0 w-full flex items-center justify-center"></div>
+        <div id="exec-fs-feedback" class="hidden w-full max-w-2xl rounded-xl border px-3 py-2 text-xs sm:text-sm font-extrabold text-center"></div>
+        <div class="flex flex-wrap items-center justify-center gap-2 shrink-0">
+          <button id="exec-fs-btn-run" type="button" onclick="runProgram()" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs sm:text-sm shadow-lg transition inline-flex items-center gap-1.5">
+            <span>▶️</span><span data-i18n="btn_run">تشغيل البرنامج</span>
+          </button>
+          <button type="button" onclick="stepProgram()" class="px-3.5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-extrabold text-xs sm:text-sm transition" data-i18n="btn_step">⏭️ خطوة</button>
+          <button type="button" onclick="stopAndReset()" class="px-3.5 py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-white font-extrabold text-xs sm:text-sm transition" data-i18n="btn_reset">🔄 إعادة</button>
+          <select id="exec-fs-speed" onchange="runSpeedMs = Number(this.value); const s = document.getElementById('speed-select'); if (s) s.value = this.value;" class="px-3 py-2.5 rounded-xl bg-slate-800 border border-slate-600 text-white text-xs font-extrabold">
+            <option value="520" data-i18n="speed_slow">🐢 بطيء</option>
+            <option value="320" data-i18n="speed_normal" selected>⚡ عادي</option>
+            <option value="150" data-i18n="speed_fast">🚀 سريع</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- لوحة تتبع تنفيذ التعليمات الجانبية -->
+      <aside class="lg:col-span-4 min-h-0 flex flex-col bg-slate-900/95 border border-slate-700/80 rounded-2xl overflow-hidden shadow-2xl">
+        <div class="p-2.5 border-b border-slate-700/80 flex items-center gap-1.5 bg-slate-800/80 shrink-0">
+          <button id="exec-fs-tab-blocks" type="button" onclick="switchExecFsTab('blocks')" class="flex-1 py-1.5 px-2.5 rounded-lg text-xs font-black bg-indigo-600 text-white shadow-sm transition" data-i18n="fs_tab_blocks">🧩 اللبنات النشطة</button>
+          <button id="exec-fs-tab-python" type="button" onclick="switchExecFsTab('python')" class="flex-1 py-1.5 px-2.5 rounded-lg text-xs font-black text-slate-300 hover:text-white transition" data-i18n="fs_tab_python">&lt;/&gt; Python الحي</button>
+        </div>
+        <div id="exec-fs-blocks-list" class="flex-1 min-h-0 overflow-y-auto p-3 space-y-3 custom-scroll"></div>
+        <div id="exec-fs-python-code" dir="ltr" class="hidden flex-1 min-h-0 overflow-y-auto p-3 font-mono text-xs text-emerald-300 bg-slate-950 custom-scroll"></div>
+      </aside>
+    </div>
+  </div>
+
   <!-- Firebase Compat SDK (Auth + Firestore للمزامنة السحابية عبر جميع الأجهزة وعداد البلدان العالمي) -->
   <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
@@ -1335,23 +1404,24 @@
   <!-- محرك Three.js للعرض ثلاثي الأبعاد الاحترافي (مع بديل CSS 3D تلقائي عند عدم توفر الإنترنت) -->
   <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
   <!-- الوحدات البرمجية بالترتيب (تعمل مباشرة عبر file:// أو HTTP/HTTPS) -->
-  <script src="js/utils.js?v=24"></script>
-  <script src="js/levels.js?v=24"></script>
-  <script src="js/data.js?v=24"></script>
-  <script src="js/state.js?v=24"></script>
-  <script src="js/shop.js?v=24"></script>
-  <script src="js/i18n.js?v=24"></script>
-  <script src="js/i18n_langs.js?v=24"></script>
-  <script src="js/i18n_de.js?v=24"></script>
-  <script src="js/menu.js?v=24"></script>
-  <script src="js/firebase-sync.js?v=24"></script>
-  <script src="js/account.js?v=24"></script>
-  <script src="js/social.js?v=24"></script>
-  <script src="js/renderer3d.js?v=24"></script>
-  <script src="js/engine.js?v=24"></script>
-  <script src="js/workspace.js?v=24"></script>
-  <script src="js/modals.js?v=24"></script>
-  <script src="js/editor.js?v=24"></script>
-  <script src="js/main.js?v=24"></script>
+  <script src="js/utils.js?v=25"></script>
+  <script src="js/levels.js?v=25"></script>
+  <script src="js/data.js?v=25"></script>
+  <script src="js/state.js?v=25"></script>
+  <script src="js/shop.js?v=25"></script>
+  <script src="js/i18n.js?v=25"></script>
+  <script src="js/i18n_langs.js?v=25"></script>
+  <script src="js/i18n_de.js?v=25"></script>
+  <script src="js/menu.js?v=25"></script>
+  <script src="js/fullscreen.js?v=25"></script>
+  <script src="js/firebase-sync.js?v=25"></script>
+  <script src="js/account.js?v=25"></script>
+  <script src="js/social.js?v=25"></script>
+  <script src="js/renderer3d.js?v=25"></script>
+  <script src="js/engine.js?v=25"></script>
+  <script src="js/workspace.js?v=25"></script>
+  <script src="js/modals.js?v=25"></script>
+  <script src="js/editor.js?v=25"></script>
+  <script src="js/main.js?v=25"></script>
 </body>
 </html>
