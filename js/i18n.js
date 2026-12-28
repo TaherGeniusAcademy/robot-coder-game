@@ -1936,7 +1936,7 @@ function getEditorToolLabel(id, fallback) {
 
 const LANG_OPTIONS = [
   { code: 'ar', short: 'AR', name: 'العربية', flag: 'dz', emoji: '🇩🇿' },
-  { code: 'en', short: 'EN', name: 'English', flag: 'gb', emoji: '🇬🇧' },
+  { code: 'en', short: 'EN', name: 'English', flag: 'us', emoji: '🇺🇸' },
   { code: 'fr', short: 'FR', name: 'Français', flag: 'fr', emoji: '🇫🇷' },
   { code: 'de', short: 'DE', name: 'Deutsch', flag: 'de', emoji: '🇩🇪' },
   { code: 'ja', short: 'JA', name: '日本語', flag: 'jp', emoji: '🇯🇵' },
