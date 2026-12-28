@@ -468,12 +468,32 @@ function renderGrid() {
   const grid = currentMode === 'editor' ? editorGrid : gridState;
   const rows = grid.length;
   const cols = grid[0].length;
-  board.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
-  board.style.gridTemplateRows = `repeat(${rows}, minmax(0, 1fr))`;
-  board.innerHTML = '';
-
+  const layoutKey = `${currentMode}:${rows}x${cols}`;
   const activeTick = currentMode === 'editor' ? 0 : tickCount;
   const cellTextClass = cols >= 7 ? 'text-xs sm:text-base' : 'text-sm sm:text-xl';
+
+  if (window._grid2DKey !== layoutKey || !window._grid2DCells || board.children.length !== rows * cols) {
+    window._grid2DKey = layoutKey;
+    window._grid2DCells = [];
+    board.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
+    board.style.gridTemplateRows = `repeat(${rows}, minmax(0, 1fr))`;
+    board.innerHTML = '';
+    for (let r = 0; r < rows; r++) {
+      const rowArr = [];
+      for (let c = 0; c < cols; c++) {
+        const cell = document.createElement('div');
+        cell.className = `relative rounded-md sm:rounded-lg flex items-center justify-center ${cellTextClass} select-none overflow-hidden transition-colors`;
+        cell.dataset.cellSig = '';
+        if (currentMode === 'editor') {
+          cell.classList.add('cursor-pointer', 'hover:ring-2', 'hover:ring-purple-400');
+          cell.onclick = () => onEditorCellClick(r, c);
+        }
+        board.appendChild(cell);
+        rowArr.push(cell);
+      }
+      window._grid2DCells.push(rowArr);
+    }
+  }
 
   // بناء خريطة أثر الخطوات
   const trailMap = new Map();
@@ -486,13 +506,17 @@ function renderGrid() {
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
       const t = grid[r][c];
-      const cell = document.createElement('div');
-      cell.className = `relative rounded-md sm:rounded-lg flex items-center justify-center ${cellTextClass} select-none overflow-hidden transition-colors`;
-
-      if (currentMode === 'editor') {
-        cell.classList.add('cursor-pointer', 'hover:ring-2', 'hover:ring-purple-400');
-        cell.onclick = () => onEditorCellClick(r, c);
-      }
+      const cell = window._grid2DCells[r][c];
+      const hasCoin = currentMode !== 'editor' && activeBoardCoins && activeBoardCoins.has(`${r},${c}`);
+      const hasDrone = currentMode !== 'editor' && isDroneAt(r, c, activeTick, grid);
+      const showTrail = !!(trailMap.get(`${r},${c}`) && !(robot.r === r && robot.c === c) && t !== 1 && t !== 2);
+      const tPar = (t === 12 || t === 13 || t === 15 || t === 16 || t === 18 || t === 19) ? (activeTick % 2) : 0;
+      const sig = `${t}|${lasersOff ? 1 : 0}|${hasKey ? 1 : 0}|${tPar}|${hasCoin ? 1 : 0}|${hasDrone ? 1 : 0}|${showTrail ? 1 : 0}`;
+      if (cell.dataset.cellSig === sig) continue; // تخطي المربعات التي لم تتغير (0 DOM work!)
+      cell.dataset.cellSig = sig;
+      cell.style.backgroundImage = '';
+      cell.className = `relative rounded-md sm:rounded-lg flex items-center justify-center ${cellTextClass} select-none overflow-hidden transition-colors${currentMode === 'editor' ? ' cursor-pointer hover:ring-2 hover:ring-purple-400' : ''}`;
+      cell.innerHTML = '';
 
       if (t === 0) {
         cell.classList.add('bg-slate-100', 'border', 'border-slate-200/80');
@@ -612,14 +636,11 @@ function renderGrid() {
       }
 
       // إضافة أثر الخطوات البصري الخفيف للروبوت
-      const trailStep = trailMap.get(`${r},${c}`);
-      if (trailStep && !(robot.r === r && robot.c === c) && t !== 1 && t !== 2) {
+      if (showTrail) {
         const dot = document.createElement('span');
         dot.className = 'path-trail-dot';
         cell.appendChild(dot);
       }
-
-      board.appendChild(cell);
     }
   }
 
@@ -639,10 +660,14 @@ function positionRobotSprite(rows, cols) {
   const pad = boardContainer ? (parseFloat(getComputedStyle(boardContainer).paddingLeft) || 8) : 8;
   const cellW = `calc((100% - ${pad * 2}px) / ${cols})`;
   const cellH = `calc((100% - ${pad * 2}px) / ${rows})`;
+  const transMs = (currentMode === 'editor' || (typeof r3d !== 'undefined' && !r3d.robotHasSnap))
+    ? 0
+    : Math.min(240, Math.round((Number(runSpeedMs) || 320) * 0.85));
   sprite.style.width = cellW;
   sprite.style.height = cellH;
-  sprite.style.left = `calc(${pad}px + (${rObj.c}) * (100% - ${pad * 2}px) / ${cols})`;
-  sprite.style.top = `calc(${pad}px + (${rObj.r}) * (100% - ${pad * 2}px) / ${rows})`;
+  sprite.style.transitionDuration = `${transMs}ms`;
+  sprite.style.transform = `translate3d(calc(${pad}px + ${rObj.c * 100}%), calc(${pad}px + ${rObj.r * 100}%), 0)`;
+  inner.style.transitionDuration = `${Math.min(210, Math.round((Number(runSpeedMs) || 320) * 0.72))}ms`;
   inner.style.transform = `rotate(${rObj.visualAngle}deg)`;
   if (typeof sync3DRobot === 'function') sync3DRobot(true);
 }
@@ -715,9 +740,9 @@ function isGoalReached() {
 function showWaitBubble() {
   const bubble = document.getElementById('robot-wait-bubble');
   if (!bubble) return;
-  bubble.classList.remove('hidden', 'wait-bubble');
-  void bubble.offsetWidth;
-  bubble.classList.add('wait-bubble');
+  bubble.classList.remove('wait-bubble');
+  bubble.classList.remove('hidden');
+  requestAnimationFrame(() => bubble.classList.add('wait-bubble'));
   setTimeout(() => bubble.classList.add('hidden'), Math.min(360, runSpeedMs));
   if (typeof trigger3DEffect === 'function') trigger3DEffect('wait', robot.r, robot.c);
 }
