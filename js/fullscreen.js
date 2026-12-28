@@ -167,7 +167,7 @@ function highlightExecFullscreenBlock(blockId) {
     const pyEl = document.getElementById(`fspy-line-${currentPythonLineMap[blockId]}`);
     if (pyEl) {
       pyEl.classList.add('py-line-active');
-      pyEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      if (typeof scrollChildIfNeeded === 'function') scrollChildIfNeeded(pyEl);
     }
   }
 }
