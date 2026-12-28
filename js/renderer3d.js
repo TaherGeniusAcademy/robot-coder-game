@@ -105,6 +105,25 @@ const r3d = {
   tileCache: {},
   lastLayoutKey: '',
   boardSig: '',
+  canvasW: 380,
+  canvasH: 380,
+  lastCamFov: 38,
+  lastPovAspect: 1.33,
+  pipFrameCount: 0,
+  shadowDirty: true,
+  lastShadowRobotX: 0,
+  lastShadowRobotZ: 0,
+  sharedParticleGeo: null,
+  sharedCoinGeo: null,
+  sharedCoinInnerGeo: null,
+  sharedCoinMat: null,
+  sharedCoinInnerMat: null,
+  sharedDroneHullGeo: null,
+  sharedDroneHullMat: null,
+  sharedDroneEyeGeo: null,
+  sharedDroneEyeMat: null,
+  sharedDroneRingGeo: null,
+  sharedDroneRingMat: null,
   prevBridgeAngles: {},
   prevDronePos: {},
   droneEntries: [],
@@ -204,6 +223,10 @@ function init3DEngine() {
     renderer.setSize(width, height);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
+    renderer.shadowMap.autoUpdate = false;
+    renderer.shadowMap.needsUpdate = true;
+    r3d.canvasW = width;
+    r3d.canvasH = height;
     if (THREE.ACESFilmicToneMapping) {
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.toneMappingExposure = 1.08;
@@ -765,15 +788,15 @@ function createRoundedBoxGeometry(w, h, d, r = 0.06) {
   return geo;
 }
 
-// تنظيف آمن للمجموعات قبل إعادة البناء
+// تنظيف آمن للمجموعات قبل إعادة البناء (يتخطى الهندسات والخامات المشتركة لمنع التسرب وإعادة الرفع)
 function clear3DGroup(group) {
   if (!group) return;
   while (group.children.length > 0) {
     const child = group.children[0];
     group.remove(child);
     child.traverse((obj) => {
-      if (obj.geometry && obj.geometry.dispose) obj.geometry.dispose();
-      if (obj.material) {
+      if (obj.geometry && obj.geometry.dispose && !(obj.userData && obj.userData.sharedGeo)) obj.geometry.dispose();
+      if (obj.material && !(obj.userData && obj.userData.sharedMat)) {
         if (Array.isArray(obj.material)) obj.material.forEach((m) => m && m.dispose && m.dispose());
         else if (obj.material.dispose) obj.material.dispose();
       }
@@ -856,61 +879,67 @@ function rebuild3DBoard(grid) {
   r3d.dirLight.shadow.camera.bottom = -(maxDim * 0.8 + 1.5);
   r3d.dirLight.shadow.camera.updateProjectionMatrix();
 
-  // رسم الحراس الآليين المتحركين (Patrolling Guard Drones) بحركة سلسة
+  // رسم الحراس الآليين المتحركين (Patrolling Guard Drones) بهندسة وخامات مشتركة وحركة سلسة
   r3d.droneEntries = [];
   if (typeof getActiveDronePositions === 'function') {
     const drones = getActiveDronePositions(activeTick, grid);
-    drones.forEach((dr) => {
-      const dp = cellToWorld(dr.r, dr.c, rows, cols);
-      const dKey = `${dr.homeR},${dr.homeC}`;
-      const prevD = r3d.prevDronePos[dKey];
-      const startX = prevD ? prevD.x : dp.x;
-      const startZ = prevD ? prevD.z : dp.z;
-      r3d.prevDronePos[dKey] = { x: startX, z: startZ };
+    if (drones.length > 0) {
+      if (!r3d.sharedDroneHullGeo) {
+        r3d.sharedDroneHullGeo = new THREE.OctahedronGeometry(0.28, 1);
+        r3d.sharedDroneHullMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.25, metalness: 0.8 });
+        r3d.sharedDroneEyeGeo = new THREE.SphereGeometry(0.1, 10, 10);
+        r3d.sharedDroneEyeMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+        r3d.sharedDroneRingGeo = new THREE.TorusGeometry(0.38, 0.035, 8, 20);
+        r3d.sharedDroneRingMat = new THREE.MeshBasicMaterial({ color: 0xf43f5e, transparent: true, opacity: 0.88 });
+      }
+      drones.forEach((dr) => {
+        const dp = cellToWorld(dr.r, dr.c, rows, cols);
+        const dKey = `${dr.homeR},${dr.homeC}`;
+        const prevD = r3d.prevDronePos[dKey];
+        const startX = prevD ? prevD.x : dp.x;
+        const startZ = prevD ? prevD.z : dp.z;
+        r3d.prevDronePos[dKey] = { x: startX, z: startZ };
 
-      const dg = new THREE.Group();
-      dg.position.set(startX, 0.36, startZ);
+        const dg = new THREE.Group();
+        dg.position.set(startX, 0.36, startZ);
 
-      const hull = new THREE.Mesh(
-        new THREE.OctahedronGeometry(0.28, 1),
-        new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.25, metalness: 0.8 })
-      );
-      hull.castShadow = true;
-      dg.add(hull);
+        const hull = new THREE.Mesh(r3d.sharedDroneHullGeo, r3d.sharedDroneHullMat);
+        hull.userData = { sharedGeo: true, sharedMat: true };
+        hull.castShadow = true;
+        dg.add(hull);
 
-      const eye = new THREE.Mesh(
-        new THREE.SphereGeometry(0.1, 12, 12),
-        new THREE.MeshBasicMaterial({ color: 0xef4444 })
-      );
-      eye.position.set(0, 0.06, 0.22);
-      dg.add(eye);
+        const eye = new THREE.Mesh(r3d.sharedDroneEyeGeo, r3d.sharedDroneEyeMat);
+        eye.userData = { sharedGeo: true, sharedMat: true };
+        eye.position.set(0, 0.06, 0.22);
+        dg.add(eye);
 
-      const warnRing = new THREE.Mesh(
-        new THREE.TorusGeometry(0.38, 0.035, 8, 24),
-        new THREE.MeshBasicMaterial({ color: 0xf43f5e, transparent: true, opacity: 0.88 })
-      );
-      warnRing.rotation.x = Math.PI / 2;
-      warnRing.position.y = -0.18;
-      dg.add(warnRing);
+        const warnRing = new THREE.Mesh(r3d.sharedDroneRingGeo, r3d.sharedDroneRingMat);
+        warnRing.userData = { sharedGeo: true, sharedMat: true };
+        warnRing.rotation.x = Math.PI / 2;
+        warnRing.position.y = -0.18;
+        dg.add(warnRing);
 
-      r3d.dynamicGroup.add(dg);
-      r3d.droneEntries.push({ key: dKey, mesh: dg, tx: dp.x, tz: dp.z, phase: dr.homeR + dr.homeC });
-    });
+        r3d.dynamicGroup.add(dg);
+        r3d.droneEntries.push({ key: dKey, mesh: dg, tx: dp.x, tz: dp.z, phase: dr.homeR + dr.homeC });
+      });
+    }
   }
 
-  // رسم القطع النقدية الذهبية الدوّارة فوق المسار 🪙
+  // رسم القطع النقدية الذهبية الدوّارة بهندسة وخامات مشتركة 🪙
   if (!isEd && typeof activeBoardCoins !== 'undefined' && activeBoardCoins && activeBoardCoins.size > 0) {
-    const coinGeo = new THREE.CylinderGeometry(0.22, 0.22, 0.06, 20);
-    coinGeo.rotateX(Math.PI / 2);
-    const coinMat = new THREE.MeshStandardMaterial({
-      color: 0xfacc15,
-      emissive: 0xd97706,
-      emissiveIntensity: 0.45,
-      metalness: 0.9,
-      roughness: 0.16,
-    });
-    const coinInnerGeo = new THREE.TorusGeometry(0.14, 0.025, 8, 18);
-    const coinInnerMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+    if (!r3d.sharedCoinGeo) {
+      r3d.sharedCoinGeo = new THREE.CylinderGeometry(0.22, 0.22, 0.06, 16);
+      r3d.sharedCoinGeo.rotateX(Math.PI / 2);
+      r3d.sharedCoinMat = new THREE.MeshStandardMaterial({
+        color: 0xfacc15,
+        emissive: 0xd97706,
+        emissiveIntensity: 0.45,
+        metalness: 0.9,
+        roughness: 0.16,
+      });
+      r3d.sharedCoinInnerGeo = new THREE.TorusGeometry(0.14, 0.025, 6, 14);
+      r3d.sharedCoinInnerMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+    }
     activeBoardCoins.forEach((key) => {
       const [cr, cc] = key.split(',').map(Number);
       if (Number.isNaN(cr) || Number.isNaN(cc)) return;
@@ -918,15 +947,19 @@ function rebuild3DBoard(grid) {
       const cg = new THREE.Group();
       const baseH = (grid[cr] && grid[cr][cc] === 20) ? 1.18 : 0.42;
       cg.position.set(cp.x, baseH, cp.z);
-      const disc = new THREE.Mesh(coinGeo, coinMat);
+      const disc = new THREE.Mesh(r3d.sharedCoinGeo, r3d.sharedCoinMat);
+      disc.userData = { sharedGeo: true, sharedMat: true };
       disc.castShadow = true;
-      const rim = new THREE.Mesh(coinInnerGeo, coinInnerMat);
+      const rim = new THREE.Mesh(r3d.sharedCoinInnerGeo, r3d.sharedCoinInnerMat);
+      rim.userData = { sharedGeo: true, sharedMat: true };
       cg.add(disc, rim);
       r3d.dynamicGroup.add(cg);
       r3d.animatedItems.push({ kind: 'floatSpin', mesh: cg, baseY: baseH, phase: cr * 0.9 + cc * 1.1 });
     });
   }
 
+  r3d.shadowDirty = true;
+  if (r3d.renderer && r3d.renderer.shadowMap) r3d.renderer.shadowMap.needsUpdate = true;
   sync3DTrail();
 }
 
@@ -1780,15 +1813,19 @@ function trigger3DEffect(kind, r, c) {
   const colors = palette[kind];
   if (!colors) return;
 
+  if (!r3d.sharedParticleGeo) {
+    r3d.sharedParticleGeo = new THREE.OctahedronGeometry(0.075, 0);
+  }
   const isBigPop = kind === 'win' || kind === 'boots' || kind === 'key' || kind === 'gem' || kind === 'jetpack' || kind === 'weapon' || kind === 'explode' || kind === 'takeoff' || kind === 'land';
-  const count = kind === 'win' || kind === 'explode' ? 36 : (kind === 'boots' || kind === 'jetpack' || kind === 'weapon' || kind === 'takeoff' ? 28 : (kind === 'jump' || kind === 'coin' ? 12 : 18));
+  const rawCount = kind === 'win' || kind === 'explode' ? 28 : (kind === 'boots' || kind === 'jetpack' || kind === 'weapon' || kind === 'takeoff' ? 20 : (kind === 'jump' || kind === 'coin' ? 10 : 14));
+  const count = Math.max(0, Math.min(rawCount, 60 - r3d.particles.length));
   for (let i = 0; i < count; i++) {
     const col = colors[i % colors.length];
-    const geo = new THREE.OctahedronGeometry(isBigPop ? 0.085 : 0.06, 0);
     const mat = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 1 });
-    const mesh = new THREE.Mesh(geo, mat);
+    const mesh = new THREE.Mesh(r3d.sharedParticleGeo, mat);
+    mesh.userData = { sharedGeo: true };
     mesh.position.set(pos.x, 0.36 + Math.random() * 0.22, pos.z);
-    const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.35;
+    const ang = (Math.PI * 2 * i) / Math.max(1, count) + (Math.random() - 0.5) * 0.35;
     const spd = (isBigPop ? 2.1 : 1.4) + Math.random() * 1.6;
     r3d.particlesGroup.add(mesh);
     r3d.particles.push({
@@ -1797,7 +1834,7 @@ function trigger3DEffect(kind, r, c) {
       vy: (isBigPop ? 2.5 : 1.8) + Math.random() * 2.0,
       vz: Math.sin(ang) * spd,
       life: 0,
-      maxLife: kind === 'win' ? 1.2 : (kind === 'boots' ? 0.95 : 0.72),
+      maxLife: kind === 'win' ? 1.15 : (kind === 'boots' ? 0.9 : 0.68),
       scale: 1,
     });
   }
@@ -2076,8 +2113,8 @@ function start3DLoop() {
       pt.life += dt;
       if (pt.life >= pt.maxLife) {
         r3d.particlesGroup.remove(pt.mesh);
-        if (pt.mesh.geometry) pt.mesh.geometry.dispose();
-        if (pt.mesh.material) pt.mesh.material.dispose();
+        if (pt.mesh.geometry && !(pt.mesh.userData && pt.mesh.userData.sharedGeo)) pt.mesh.geometry.dispose();
+        if (pt.mesh.material && !(pt.mesh.userData && pt.mesh.userData.sharedMat)) pt.mesh.material.dispose();
         r3d.particles.splice(i, 1);
         continue;
       }
@@ -2124,14 +2161,23 @@ function start3DLoop() {
     const lookY = robotY + 0.28;
     const lookZ = r3d.robotPos.z + fz * 2.5;
 
-    const host = r3d.renderer.domElement;
-    const fullW = Math.max(1, host.clientWidth || 380);
-    const fullH = Math.max(1, host.clientHeight || 380);
+    const fullW = Math.max(1, r3d.canvasW || 380);
+    const fullH = Math.max(1, r3d.canvasH || 380);
+
+    // تحديث خريطة الظلال فقط عند تحرك الروبوت لمسافة ملموسة أو إعادة البناء
+    if (r3d.shadowDirty || Math.abs(r3d.robotPos.x - r3d.lastShadowRobotX) > 0.08 || Math.abs(r3d.robotPos.z - r3d.lastShadowRobotZ) > 0.08) {
+      r3d.shadowDirty = false;
+      r3d.lastShadowRobotX = r3d.robotPos.x;
+      r3d.lastShadowRobotZ = r3d.robotPos.z;
+      r3d.renderer.shadowMap.needsUpdate = true;
+    }
 
     if (r3d.cam.preset === 'pov') {
-      // منظور عين الروبوت بملء الشاشة
-      r3d.camera.fov = 66;
-      r3d.camera.updateProjectionMatrix();
+      if (r3d.lastCamFov !== 66) {
+        r3d.lastCamFov = 66;
+        r3d.camera.fov = 66;
+        r3d.camera.updateProjectionMatrix();
+      }
       r3d.camera.position.set(eyeX, eyeY, eyeZ);
       r3d.camera.lookAt(lookX, lookY, lookZ);
       if (r3d.robotGroup) r3d.robotGroup.visible = false;
@@ -2139,7 +2185,8 @@ function start3DLoop() {
       r3d.renderer.setViewport(0, 0, fullW, fullH);
       r3d.renderer.render(r3d.scene, r3d.camera);
     } else {
-      if (r3d.camera.fov !== 38) {
+      if (r3d.lastCamFov !== 38) {
+        r3d.lastCamFov = 38;
         r3d.camera.fov = 38;
         r3d.camera.updateProjectionMatrix();
       }
@@ -2148,15 +2195,19 @@ function start3DLoop() {
       r3d.renderer.setViewport(0, 0, fullW, fullH);
       r3d.renderer.render(r3d.scene, r3d.camera);
 
-      // نافذة «عين الروبوت» المصغّرة (Picture-in-Picture) داخل نفس الـ Canvas
+      // نافذة «عين الروبوت» المصغّرة (تعمل كل إطار بدون وميض وبأقل حمل لعدم إعادة حساب الظلال أو الإسقاط)
       if (r3d.pipEnabled && r3d.povCamera) {
         const pipW = Math.min(156, Math.max(108, Math.round(fullW * 0.36)));
         const pipH = Math.round(pipW * 0.72);
         const pad = 10;
         const pipX = pad;
-        const pipY = fullH - pipH - pad; // WebGL bottom-left origin -> يظهر أعلى اليسار
-        r3d.povCamera.aspect = pipW / pipH;
-        r3d.povCamera.updateProjectionMatrix();
+        const pipY = fullH - pipH - pad;
+        const nextAspect = pipW / pipH;
+        if (Math.abs(r3d.lastPovAspect - nextAspect) > 0.01) {
+          r3d.lastPovAspect = nextAspect;
+          r3d.povCamera.aspect = nextAspect;
+          r3d.povCamera.updateProjectionMatrix();
+        }
         r3d.povCamera.position.set(eyeX, eyeY, eyeZ);
         r3d.povCamera.lookAt(lookX, lookY, lookZ);
         if (r3d.robotGroup) r3d.robotGroup.visible = false;
@@ -2436,9 +2487,12 @@ function resize3DRenderer() {
   if (!host) return;
   const width = Math.max(200, host.clientWidth || 380);
   const height = Math.max(200, host.clientHeight || 380);
+  r3d.canvasW = width;
+  r3d.canvasH = height;
   r3d.camera.aspect = width / height;
   r3d.camera.updateProjectionMatrix();
   r3d.renderer.setSize(width, height);
+  r3d.shadowDirty = true;
 }
 
 function init3DView() {
