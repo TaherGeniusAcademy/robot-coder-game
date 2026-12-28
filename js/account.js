@@ -795,6 +795,7 @@ function shouldPromptAccountOnStart() {
   try {
     if (window.location.hash && window.location.hash.startsWith('#share=')) return false;
     if (activeUsername) return false;
+    if (typeof getSessionCookie === 'function' && (getSessionCookie(GUEST_ACK_SESSION_KEY) === '1' || getSessionCookie('rc_active_session') === 'guest')) return false;
     if (window.sessionStorage && window.sessionStorage.getItem(GUEST_ACK_SESSION_KEY) === '1') return false;
     return true;
   } catch (e) {
@@ -1057,6 +1058,10 @@ async function handleAccountRegisterSubmit(event) {
   document.getElementById('reg-password').value = '';
   document.getElementById('reg-password-confirm').value = '';
 
+  if (typeof setSessionCookie === 'function') {
+    setSessionCookie('rc_active_session', activeUsername);
+    if (typeof WELCOME_SHOWN_SESSION_KEY !== 'undefined') setSessionCookie(WELCOME_SHOWN_SESSION_KEY, '1');
+  }
   refreshAppAfterAccountChange(lastSavedLevelIndex || 0, `🎉 أهلاً بك يا ${rawUser}! تم إنشاء حسابك وتفعيل الحفظ الآلي بنجاح.`);
   closeAccountModal();
   playSound('win');
@@ -1106,6 +1111,10 @@ async function handleAccountLoginSubmit(event) {
   isLoadingAccountOrLevel = false;
 
   document.getElementById('login-password').value = '';
+  if (typeof setSessionCookie === 'function') {
+    setSessionCookie('rc_active_session', activeUsername);
+    if (typeof WELCOME_SHOWN_SESSION_KEY !== 'undefined') setSessionCookie(WELCOME_SHOWN_SESSION_KEY, '1');
+  }
 
   const resumeIdx = Math.max(0, Math.min(LEVELS.length - 1, Number(lastSavedLevelIndex) || 0));
   refreshAppAfterAccountChange(resumeIdx, `👋 مرحباً بعودتك يا ${studentName}! تم استرجاع تقدمك المحفوظ آلياً.`);
@@ -1115,7 +1124,13 @@ async function handleAccountLoginSubmit(event) {
 
 function continueAsGuest() {
   try {
-    if (window.sessionStorage) window.sessionStorage.setItem(GUEST_ACK_SESSION_KEY, '1');
+    if (typeof setSessionCookie === 'function') {
+      setSessionCookie(GUEST_ACK_SESSION_KEY, '1');
+      setSessionCookie('rc_active_session', 'guest');
+      if (typeof WELCOME_SHOWN_SESSION_KEY !== 'undefined') setSessionCookie(WELCOME_SHOWN_SESSION_KEY, '1');
+    } else if (window.sessionStorage) {
+      window.sessionStorage.setItem(GUEST_ACK_SESSION_KEY, '1');
+    }
   } catch (e) {}
   closeAccountModal();
   showToast('يمكنك إنشاء حساب لاحقاً من زر «دخول اللاعب» في الأعلى.', 2400);
@@ -1144,6 +1159,11 @@ async function handleLogoutClick() {
   isLoadingAccountOrLevel = false;
 
   try {
+    if (typeof deleteSessionCookie === 'function') {
+      deleteSessionCookie(GUEST_ACK_SESSION_KEY);
+      deleteSessionCookie('rc_active_session');
+      if (typeof WELCOME_SHOWN_SESSION_KEY !== 'undefined') deleteSessionCookie(WELCOME_SHOWN_SESSION_KEY);
+    }
     if (window.sessionStorage) {
       window.sessionStorage.removeItem(GUEST_ACK_SESSION_KEY);
       if (typeof WELCOME_SHOWN_SESSION_KEY !== 'undefined') {
