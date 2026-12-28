@@ -723,7 +723,7 @@ function renderWelcomeAccountsList() {
     const avHtml = typeof buildAvatarImgHtml === 'function'
       ? buildAvatarImgHtml(a.avatar, a.displayName || a.username, 'w-6 h-6')
       : `<span class="w-5 h-5 rounded-full bg-indigo-600 text-white text-[10px] inline-flex items-center justify-center font-black">${escapeHtml((a.displayName || a.username || '?')[0])}</span>`;
-    chip.innerHTML = `${avHtml}<span>${escapeHtml(a.displayName || a.username)}</span><span class="text-[10px] text-amber-600 inline-flex items-center gap-0.5"><i class="ph-fill ph-star text-amber-500"></i>${stars}</span><span class="text-[10px] text-slate-500">(${done}/40)</span>`;
+    chip.innerHTML = `${avHtml}<span>${escapeHtml(a.displayName || a.username)}</span><span class="text-[10px] text-amber-600 inline-flex items-center gap-0.5"><i class="ph-fill ph-star text-amber-500"></i>${stars}</span><span class="text-[10px] text-slate-500">(${done}/${LEVELS.length})</span>`;
     chip.onclick = () => {
       switchWelcomeAuthTab('login');
       const uInp = document.getElementById('w-login-user');
