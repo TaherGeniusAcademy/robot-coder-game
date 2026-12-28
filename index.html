@@ -15,7 +15,7 @@
   <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/bold/style.css" />
   <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css" />
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
-  <link rel="stylesheet" href="styles.css?v=25" />
+  <link rel="stylesheet" href="styles.css?v=26" />
 </head>
 <body class="pb-16 sm:pb-12">
   <canvas id="confetti-canvas" class="fixed inset-0 pointer-events-none z-50"></canvas>
@@ -1365,10 +1365,10 @@
       </div>
     </div>
 
-    <!-- المحتوى الرئيسي: ساحة اللعب الكبيرة + لوحة تنفيذ التعليمات بجانبها -->
-    <div class="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
+    <!-- المحتوى الرئيسي: ساحة اللعب الكبيرة + مكتبة اللبنات وساحة البرمجة القابلة للتعديل -->
+    <div class="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch overflow-y-auto lg:overflow-hidden">
       <!-- مساحة اللعب -->
-      <div class="lg:col-span-8 min-h-0 flex flex-col items-center justify-center gap-2.5">
+      <div class="lg:col-span-5 min-h-0 flex flex-col items-center justify-center gap-2.5">
         <div id="exec-fs-board-slot" class="flex-1 min-h-0 w-full flex items-center justify-center"></div>
         <div id="exec-fs-feedback" class="hidden w-full max-w-2xl rounded-xl border px-3 py-2 text-xs sm:text-sm font-extrabold text-center"></div>
         <div class="flex flex-wrap items-center justify-center gap-2 shrink-0">
@@ -1385,14 +1385,17 @@
         </div>
       </div>
 
-      <!-- لوحة تتبع تنفيذ التعليمات الجانبية -->
-      <aside class="lg:col-span-4 min-h-0 flex flex-col bg-slate-900/95 border border-slate-700/80 rounded-2xl overflow-hidden shadow-2xl">
-        <div class="p-2.5 border-b border-slate-700/80 flex items-center gap-1.5 bg-slate-800/80 shrink-0">
-          <button id="exec-fs-tab-blocks" type="button" onclick="switchExecFsTab('blocks')" class="flex-1 py-1.5 px-2.5 rounded-lg text-xs font-black bg-indigo-600 text-white shadow-sm transition" data-i18n="fs_tab_blocks">🧩 اللبنات النشطة</button>
+      <!-- لوحة مكتبة اللبنات وساحة البرمجة القابلة للتعديل + Python الحي -->
+      <aside class="lg:col-span-7 min-h-0 flex flex-col bg-slate-900/95 border border-slate-700/80 rounded-2xl overflow-hidden shadow-2xl">
+        <div class="p-2 border-b border-slate-700/80 flex items-center gap-1.5 bg-slate-800/80 shrink-0">
+          <button id="exec-fs-tab-edit" type="button" onclick="switchExecFsTab('edit')" class="flex-1 py-1.5 px-2.5 rounded-lg text-xs font-black bg-indigo-600 text-white shadow-sm transition" data-i18n="fs_tab_edit">🛠️ تعديل اللبنات</button>
           <button id="exec-fs-tab-python" type="button" onclick="switchExecFsTab('python')" class="flex-1 py-1.5 px-2.5 rounded-lg text-xs font-black text-slate-300 hover:text-white transition" data-i18n="fs_tab_python">&lt;/&gt; Python الحي</button>
         </div>
-        <div id="exec-fs-blocks-list" class="flex-1 min-h-0 overflow-y-auto p-3 space-y-3 custom-scroll"></div>
-        <div id="exec-fs-python-code" dir="ltr" class="hidden flex-1 min-h-0 overflow-y-auto p-3 font-mono text-xs text-emerald-300 bg-slate-950 custom-scroll"></div>
+        <div class="flex-1 min-h-0 grid grid-cols-1 md:grid-cols-12 gap-2.5 p-2.5 overflow-y-auto custom-scroll">
+          <div id="exec-fs-palette-slot" class="md:col-span-5 min-h-0 text-slate-900"></div>
+          <div id="exec-fs-workspace-slot" class="md:col-span-7 min-h-0 text-slate-900"></div>
+          <div id="exec-fs-python-code" dir="ltr" class="hidden md:col-span-12 min-h-0 overflow-y-auto p-3 rounded-xl font-mono text-xs text-emerald-300 bg-slate-950 border border-slate-800 custom-scroll"></div>
+        </div>
       </aside>
     </div>
   </div>
@@ -1404,24 +1407,24 @@
   <!-- محرك Three.js للعرض ثلاثي الأبعاد الاحترافي (مع بديل CSS 3D تلقائي عند عدم توفر الإنترنت) -->
   <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
   <!-- الوحدات البرمجية بالترتيب (تعمل مباشرة عبر file:// أو HTTP/HTTPS) -->
-  <script src="js/utils.js?v=25"></script>
-  <script src="js/levels.js?v=25"></script>
-  <script src="js/data.js?v=25"></script>
-  <script src="js/state.js?v=25"></script>
-  <script src="js/shop.js?v=25"></script>
-  <script src="js/i18n.js?v=25"></script>
-  <script src="js/i18n_langs.js?v=25"></script>
-  <script src="js/i18n_de.js?v=25"></script>
-  <script src="js/menu.js?v=25"></script>
-  <script src="js/fullscreen.js?v=25"></script>
-  <script src="js/firebase-sync.js?v=25"></script>
-  <script src="js/account.js?v=25"></script>
-  <script src="js/social.js?v=25"></script>
-  <script src="js/renderer3d.js?v=25"></script>
-  <script src="js/engine.js?v=25"></script>
-  <script src="js/workspace.js?v=25"></script>
-  <script src="js/modals.js?v=25"></script>
-  <script src="js/editor.js?v=25"></script>
-  <script src="js/main.js?v=25"></script>
+  <script src="js/utils.js?v=26"></script>
+  <script src="js/levels.js?v=26"></script>
+  <script src="js/data.js?v=26"></script>
+  <script src="js/state.js?v=26"></script>
+  <script src="js/shop.js?v=26"></script>
+  <script src="js/i18n.js?v=26"></script>
+  <script src="js/i18n_langs.js?v=26"></script>
+  <script src="js/i18n_de.js?v=26"></script>
+  <script src="js/menu.js?v=26"></script>
+  <script src="js/fullscreen.js?v=26"></script>
+  <script src="js/firebase-sync.js?v=26"></script>
+  <script src="js/account.js?v=26"></script>
+  <script src="js/social.js?v=26"></script>
+  <script src="js/renderer3d.js?v=26"></script>
+  <script src="js/engine.js?v=26"></script>
+  <script src="js/workspace.js?v=26"></script>
+  <script src="js/modals.js?v=26"></script>
+  <script src="js/editor.js?v=26"></script>
+  <script src="js/main.js?v=26"></script>
 </body>
 </html>
