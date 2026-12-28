@@ -112,9 +112,40 @@ function canUseThreeWebGL() {
   }
 }
 
+const STYLE_3D_OVERRIDES = {
+  candy: { skyTop: 0x4c1d95, skyBot: 0xec4899, accent: 0xf472b6, rim: 0xfde047, base: 0x831843, roadA: 0xfdf2f8, roadB: 0xfce7f3, wall: 0xdb2777, wallCap: 0xf472b6 },
+  cyber: { skyTop: 0x020617, skyBot: 0x0e7490, accent: 0x22d3ee, rim: 0xa855f7, base: 0x090d16, roadA: 0x0f172a, roadB: 0x1e293b, wall: 0x0891b2, wallCap: 0x22d3ee },
+  lava:  { skyTop: 0x1c0a00, skyBot: 0x7c2d12, accent: 0xf97316, rim: 0xef4444, base: 0x27110a, roadA: 0x44403c, roadB: 0x292524, wall: 0x7f1d1d, wallCap: 0xf97316 },
+  space: { skyTop: 0x020617, skyBot: 0x312e81, accent: 0xa855f7, rim: 0x38bdf8, base: 0x0f0c29, roadA: 0x1e1b4b, roadB: 0x312e81, wall: 0x4c1d95, wallCap: 0x818cf8 },
+  gold:  { skyTop: 0x1c1917, skyBot: 0x78350f, accent: 0xfacc15, rim: 0xfef08a, base: 0x292524, roadA: 0xfffbeb, roadB: 0xfef3c7, wall: 0x92400e, wallCap: 0xfacc15 },
+};
+
 function getActiveTheme() {
+  const eqStyle = (typeof equippedCosmetics !== 'undefined' && equippedCosmetics && equippedCosmetics.style) || 'auto';
+  if (eqStyle !== 'auto' && STYLE_3D_OVERRIDES[eqStyle]) return STYLE_3D_OVERRIDES[eqStyle];
   const wId = (!isCustomLevelActive && activeLevelData && activeLevelData.world) ? activeLevelData.world : 5;
   return WORLD_3D_THEMES[wId] || WORLD_3D_THEMES[1];
+}
+
+function getRobotCosmeticColorHex() {
+  const cid = (typeof equippedCosmetics !== 'undefined' && equippedCosmetics && equippedCosmetics.color) || 'indigo';
+  if (typeof SHOP_CATALOG !== 'undefined' && Array.isArray(SHOP_CATALOG.colors)) {
+    const found = SHOP_CATALOG.colors.find((c) => c.id === cid);
+    if (found && found.hexNum != null) return found.hexNum;
+  }
+  return 0x4f46e5;
+}
+
+function applyCosmeticsTo3D() {
+  if (!r3d.initialized || !r3d.rootGroup) return;
+  if (r3d.robotGroup) {
+    r3d.rootGroup.remove(r3d.robotGroup);
+    clear3DGroup(r3d.robotGroup);
+    r3d.robotGroup = null;
+  }
+  build3DRobot();
+  r3d.robotHasSnap = false;
+  sync3DRobot(false);
 }
 
 function cellToWorld(r, c, rows = r3d.rows, cols = r3d.cols) {
@@ -290,13 +321,71 @@ function build3DRobot() {
   base.castShadow = true;
   inner.add(base);
 
-  // الجسم الرئيسي (مربع مستدير مدمج)
-  const bodyMat = new THREE.MeshStandardMaterial({ color: 0x4f46e5, roughness: 0.28, metalness: 0.42 });
-  const body = new THREE.Mesh(createRoundedBoxGeometry(0.54, 0.46, 0.54, 0.09), bodyMat);
-  body.position.y = 0.42;
-  body.castShadow = true;
-  body.receiveShadow = true;
-  inner.add(body);
+  const eqModel = (typeof equippedCosmetics !== 'undefined' && equippedCosmetics && equippedCosmetics.model) || 'classic';
+  const eqAcc = (typeof equippedCosmetics !== 'undefined' && equippedCosmetics && equippedCosmetics.accessory) || 'none';
+  const primaryHex = getRobotCosmeticColorHex();
+
+  // الجسم الرئيسي حسب النموذج المختار (4 مجانية + 4 مميزة)
+  const bodyMat = new THREE.MeshStandardMaterial({
+    color: eqModel === 'knight' ? 0xd97706 : (eqModel === 'ninja' ? 0x0f172a : (eqModel === 'astro' ? 0xf8fafc : primaryHex)),
+    roughness: eqModel === 'knight' ? 0.18 : 0.28,
+    metalness: eqModel === 'knight' || eqModel === 'mecha' ? 0.72 : 0.42,
+  });
+
+  if (eqModel === 'round') {
+    const orb = new THREE.Mesh(new THREE.SphereGeometry(0.29, 22, 22), bodyMat);
+    orb.position.y = 0.44;
+    orb.castShadow = true;
+    inner.add(orb);
+  } else if (eqModel === 'cube') {
+    const cube = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.48, 0.54), bodyMat);
+    cube.position.y = 0.42;
+    cube.castShadow = true;
+    inner.add(cube);
+  } else if (eqModel === 'rover') {
+    const chassis = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.28, 0.5), bodyMat);
+    chassis.position.y = 0.32;
+    chassis.castShadow = true;
+    inner.add(chassis);
+    const cabin = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.2, 0.42), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.2, metalness: 0.5 }));
+    cabin.position.set(0.04, 0.54, 0);
+    inner.add(cabin);
+    const wheelMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.8 });
+    [[-0.2, -0.27], [0.2, -0.27], [-0.2, 0.27], [0.2, 0.27]].forEach(([wx, wz]) => {
+      const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.08, 12), wheelMat);
+      wh.rotation.x = Math.PI / 2;
+      wh.position.set(wx, 0.14, wz);
+      inner.add(wh);
+    });
+  } else if (eqModel === 'mecha') {
+    const chest = new THREE.Mesh(createRoundedBoxGeometry(0.62, 0.5, 0.62, 0.06), bodyMat);
+    chest.position.y = 0.45;
+    chest.castShadow = true;
+    inner.add(chest);
+    [-0.38, 0.38].forEach((sz) => {
+      const sh = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.22, 0.18), new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.7, roughness: 0.25 }));
+      sh.position.set(0, 0.58, sz);
+      inner.add(sh);
+    });
+  } else {
+    const body = new THREE.Mesh(createRoundedBoxGeometry(0.54, 0.46, 0.54, 0.09), bodyMat);
+    body.position.y = 0.42;
+    body.castShadow = true;
+    body.receiveShadow = true;
+    inner.add(body);
+  }
+
+  // وشاح النينجا أو فيزر الفضاء
+  if (eqModel === 'ninja') {
+    const band = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.08, 0.58), new THREE.MeshBasicMaterial({ color: 0xe11d48 }));
+    band.position.y = 0.57;
+    inner.add(band);
+  } else if (eqModel === 'astro') {
+    const visor = new THREE.Mesh(new THREE.SphereGeometry(0.24, 16, 16), new THREE.MeshStandardMaterial({ color: 0x0284c7, emissive: 0x0369a1, emissiveIntensity: 0.35, metalness: 0.85, roughness: 0.1 }));
+    visor.position.set(0.16, 0.45, 0);
+    visor.scale.set(0.85, 0.85, 1.15);
+    inner.add(visor);
+  }
 
   // ياقة مضيئة
   const collarMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.35, metalness: 0.2 });
@@ -353,6 +442,67 @@ function build3DRobot() {
   const tip = new THREE.Mesh(new THREE.SphereGeometry(0.065, 14, 14), tipMat);
   tip.position.set(0, 0.84, 0);
   inner.add(tip);
+
+  // إكسسوارات المتجر ثلاثية الأبعاد
+  if (eqAcc === 'crown') {
+    const cMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xd97706, emissiveIntensity: 0.35, metalness: 0.85, roughness: 0.15 });
+    const crownBase = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.19, 0.12, 8), cMat);
+    crownBase.position.y = 0.72;
+    inner.add(crownBase);
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2;
+      const spike = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.16, 6), cMat);
+      spike.position.set(Math.cos(a) * 0.17, 0.84, Math.sin(a) * 0.17);
+      inner.add(spike);
+    }
+  } else if (eqAcc === 'wizard') {
+    const hatMat = new THREE.MeshStandardMaterial({ color: 0x5b21b6, roughness: 0.4 });
+    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.38, 0.04, 18), hatMat);
+    brim.position.y = 0.68;
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.44, 16), hatMat);
+    cone.position.y = 0.9;
+    const band = new THREE.Mesh(new THREE.TorusGeometry(0.21, 0.025, 8, 20), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
+    band.rotation.x = Math.PI / 2;
+    band.position.y = 0.71;
+    inner.add(brim, cone, band);
+  } else if (eqAcc === 'horns') {
+    const hMat = new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xea580c, emissiveIntensity: 0.45, metalness: 0.4, roughness: 0.25 });
+    [-0.19, 0.19].forEach((hz) => {
+      const horn = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.26, 8), hMat);
+      horn.position.set(0, 0.78, hz);
+      horn.rotation.x = hz < 0 ? -0.45 : 0.45;
+      inner.add(horn);
+    });
+  } else if (eqAcc === 'halo') {
+    const halo = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.032, 10, 24), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+    halo.rotation.x = Math.PI / 2;
+    halo.position.y = 0.92;
+    inner.add(halo);
+  } else if (eqAcc === 'shades') {
+    const shMat = new THREE.MeshStandardMaterial({ color: 0x020617, metalness: 0.95, roughness: 0.05 });
+    const glass = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.11, 0.4), shMat);
+    glass.position.set(0.32, 0.46, 0);
+    const rim = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.025, 0.42), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+    rim.position.set(0.325, 0.52, 0);
+    inner.add(glass, rim);
+  } else if (eqAcc === 'antenna') {
+    [-0.14, 0.14].forEach((az) => {
+      const st = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.022, 0.22, 8), baseMat);
+      st.position.set(0, 0.75, az);
+      const b = new THREE.Mesh(new THREE.SphereGeometry(0.048, 10, 10), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+      b.position.set(0, 0.87, az);
+      inner.add(st, b);
+    });
+  } else if (eqAcc === 'wings') {
+    const wMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0ea5e9, emissiveIntensity: 0.55, transparent: true, opacity: 0.88 });
+    [-0.36, 0.36].forEach((wz) => {
+      const wing = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.36, 0.05), wMat);
+      wing.position.set(-0.22, 0.48, wz);
+      wing.rotation.y = wz < 0 ? 0.5 : -0.5;
+      wing.rotation.z = 0.25;
+      inner.add(wing);
+    });
+  }
 
   // حلقة الانتظار الزمني ⏳
   const waitRingGeo = new THREE.TorusGeometry(0.38, 0.035, 10, 28);
@@ -555,6 +705,41 @@ function rebuild3DBoard(grid) {
   r3d.dirLight.shadow.camera.top = (maxDim * 0.8 + 1.5);
   r3d.dirLight.shadow.camera.bottom = -(maxDim * 0.8 + 1.5);
   r3d.dirLight.shadow.camera.updateProjectionMatrix();
+
+  // رسم الحراس الآليين المتحركين (Patrolling Guard Drones)
+  if (typeof getActiveDronePositions === 'function') {
+    const drones = getActiveDronePositions(activeTick, grid);
+    drones.forEach((dr) => {
+      const dp = cellToWorld(dr.r, dr.c, rows, cols);
+      const dg = new THREE.Group();
+      dg.position.set(dp.x, 0.36, dp.z);
+
+      const hull = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.28, 1),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.25, metalness: 0.8 })
+      );
+      hull.castShadow = true;
+      dg.add(hull);
+
+      const eye = new THREE.Mesh(
+        new THREE.SphereGeometry(0.1, 12, 12),
+        new THREE.MeshBasicMaterial({ color: 0xef4444 })
+      );
+      eye.position.set(0, 0.06, 0.22);
+      dg.add(eye);
+
+      const warnRing = new THREE.Mesh(
+        new THREE.TorusGeometry(0.38, 0.035, 8, 24),
+        new THREE.MeshBasicMaterial({ color: 0xf43f5e, transparent: true, opacity: 0.88 })
+      );
+      warnRing.rotation.x = Math.PI / 2;
+      warnRing.position.y = -0.18;
+      dg.add(warnRing);
+
+      r3d.dynamicGroup.add(dg);
+      r3d.animatedItems.push({ kind: 'floatSpin', mesh: dg, baseY: 0.36, phase: dr.homeR + dr.homeC });
+    });
+  }
 
   sync3DTrail();
 }
@@ -1126,6 +1311,13 @@ function build3DTile(r, c, t, x, z, activeTick, isEd, th) {
     hRing.position.y = 0.04;
     cellGroup.add(hRing);
     r3d.animatedItems.push({ kind: 'flag', mesh: hRing, ring: hRing, phase: 0 });
+  } else if (t === 23 || t === 24) {
+    // مسار الحارس الآلي المتحرك (مخطط أحمر داكن)
+    addRoadBase(0xffe4e6, 0.45, 0.12);
+    const barGeo = t === 23 ? new THREE.BoxGeometry(0.86, 0.03, 0.12) : new THREE.BoxGeometry(0.12, 0.03, 0.86);
+    const bar = new THREE.Mesh(barGeo, new THREE.MeshBasicMaterial({ color: 0xf43f5e, transparent: true, opacity: 0.65 }));
+    bar.position.y = 0.025;
+    cellGroup.add(bar);
   } else {
     addRoadBase();
   }
@@ -1637,6 +1829,7 @@ function getRobotFrontSensorLabel() {
     15: 'pov_ilaser', 16: 'pov_ilaser', 17: 'pov_boots',
     18: 'pov_elevator', 19: 'pov_elevator', 20: 'pov_high_deck',
     21: 'pov_jetpack', 22: 'pov_landing',
+    23: 'pov_drone', 24: 'pov_drone',
   };
   const seen = t(tileKeys[tc] || 'pov_road');
   return `${dLbl} • ${t('pov_ahead')}: ${seen}`;
