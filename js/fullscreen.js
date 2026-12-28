@@ -1,13 +1,42 @@
 /*****************************************************************
- * وضع ملء الشاشة التفاعلي أثناء تنفيذ التعليمات (Fullscreen Execution)
- * ينقل مساحة اللعب الحقيقية (WebGL 3D / 2D) بسلاسة إلى شاشة كاملة
- * مع لوحة جانبية حيّة لتتبّع تنفيذ اللبنات وكود Python لحظة بلحظة.
+ * وضع ملء الشاشة التفاعلي القابل للتعديل (Fullscreen Live IDE)
+ * ينقل مساحة اللعب الحقيقية (WebGL 3D / 2D) ومكتبة اللبنات وساحة البرمجة
+ * مباشرة إلى شاشة كاملة لإمكانية التعديل والنسخ والتشغيل الحي بدون إعادة بناء.
  *****************************************************************/
 let execFullscreenOpen = false;
-let execFsSideTab = 'blocks'; // 'blocks' | 'python'
+let execFsSideTab = 'edit'; // 'edit' | 'python'
 let autoFullscreenEnabled = safeGetStorage('robot_coder_v5_auto_fs', true);
-let boardHomeParent = null;
-let boardHomePlaceholder = null;
+
+const fsSlots = {
+  board: { homeParent: null, placeholder: null },
+  palette: { homeParent: null, placeholder: null },
+  workspace: { homeParent: null, placeholder: null },
+};
+
+function moveNodeToFsSlot(nodeId, slotId, key) {
+  const node = document.getElementById(nodeId);
+  const slot = document.getElementById(slotId);
+  if (!node || !slot) return;
+  const info = fsSlots[key];
+  if (!info.placeholder) {
+    info.placeholder = document.createElement('div');
+    info.placeholder.id = `fs-home-ph-${key}`;
+    info.placeholder.className = 'hidden';
+  }
+  if (node.parentNode !== slot) {
+    info.homeParent = node.parentNode;
+    if (info.homeParent) info.homeParent.insertBefore(info.placeholder, node);
+    slot.appendChild(node);
+  }
+}
+
+function restoreNodeFromFsSlot(nodeId, key) {
+  const node = document.getElementById(nodeId);
+  const info = fsSlots[key];
+  if (!node || !info.homeParent || !info.placeholder || info.placeholder.parentNode !== info.homeParent) return;
+  info.homeParent.insertBefore(node, info.placeholder);
+  info.placeholder.remove();
+}
 
 function setAutoFullscreen(enabled) {
   autoFullscreenEnabled = !!enabled;
@@ -27,33 +56,27 @@ function toggleExecFullscreen(forceState = null) {
 
 function openExecFullscreen() {
   const overlay = document.getElementById('exec-fullscreen-overlay');
-  const slot = document.getElementById('exec-fs-board-slot');
-  const boardContainer = document.getElementById('board-container');
-  if (!overlay || !slot || !boardContainer) return;
+  if (!overlay) return;
 
   if (!execFullscreenOpen) {
-    boardHomeParent = boardContainer.parentNode;
-    if (!boardHomePlaceholder) {
-      boardHomePlaceholder = document.createElement('div');
-      boardHomePlaceholder.id = 'board-home-placeholder';
-      boardHomePlaceholder.className = 'w-full aspect-square max-w-[340px] sm:max-w-[420px] lg:max-w-[450px] mx-auto rounded-2xl border-2 border-dashed border-indigo-400/50 bg-indigo-50/40 flex items-center justify-center text-xs font-extrabold text-indigo-700 p-4 text-center';
-      boardHomePlaceholder.textContent = '⛶';
-    }
-    if (boardHomeParent && boardContainer.parentNode !== slot) {
-      boardHomeParent.insertBefore(boardHomePlaceholder, boardContainer);
-      slot.appendChild(boardContainer);
-    }
+    // نقل اللوحة الحقيقية + مكتبة اللبنات + ساحة البرمجة القابلة للتعديل
+    moveNodeToFsSlot('board-container', 'exec-fs-board-slot', 'board');
+    moveNodeToFsSlot('palette-panel', 'exec-fs-palette-slot', 'palette');
+    moveNodeToFsSlot('workspace-panel', 'exec-fs-workspace-slot', 'workspace');
+
+    const pal = document.getElementById('palette-panel');
+    const ws = document.getElementById('workspace-panel');
+    if (pal) pal.classList.remove('hidden');
+    if (ws) ws.classList.remove('hidden');
+
     execFullscreenOpen = true;
     overlay.classList.remove('hidden');
+    overlay.classList.add('fs-active-ide');
     document.body.style.overflow = 'hidden';
 
-    // محاولة تفعيل Browser Fullscreen API بلطف إن أراد المستخدم ذلك
-    try {
-      if (typeof refreshLucideIcons === 'function') refreshLucideIcons();
-    } catch (e) {}
+    try { if (typeof refreshLucideIcons === 'function') refreshLucideIcons(); } catch (e) {}
   }
 
-  // مزامنة الحالة والأزرار
   const chk2 = document.getElementById('exec-fs-auto-chk');
   if (chk2) chk2.checked = autoFullscreenEnabled;
   const sp = document.getElementById('exec-fs-speed');
@@ -70,24 +93,29 @@ function openExecFullscreen() {
       positionRobotSprite(grid.length, grid[0].length);
     }
     if (typeof resize3DRenderer === 'function') resize3DRenderer();
-    setTimeout(() => {
-      if (typeof resize3DRenderer === 'function') resize3DRenderer();
-    }, 120);
+    setTimeout(() => { if (typeof resize3DRenderer === 'function') resize3DRenderer(); }, 100);
   });
 }
 
 function closeExecFullscreen() {
   if (!execFullscreenOpen) return;
   const overlay = document.getElementById('exec-fullscreen-overlay');
-  const boardContainer = document.getElementById('board-container');
 
-  if (boardContainer && boardHomeParent && boardHomePlaceholder && boardHomePlaceholder.parentNode === boardHomeParent) {
-    boardHomeParent.insertBefore(boardContainer, boardHomePlaceholder);
-    boardHomePlaceholder.remove();
-  }
+  restoreNodeFromFsSlot('board-container', 'board');
+  restoreNodeFromFsSlot('palette-panel', 'palette');
+  restoreNodeFromFsSlot('workspace-panel', 'workspace');
+
   execFullscreenOpen = false;
-  if (overlay) overlay.classList.add('hidden');
+  if (overlay) {
+    overlay.classList.add('hidden');
+    overlay.classList.remove('fs-active-ide');
+  }
   document.body.style.overflow = '';
+
+  // إعادة ضبط عرض الهاتف المحمول
+  if (typeof setMobileView === 'function' && typeof mobileViewMode !== 'undefined' && window.innerWidth < 1024) {
+    setMobileView(mobileViewMode);
+  }
 
   requestAnimationFrame(() => {
     const grid = currentMode === 'editor' ? editorGrid : gridState;
@@ -99,74 +127,32 @@ function closeExecFullscreen() {
 }
 
 function switchExecFsTab(tab, playAudio = true) {
-  execFsSideTab = tab === 'python' ? 'python' : 'blocks';
-  const bBtn = document.getElementById('exec-fs-tab-blocks');
+  execFsSideTab = tab === 'python' ? 'python' : 'edit';
+  const eBtn = document.getElementById('exec-fs-tab-edit');
   const pBtn = document.getElementById('exec-fs-tab-python');
-  const bWrap = document.getElementById('exec-fs-blocks-list');
+  const palSlot = document.getElementById('exec-fs-palette-slot');
+  const wsSlot = document.getElementById('exec-fs-workspace-slot');
   const pWrap = document.getElementById('exec-fs-python-code');
+
   const activeCls = 'flex-1 py-1.5 px-2.5 rounded-lg text-xs font-black bg-indigo-600 text-white shadow-sm transition';
   const idleCls = 'flex-1 py-1.5 px-2.5 rounded-lg text-xs font-black text-slate-300 hover:text-white transition';
-  if (bBtn) bBtn.className = execFsSideTab === 'blocks' ? activeCls : idleCls;
+  if (eBtn) eBtn.className = execFsSideTab === 'edit' ? activeCls : idleCls;
   if (pBtn) pBtn.className = execFsSideTab === 'python' ? activeCls : idleCls;
-  if (bWrap) bWrap.classList.toggle('hidden', execFsSideTab !== 'blocks');
+
+  if (palSlot) palSlot.classList.toggle('hidden', execFsSideTab !== 'edit');
+  if (wsSlot) wsSlot.classList.toggle('hidden', execFsSideTab !== 'edit');
   if (pWrap) pWrap.classList.toggle('hidden', execFsSideTab !== 'python');
+
   renderExecFullscreenPanel();
   if (playAudio) playSound('click');
 }
 
-function renderExecFsBlockNode(b, depth = 0) {
-  if (!b || !BLOCK_META[b.type]) return '';
-  const meta = BLOCK_META[b.type];
-  let label = getBlockLabel(b.type);
-  if (b.type === 'repeat') label = `${label.replace('[N]', String(b.count || 3))}`;
-  else if (b.type === 'if_cond' || b.type === 'if_else') {
-    const condLbl = typeof getCondLabel === 'function' ? getCondLabel(b.condition) : b.condition;
-    label = `${label.replace('[شرط]', condLbl).replace('[cond]', condLbl).replace('[Bedingung]', condLbl)}`;
-  }
-
-  const padPx = depth * 12;
-  let html = `<div data-fs-block-id="${b.id}" class="exec-fs-block scratch-block ${meta.cat} px-2.5 py-1.5 text-xs font-extrabold flex items-center justify-between gap-2 transition" style="margin-inline-start:${padPx}px">
-    <span class="truncate">${escapeHtml(label)}</span>
-    <span class="exec-fs-arrow hidden text-amber-200 font-black shrink-0">◀</span>
-  </div>`;
-
-  if (Array.isArray(b.children) && b.children.length > 0) {
-    html += `<div class="space-y-1 border-s-2 border-white/20 ps-1.5 mt-1" style="margin-inline-start:${padPx + 6}px">`;
-    b.children.forEach((ch) => { html += renderExecFsBlockNode(ch, 0); });
-    html += `</div>`;
-  }
-  if (Array.isArray(b.elseChildren) && b.elseChildren.length > 0) {
-    html += `<div class="text-[10px] font-black text-amber-300 mt-1" style="margin-inline-start:${padPx + 10}px">${t('else_label')}</div>`;
-    html += `<div class="space-y-1 border-s-2 border-amber-300/40 ps-1.5 mt-0.5" style="margin-inline-start:${padPx + 6}px">`;
-    b.elseChildren.forEach((ch) => { html += renderExecFsBlockNode(ch, 0); });
-    html += `</div>`;
-  }
-  return html;
-}
-
 function renderExecFullscreenPanel() {
   if (!execFullscreenOpen) return;
-  const bWrap = document.getElementById('exec-fs-blocks-list');
-  if (bWrap) {
-    let html = '';
-    const renderSection = (title, list, accent) => {
-      if (!list || list.length === 0) return;
-      html += `<div class="space-y-1.5">
-        <div class="text-[10px] font-black ${accent} uppercase tracking-wide px-1">${escapeHtml(title)}</div>
-        <div class="space-y-1">${list.map((b) => renderExecFsBlockNode(b, 0)).join('')}</div>
-      </div>`;
-    };
-    renderSection(t('tab_main'), mainBlocks, 'text-sky-300');
-    renderSection(t('tab_f1'), f1Blocks, 'text-rose-300');
-    renderSection(t('tab_f2'), f2Blocks, 'text-fuchsia-300');
-    bWrap.innerHTML = html || `<div class="text-center py-8 text-xs font-bold text-slate-400">${t('msg_empty_prog')}</div>`;
-  }
-
   const pWrap = document.getElementById('exec-fs-python-code');
   if (pWrap && typeof renderPythonInto === 'function') {
     renderPythonInto(pWrap, 'fspy');
   }
-
   if (currentExecutingBlockId) {
     highlightExecFullscreenBlock(currentExecutingBlockId);
   }
@@ -174,25 +160,11 @@ function renderExecFullscreenPanel() {
 
 function highlightExecFullscreenBlock(blockId) {
   if (!execFullscreenOpen) return;
-  document.querySelectorAll('.exec-fs-block.executing').forEach((el) => {
-    el.classList.remove('executing');
-    const arr = el.querySelector('.exec-fs-arrow');
-    if (arr) arr.classList.add('hidden');
-  });
-  if (blockId) {
-    const target = document.querySelector(`[data-fs-block-id="${blockId}"]`);
-    if (target) {
-      target.classList.add('executing');
-      const arr = target.querySelector('.exec-fs-arrow');
-      if (arr) arr.classList.remove('hidden');
-      target.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    }
-    if (typeof currentPythonLineMap !== 'undefined' && currentPythonLineMap[blockId] !== undefined) {
-      const pyEl = document.getElementById(`fspy-line-${currentPythonLineMap[blockId]}`);
-      if (pyEl) {
-        pyEl.classList.add('py-line-active');
-        pyEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-      }
+  if (blockId && typeof currentPythonLineMap !== 'undefined' && currentPythonLineMap[blockId] !== undefined) {
+    const pyEl = document.getElementById(`fspy-line-${currentPythonLineMap[blockId]}`);
+    if (pyEl) {
+      pyEl.classList.add('py-line-active');
+      pyEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
   }
 }
