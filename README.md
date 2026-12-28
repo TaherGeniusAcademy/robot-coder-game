@@ -87,7 +87,7 @@ Ouvrez `index.html` dans un navigateur moderne ou déployez gratuitement via **G
 
 <a id="-english"></a>
 
-## 🇬🇧 English — Programmer Robot Adventure
+## 🇺🇸 English — Programmer Robot Adventure
 
 **Programmer Robot Adventure** is an interactive educational puzzle game inspired by Scratch that teaches visual block coding, algorithmic thinking, and logic. Arrange colored blocks to guide a smart robot across 3D/2D mazes, collect gems 💎, master spatial & timing obstacles, and reach the flag 🏁.
 
