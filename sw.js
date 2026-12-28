@@ -1,4 +1,4 @@
-const CACHE_NAME = 'robot-coder-v38';
+const CACHE_NAME = 'robot-coder-v39';
 const APP_ASSETS = [
   './',
   './index.html',
