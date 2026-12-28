@@ -77,6 +77,10 @@ const r3d = {
   robotTarget: { x: 0, y: 0, z: 0 },
   robotRotY: 0,
   robotTargetRotY: 0,
+  povYawOffset: 0,
+  povPitchOffset: 0,
+  targetPovYaw: 0,
+  targetPovPitch: 0,
   robotHasSnap: false,
   jumpAnim: { active: false, t: 0, duration: 0.34, startX: 0, startZ: 0, endX: 0, endZ: 0 },
   waitAnimTimer: 0,
@@ -2231,9 +2235,17 @@ function sync3DRobot(allowSmooth = true) {
     : robot;
 
   const wp = cellToWorld(rObj.r, rObj.c, grid.length, grid[0].length);
+  const nextRotY = -(rObj.visualAngle * Math.PI) / 180;
+  const movedOrTurned = Math.abs(wp.x - r3d.robotTarget.x) > 0.01 || Math.abs(wp.z - r3d.robotTarget.z) > 0.01 || Math.abs(nextRotY - r3d.robotTargetRotY) > 0.01;
   r3d.robotTarget.x = wp.x;
   r3d.robotTarget.z = wp.z;
-  r3d.robotTargetRotY = -(rObj.visualAngle * Math.PI) / 180;
+  r3d.robotTargetRotY = nextRotY;
+
+  // إعادة توجيه نظرة الرأس تدريجياً نحو الأمام عند حركة الروبوت أو دورانه
+  if (movedOrTurned && !r3d.pointer.down) {
+    r3d.targetPovYaw = 0;
+    r3d.targetPovPitch = 0;
+  }
 
   if (!r3d.robotHasSnap || !allowSmooth || currentMode === 'editor') {
     r3d.jumpAnim.active = false;
@@ -2499,6 +2511,10 @@ function start3DLoop() {
     const lookY = robotY + 0.28;
     const lookZ = r3d.robotPos.z + fz * 2.5;
 
+    // تنعيم التفاتة الرأس الحرة في وضع POV فقط (لا يغيّر اتجاه الروبوت أو المنطق أبداً)
+    r3d.povYawOffset = dampVal(r3d.povYawOffset, r3d.targetPovYaw, 12.0, dt);
+    r3d.povPitchOffset = dampVal(r3d.povPitchOffset, r3d.targetPovPitch, 12.0, dt);
+
     const fullW = Math.max(1, r3d.canvasW || 380);
     const fullH = Math.max(1, r3d.canvasH || 380);
 
@@ -2516,9 +2532,14 @@ function start3DLoop() {
         r3d.camera.fov = 66;
         r3d.camera.updateProjectionMatrix();
       }
+      const headYaw = r3d.robotRotY + r3d.povYawOffset;
+      const cosPitch = Math.cos(r3d.povPitchOffset);
+      const povLookX = eyeX + Math.cos(headYaw) * cosPitch * 2.5;
+      const povLookY = eyeY - 0.26 + Math.sin(r3d.povPitchOffset) * 2.5;
+      const povLookZ = eyeZ - Math.sin(headYaw) * cosPitch * 2.5;
       r3d.scene.fog = null;
       r3d.camera.position.set(eyeX, eyeY, eyeZ);
-      r3d.camera.lookAt(lookX, lookY, lookZ);
+      r3d.camera.lookAt(povLookX, povLookY, povLookZ);
       if (r3d.robotGroup) r3d.robotGroup.visible = false;
       if (r3d.robotContactShadow) r3d.robotContactShadow.visible = false;
       r3d.renderer.setScissorTest(false);
@@ -2607,12 +2628,19 @@ function bind3DPointerControls(dom) {
 
   dom.addEventListener('pointermove', (e) => {
     if (r3d.pointer.down) {
-      if (r3d.cam.preset === 'pov') return;
       const dx = e.clientX - r3d.pointer.lastX;
       const dy = e.clientY - r3d.pointer.lastY;
       r3d.pointer.lastX = e.clientX;
       r3d.pointer.lastY = e.clientY;
       r3d.pointer.moved += Math.abs(dx) + Math.abs(dy);
+      if (r3d.cam.preset === 'pov') {
+        const sens = 0.0045;
+        const maxYaw = Math.PI * 0.65;
+        const maxPitch = 0.55;
+        r3d.targetPovYaw = Math.max(-maxYaw, Math.min(maxYaw, r3d.targetPovYaw - dx * sens));
+        r3d.targetPovPitch = Math.max(-maxPitch, Math.min(maxPitch, r3d.targetPovPitch - dy * sens));
+        return;
+      }
       r3d.cam.targetTheta -= dx * 0.0085;
       r3d.cam.targetPhi = Math.max(0.22, Math.min(1.22, r3d.cam.targetPhi - dy * 0.0075));
       if (r3d.hoverRing) r3d.hoverRing.visible = false;
@@ -2646,6 +2674,10 @@ function bind3DPointerControls(dom) {
     dom.style.cursor = 'grab';
   });
 
+  dom.addEventListener('dblclick', () => {
+    if (r3d.cam.preset === 'pov') resetPovLook(true);
+  });
+
   dom.addEventListener('wheel', (e) => {
     e.preventDefault();
     const delta = e.deltaY * 0.004;
@@ -2653,10 +2685,18 @@ function bind3DPointerControls(dom) {
   }, { passive: false });
 }
 
+function resetPovLook(playAudio = false) {
+  r3d.targetPovYaw = 0;
+  r3d.targetPovPitch = 0;
+  if (playAudio && typeof playSound === 'function') playSound('click');
+}
+
 // --- أزرار التحكم في الكاميرا والتبديل بين 2D / 3D + كاميرا الروبوت ---
 function setCamera3DPreset(preset = 'iso') {
   const maxDim = Math.max(r3d.rows || 5, r3d.cols || 5);
   r3d.cam.preset = preset;
+  r3d.targetPovYaw = 0;
+  r3d.targetPovPitch = 0;
   if (preset === 'top') {
     r3d.cam.targetTheta = 0;
     r3d.cam.targetPhi = 0.24;
