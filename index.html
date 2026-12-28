@@ -15,7 +15,7 @@
   <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/bold/style.css" />
   <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css" />
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
-  <link rel="stylesheet" href="styles.css?v=34" />
+  <link rel="stylesheet" href="styles.css?v=35" />
 </head>
 <body class="pb-16 sm:pb-12">
   <canvas id="confetti-canvas" class="fixed inset-0 pointer-events-none z-[80]"></canvas>
@@ -1352,82 +1352,83 @@
     </div>
   </aside>
 
-  <!-- شاشة العرض الكامل أثناء تنفيذ التعليمات (بدون backdrop-blur لمنع تثاقل WebGL) -->
-  <div id="exec-fullscreen-overlay" class="hidden fixed inset-0 z-[45] bg-slate-950/[0.97] text-white flex flex-col p-2.5 sm:p-4 gap-2.5 sm:gap-3 overflow-hidden">
-    <!-- الشريط العلوي -->
-    <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-900/90 border border-slate-700/80 rounded-2xl px-3 sm:px-4 py-2 shrink-0">
-      <div class="flex items-center gap-2 min-w-0">
-        <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
-        <span id="exec-fs-level-title" class="text-xs sm:text-base font-black text-white truncate"></span>
+  <!-- شاشة العرض الكامل المتجاوبة (Desktop Split IDE + Mobile Tabbed View) -->
+  <div id="exec-fullscreen-overlay" class="hidden fixed inset-0 z-[45] h-[100dvh] bg-slate-950/[0.98] text-white flex flex-col p-2 sm:p-3 gap-2 overflow-hidden" style="padding-bottom: max(0.5rem, env(safe-area-inset-bottom));">
+    <!-- الشريط العلوي المدمج -->
+    <div class="flex items-center justify-between gap-2 bg-slate-900/95 border border-slate-700/80 rounded-2xl px-2.5 sm:px-3.5 py-1.5 sm:py-2 shrink-0">
+      <div class="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
+        <span class="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
+        <span id="exec-fs-level-title" class="text-xs sm:text-sm font-black text-white truncate"></span>
       </div>
-      <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-black">
+      <div class="hidden sm:flex items-center gap-1 text-[10px] font-black shrink-0">
         <span id="exec-fs-tick" class="px-2 py-0.5 rounded-lg bg-slate-800 border border-slate-700 text-orange-300">⏱️ 0</span>
         <span id="exec-fs-gems" class="px-2 py-0.5 rounded-lg bg-slate-800 border border-slate-700 text-cyan-300">💎 0/0</span>
         <span id="exec-fs-coins" class="px-2 py-0.5 rounded-lg bg-slate-800 border border-slate-700 text-amber-300">🪙 0/0</span>
         <span id="exec-fs-key" class="px-2 py-0.5 rounded-lg bg-slate-800 border border-slate-700 text-yellow-300">🔑 لا</span>
         <span id="exec-fs-ops" class="px-2 py-0.5 rounded-lg bg-slate-800 border border-slate-700 text-indigo-300">0</span>
         <span id="exec-fs-blocks" class="px-2 py-0.5 rounded-lg bg-slate-800 border border-slate-700 text-emerald-300">0/2</span>
-        <button type="button" onclick="closeExecFullscreen()" class="px-3 py-1 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-black transition inline-flex items-center gap-1 shadow">
-          <span>✕</span><span data-i18n="fs_exit">خروج</span>
-        </button>
       </div>
+      <button type="button" onclick="closeExecFullscreen()" class="px-2.5 sm:px-3 py-1 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-[11px] sm:text-xs font-black transition inline-flex items-center gap-1 shadow shrink-0">
+        <span>✕</span><span data-i18n="fs_exit">خروج</span>
+      </button>
     </div>
 
-    <!-- المحتوى الرئيسي: ساحة اللعب القابلة للتحريك وتغيير الحجم + مكتبة اللبنات وساحة البرمجة -->
-    <div id="exec-fs-main-grid" class="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch overflow-y-auto lg:overflow-hidden">
-      <!-- نافذة مساحة اللعب (قابلة للتحريك بالسحب وتغيير الحجم من الزاوية) -->
-      <div id="exec-fs-board-col" class="lg:col-span-5 min-h-0 flex items-center justify-center">
-        <div id="exec-fs-board-window" class="exec-fs-board-win w-full h-full max-h-full flex flex-col bg-slate-900/95 border border-slate-700/90 rounded-2xl shadow-2xl overflow-hidden relative">
-          <!-- شريط السحب العلوي وأزرار التحكم في الحجم والتموضع -->
-          <div id="exec-fs-board-drag-handle" class="exec-fs-drag-bar flex items-center justify-between gap-2 px-2.5 py-1.5 bg-slate-800/95 border-b border-slate-700/80 select-none shrink-0" title="اسحب لتحريك الشاشة">
-            <div class="flex items-center gap-1.5 min-w-0">
-              <span class="text-slate-400 text-sm leading-none font-black">⋮⋮</span>
-              <span data-i18n="fs_board_title" class="text-[11px] font-black text-slate-200 truncate">ساحة اللعب</span>
-              <span data-i18n="fs_drag_hint" class="hidden sm:inline text-[10px] font-bold text-slate-400 truncate">• اسحب للتحريك</span>
-            </div>
-            <div class="flex items-center gap-1 shrink-0" onpointerdown="event.stopPropagation()">
-              <button type="button" onclick="nudgeExecFsBoardSize(-48)" class="w-6 h-6 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-xs font-black transition" aria-label="Smaller" title="−">−</button>
-              <button type="button" onclick="nudgeExecFsBoardSize(48)" class="w-6 h-6 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-xs font-black transition" aria-label="Larger" title="+">+</button>
-              <button id="exec-fs-win-reset" type="button" onclick="resetExecFsBoardWindow()" data-i18n-title="fs_reset_win" title="إعادة الموضع والحجم الافتراضي" class="px-1.5 h-6 rounded-lg bg-indigo-600/80 hover:bg-indigo-500 text-white text-[10px] font-black transition">↺</button>
-            </div>
-          </div>
+    <!-- شريط تبويبات الهاتف واللوحيات فقط (< lg) -->
+    <div id="exec-fs-mobile-tabs" class="lg:hidden grid grid-cols-4 gap-1 bg-slate-900/95 border border-slate-700/80 p-1 rounded-xl shrink-0">
+      <button id="exec-fs-mtab-board" type="button" onclick="switchExecFsMobileTab('board')" class="py-1.5 px-1 rounded-lg text-[10px] sm:text-xs font-black bg-indigo-600 text-white transition truncate" data-i18n="fs_board_title">ساحة اللعب</button>
+      <button id="exec-fs-mtab-palette" type="button" onclick="switchExecFsMobileTab('palette')" class="py-1.5 px-1 rounded-lg text-[10px] sm:text-xs font-black text-slate-300 transition truncate" data-i18n="mview_palette">🧱 المكتبة</button>
+      <button id="exec-fs-mtab-workspace" type="button" onclick="switchExecFsMobileTab('workspace')" class="py-1.5 px-1 rounded-lg text-[10px] sm:text-xs font-black text-slate-300 transition truncate" data-i18n="mview_workspace">📋 برنامجي</button>
+      <button id="exec-fs-mtab-python" type="button" onclick="switchExecFsMobileTab('python')" class="py-1.5 px-1 rounded-lg text-[10px] sm:text-xs font-black text-slate-300 transition truncate" data-i18n="fs_tab_python">Python</button>
+    </div>
 
-          <!-- شريط الكاميرا + مساحة اللعب + شريط التحكم -->
-          <div class="flex-1 min-h-0 flex flex-col items-center justify-between gap-1.5 p-2 overflow-hidden">
-            <div id="exec-fs-camera-slot" class="w-full max-w-[540px] bg-white/95 text-slate-900 rounded-xl px-2 py-1 shadow shrink-0"></div>
-            <div id="exec-fs-board-slot" class="flex-1 min-h-0 w-full flex items-center justify-center overflow-hidden"></div>
-            <div id="exec-fs-feedback" class="hidden w-full rounded-xl border px-2.5 py-1.5 text-xs font-extrabold text-center shrink-0"></div>
-            <div class="flex flex-wrap items-center justify-center gap-1.5 shrink-0 w-full">
-              <button id="exec-fs-btn-run" type="button" onclick="runProgram()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs shadow-lg transition inline-flex items-center gap-1.5">
-                <span>▶️</span><span data-i18n="btn_run">تشغيل البرنامج</span>
-              </button>
-              <button type="button" onclick="stepProgram()" class="px-3 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-extrabold text-xs transition" data-i18n="btn_step">⏭️ خطوة</button>
-              <button type="button" onclick="stopAndReset()" class="px-3 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-white font-extrabold text-xs transition" data-i18n="btn_reset">🔄 إعادة</button>
-              <select id="exec-fs-speed" onchange="runSpeedMs = Number(this.value); const s = document.getElementById('speed-select'); if (s) s.value = this.value;" class="px-2.5 py-2 rounded-xl bg-slate-800 border border-slate-600 text-white text-xs font-extrabold">
-                <option value="520" data-i18n="speed_slow">🐢 بطيء</option>
-                <option value="320" data-i18n="speed_normal" selected>⚡ عادي</option>
-                <option value="150" data-i18n="speed_fast">🚀 سريع</option>
-              </select>
-            </div>
-          </div>
-
-          <!-- مقبض تغيير الحجم من الزاوية السفلية -->
-          <div id="exec-fs-board-resize-handle" class="exec-fs-resize-grip" data-i18n-title="fs_resize_hint" title="اسحب لتغيير الحجم" aria-label="Resize"></div>
+    <!-- المحتوى الرئيسي -->
+    <div id="exec-fs-main-grid" class="flex-1 min-h-0 flex flex-col lg:grid lg:grid-cols-12 gap-2 sm:gap-3 overflow-hidden">
+      <!-- مساحة اللعب -->
+      <div id="exec-fs-board-col" class="flex-1 lg:flex-none lg:col-span-5 min-h-0 flex flex-col bg-slate-900/95 border border-slate-700/80 rounded-2xl p-2 gap-1.5 overflow-hidden">
+        <div id="exec-fs-camera-slot" class="w-full bg-white/95 text-slate-900 rounded-xl px-2 py-1 shadow shrink-0 overflow-x-auto"></div>
+        <div id="exec-fs-board-slot" class="flex-1 min-h-0 w-full flex items-center justify-center overflow-hidden"></div>
+        <div id="exec-fs-feedback" class="hidden w-full rounded-xl border px-2.5 py-1.5 text-[11px] sm:text-xs font-extrabold text-center shrink-0"></div>
+        <!-- شريط التحكم لسطح المكتب -->
+        <div class="hidden lg:flex flex-wrap items-center justify-center gap-1.5 shrink-0 w-full pt-0.5">
+          <button id="exec-fs-btn-run" type="button" onclick="runProgram()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs shadow-lg transition inline-flex items-center gap-1.5">
+            <span>▶️</span><span data-i18n="btn_run">تشغيل البرنامج</span>
+          </button>
+          <button type="button" onclick="stepProgram()" class="px-3 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-extrabold text-xs transition" data-i18n="btn_step">⏭️ خطوة</button>
+          <button type="button" onclick="stopAndReset()" class="px-3 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-white font-extrabold text-xs transition" data-i18n="btn_reset">🔄 إعادة</button>
+          <select id="exec-fs-speed" onchange="runSpeedMs = Number(this.value); const s = document.getElementById('speed-select'); if (s) s.value = this.value;" class="px-2.5 py-2 rounded-xl bg-slate-800 border border-slate-600 text-white text-xs font-extrabold">
+            <option value="520" data-i18n="speed_slow">🐢 بطيء</option>
+            <option value="320" data-i18n="speed_normal" selected>⚡ عادي</option>
+            <option value="150" data-i18n="speed_fast">🚀 سريع</option>
+          </select>
         </div>
       </div>
 
-      <!-- لوحة مكتبة اللبنات وساحة البرمجة القابلة للتعديل + Python الحي -->
-      <aside id="exec-fs-ide-panel" class="lg:col-span-7 min-h-0 flex flex-col bg-slate-900/95 border border-slate-700/80 rounded-2xl overflow-hidden shadow-2xl">
-        <div class="p-2 border-b border-slate-700/80 flex items-center gap-1.5 bg-slate-800/80 shrink-0">
+      <!-- لوحة مكتبة اللبنات وساحة البرمجة + Python الحي -->
+      <aside id="exec-fs-ide-panel" class="hidden lg:flex flex-1 lg:flex-none lg:col-span-7 min-h-0 flex-col bg-slate-900/95 border border-slate-700/80 rounded-2xl overflow-hidden shadow-2xl">
+        <div class="hidden lg:flex p-2 border-b border-slate-700/80 items-center gap-1.5 bg-slate-800/80 shrink-0">
           <button id="exec-fs-tab-edit" type="button" onclick="switchExecFsTab('edit')" class="flex-1 py-1.5 px-2.5 rounded-lg text-xs font-black bg-indigo-600 text-white shadow-sm transition" data-i18n="fs_tab_edit">🛠️ تعديل اللبنات</button>
           <button id="exec-fs-tab-python" type="button" onclick="switchExecFsTab('python')" class="flex-1 py-1.5 px-2.5 rounded-lg text-xs font-black text-slate-300 hover:text-white transition" data-i18n="fs_tab_python">&lt;/&gt; Python الحي</button>
         </div>
-        <div class="flex-1 min-h-0 grid grid-cols-1 md:grid-cols-12 gap-2.5 p-2.5 overflow-y-auto custom-scroll">
-          <div id="exec-fs-palette-slot" class="md:col-span-5 min-h-0 text-slate-900"></div>
-          <div id="exec-fs-workspace-slot" class="md:col-span-7 min-h-0 text-slate-900"></div>
-          <div id="exec-fs-python-code" dir="ltr" class="hidden md:col-span-12 min-h-0 overflow-y-auto p-3 rounded-xl font-mono text-xs text-emerald-300 bg-slate-950 border border-slate-800 custom-scroll"></div>
+        <div class="flex-1 min-h-0 flex flex-col lg:grid lg:grid-cols-12 gap-2 p-2 overflow-hidden">
+          <div id="exec-fs-palette-slot" class="flex-1 lg:flex-none lg:col-span-5 min-h-0 overflow-y-auto custom-scroll text-slate-900"></div>
+          <div id="exec-fs-workspace-slot" class="flex-1 lg:flex-none lg:col-span-7 min-h-0 overflow-y-auto custom-scroll text-slate-900"></div>
+          <div id="exec-fs-python-code" dir="ltr" class="hidden flex-1 lg:col-span-12 min-h-0 overflow-y-auto p-3 rounded-xl font-mono text-xs text-emerald-300 bg-slate-950 border border-slate-800 custom-scroll"></div>
         </div>
       </aside>
+    </div>
+
+    <!-- شريط التحكم الثابت للهاتف فقط (< lg) -->
+    <div class="lg:hidden flex items-center justify-center gap-1.5 bg-slate-900/95 border border-slate-700/80 rounded-2xl p-1.5 shrink-0">
+      <button id="exec-fs-btn-run-mob" type="button" onclick="execFsMobileRun()" class="flex-1 py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs shadow transition inline-flex items-center justify-center gap-1">
+        <span>▶️</span><span data-i18n="btn_run">تشغيل</span>
+      </button>
+      <button type="button" onclick="switchExecFsMobileTab('board', false); stepProgram()" class="py-2 px-3 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-extrabold text-xs transition">⏭️</button>
+      <button type="button" onclick="stopAndReset()" class="py-2 px-3 rounded-xl bg-slate-700 hover:bg-slate-600 text-white font-extrabold text-xs transition">🔄</button>
+      <select id="exec-fs-speed-mob" onchange="runSpeedMs = Number(this.value); const s = document.getElementById('speed-select'); if (s) s.value = this.value; const s2 = document.getElementById('exec-fs-speed'); if (s2) s2.value = this.value;" class="py-2 px-2 rounded-xl bg-slate-800 border border-slate-600 text-white text-[11px] font-extrabold">
+        <option value="520">🐢</option>
+        <option value="320" selected>⚡</option>
+        <option value="150">🚀</option>
+      </select>
     </div>
   </div>
 
@@ -1455,25 +1456,25 @@
   <!-- محرك Three.js للعرض ثلاثي الأبعاد الاحترافي (مع بديل CSS 3D تلقائي عند عدم توفر الإنترنت) -->
   <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
   <!-- الوحدات البرمجية بالترتيب (تعمل مباشرة عبر file:// أو HTTP/HTTPS) -->
-  <script src="js/utils.js?v=34"></script>
-  <script src="js/levels.js?v=34"></script>
-  <script src="js/data.js?v=34"></script>
-  <script src="js/state.js?v=34"></script>
-  <script src="js/shop.js?v=34"></script>
-  <script src="js/i18n.js?v=34"></script>
-  <script src="js/i18n_langs.js?v=34"></script>
-  <script src="js/i18n_de.js?v=34"></script>
-  <script src="js/menu.js?v=34"></script>
-  <script src="js/fullscreen.js?v=34"></script>
-  <script src="js/floating-board.js?v=34"></script>
-  <script src="js/firebase-sync.js?v=34"></script>
-  <script src="js/account.js?v=34"></script>
-  <script src="js/social.js?v=34"></script>
-  <script src="js/renderer3d.js?v=34"></script>
-  <script src="js/engine.js?v=34"></script>
-  <script src="js/workspace.js?v=34"></script>
-  <script src="js/modals.js?v=34"></script>
-  <script src="js/editor.js?v=34"></script>
-  <script src="js/main.js?v=34"></script>
+  <script src="js/utils.js?v=35"></script>
+  <script src="js/levels.js?v=35"></script>
+  <script src="js/data.js?v=35"></script>
+  <script src="js/state.js?v=35"></script>
+  <script src="js/shop.js?v=35"></script>
+  <script src="js/i18n.js?v=35"></script>
+  <script src="js/i18n_langs.js?v=35"></script>
+  <script src="js/i18n_de.js?v=35"></script>
+  <script src="js/menu.js?v=35"></script>
+  <script src="js/fullscreen.js?v=35"></script>
+  <script src="js/floating-board.js?v=35"></script>
+  <script src="js/firebase-sync.js?v=35"></script>
+  <script src="js/account.js?v=35"></script>
+  <script src="js/social.js?v=35"></script>
+  <script src="js/renderer3d.js?v=35"></script>
+  <script src="js/engine.js?v=35"></script>
+  <script src="js/workspace.js?v=35"></script>
+  <script src="js/modals.js?v=35"></script>
+  <script src="js/editor.js?v=35"></script>
+  <script src="js/main.js?v=35"></script>
 </body>
 </html>
