@@ -507,10 +507,17 @@ function createEmptyPlayerData() {
   return {
     progress: {},
     fastRecords: {},
+    blockRecords: {},
+    completedTracks: {},
+    usedBlockTypes: [],
     earnedBadges: [],
     savedSolutions: {},
     savedCustomLevels: [],
     savedDrafts: {},
+    coins: 0,
+    levelCoinRewards: {},
+    ownedItems: ['model:classic','model:cube','model:round','model:rover','color:indigo','acc:none','acc:antenna','style:auto'],
+    equippedCosmetics: { model: 'classic', color: 'indigo', accessory: 'none', style: 'auto' },
     lastLevelIndex: 0,
     unlockAllBlocks: true,
     lastSavedAt: new Date().toISOString(),
@@ -521,10 +528,17 @@ function snapshotCurrentPlayerData() {
   return {
     progress: { ...(progress || {}) },
     fastRecords: JSON.parse(JSON.stringify(fastRecords || {})),
+    blockRecords: JSON.parse(JSON.stringify(blockRecords || {})),
+    completedTracks: JSON.parse(JSON.stringify(completedTracks || {})),
+    usedBlockTypes: Array.isArray(usedBlockTypes) ? [...usedBlockTypes] : [],
     earnedBadges: Array.isArray(earnedBadges) ? [...earnedBadges] : [],
     savedSolutions: JSON.parse(JSON.stringify(savedSolutions || {})),
     savedCustomLevels: Array.isArray(savedCustomLevels) ? JSON.parse(JSON.stringify(savedCustomLevels)) : [],
     savedDrafts: JSON.parse(JSON.stringify(savedDrafts || {})),
+    coins: Number(coins) || 0,
+    levelCoinRewards: JSON.parse(JSON.stringify(levelCoinRewards || {})),
+    ownedItems: Array.isArray(ownedItems) ? [...ownedItems] : ['model:classic','model:cube','model:round','model:rover','color:indigo','acc:none','acc:antenna','style:auto'],
+    equippedCosmetics: { ...(equippedCosmetics || { model: 'classic', color: 'indigo', accessory: 'none', style: 'auto' }) },
     lastLevelIndex: isCustomLevelActive ? (Number(lastSavedLevelIndex) || 0) : Math.max(0, Math.min(LEVELS.length - 1, Number(currentLevelIndex) || 0)),
     unlockAllBlocks: !!unlockAllBlocks,
     lastSavedAt: new Date().toISOString(),
@@ -535,13 +549,25 @@ function applyPlayerDataToGlobals(data) {
   const src = data || createEmptyPlayerData();
   progress = (src.progress && typeof src.progress === 'object') ? { ...src.progress } : {};
   fastRecords = (src.fastRecords && typeof src.fastRecords === 'object') ? JSON.parse(JSON.stringify(src.fastRecords)) : {};
+  blockRecords = (src.blockRecords && typeof src.blockRecords === 'object') ? JSON.parse(JSON.stringify(src.blockRecords)) : {};
+  completedTracks = (src.completedTracks && typeof src.completedTracks === 'object') ? JSON.parse(JSON.stringify(src.completedTracks)) : {};
+  usedBlockTypes = Array.isArray(src.usedBlockTypes) ? [...src.usedBlockTypes] : [];
   earnedBadges = Array.isArray(src.earnedBadges) ? [...src.earnedBadges] : [];
   savedSolutions = (src.savedSolutions && typeof src.savedSolutions === 'object') ? JSON.parse(JSON.stringify(src.savedSolutions)) : {};
   savedCustomLevels = Array.isArray(src.savedCustomLevels) ? JSON.parse(JSON.stringify(src.savedCustomLevels)) : [];
   savedDrafts = (src.savedDrafts && typeof src.savedDrafts === 'object') ? JSON.parse(JSON.stringify(src.savedDrafts)) : {};
+  coins = Number(src.coins) || 0;
+  levelCoinRewards = (src.levelCoinRewards && typeof src.levelCoinRewards === 'object') ? JSON.parse(JSON.stringify(src.levelCoinRewards)) : {};
+  ownedItems = Array.isArray(src.ownedItems) ? [...src.ownedItems] : ['model:classic','model:cube','model:round','model:rover','color:indigo','acc:none','acc:antenna','style:auto'];
+  equippedCosmetics = (src.equippedCosmetics && typeof src.equippedCosmetics === 'object')
+    ? { model: 'classic', color: 'indigo', accessory: 'none', style: 'auto', ...src.equippedCosmetics }
+    : { model: 'classic', color: 'indigo', accessory: 'none', style: 'auto' };
   lastSavedLevelIndex = Math.max(0, Math.min(LEVELS.length - 1, Number(src.lastLevelIndex) || 0));
   unlockAllBlocks = src.unlockAllBlocks !== undefined ? !!src.unlockAllBlocks : true;
   lastAutoSaveTime = src.lastSavedAt || null;
+  if (typeof ensureCosmeticsInitialized === 'function') ensureCosmeticsInitialized();
+  if (typeof applyCosmeticsTo3D === 'function') applyCosmeticsTo3D();
+  if (typeof updateCoinsHeaderUI === 'function') updateCoinsHeaderUI();
 }
 
 function loadGuestDataIntoGlobals() {
@@ -562,10 +588,17 @@ function loadGuestDataIntoGlobals() {
   applyPlayerDataToGlobals({
     progress: gProgress,
     fastRecords: gFast,
+    blockRecords: safeGetStorage('robot_coder_v5_block_records', {}),
+    completedTracks: safeGetStorage('robot_coder_v5_tracks', {}),
+    usedBlockTypes: safeGetStorage('robot_coder_v5_used_blocks', []),
     earnedBadges: gBadges,
     savedSolutions: gSolutions,
     savedCustomLevels: gCustom,
     savedDrafts: gDrafts,
+    coins: Number(safeGetStorage('robot_coder_v5_coins', 0)) || 0,
+    levelCoinRewards: safeGetStorage('robot_coder_v5_coin_rewards', {}),
+    ownedItems: safeGetStorage('robot_coder_v5_owned', ['model:classic','model:cube','model:round','model:rover','color:indigo','acc:none','acc:antenna','style:auto']),
+    equippedCosmetics: safeGetStorage('robot_coder_v5_equipped', { model: 'classic', color: 'indigo', accessory: 'none', style: 'auto' }),
     lastLevelIndex: gLastLvl,
     unlockAllBlocks: gUnlock,
     lastSavedAt: null,
@@ -623,11 +656,18 @@ function saveActiveStateToStorage(options = {}) {
     // وضع الضيف: تحديث مفاتيح التوافق القديمة + المسودات وآخر مرحلة والصورة
     safeSetStorage('robot_coder_v4_progress', progress);
     safeSetStorage('robot_coder_v4_fast', fastRecords);
+    safeSetStorage('robot_coder_v5_block_records', blockRecords);
+    safeSetStorage('robot_coder_v5_tracks', completedTracks);
+    safeSetStorage('robot_coder_v5_used_blocks', usedBlockTypes);
     safeSetStorage('robot_coder_v4_badges', earnedBadges);
     safeSetStorage('robot_coder_v4_solutions', savedSolutions);
     safeSetStorage('robot_coder_v4_custom_levels', savedCustomLevels);
     safeSetStorage('robot_coder_v4_student_name', studentName);
     safeSetStorage('robot_coder_v4_unlock_all', unlockAllBlocks);
+    safeSetStorage('robot_coder_v5_coins', coins);
+    safeSetStorage('robot_coder_v5_coin_rewards', levelCoinRewards);
+    safeSetStorage('robot_coder_v5_owned', ownedItems);
+    safeSetStorage('robot_coder_v5_equipped', equippedCosmetics);
     safeSetStorage(GUEST_DRAFTS_KEY, savedDrafts);
     safeSetStorage(GUEST_AVATAR_KEY, playerAvatar || '');
     const saveLvlIdx = isCustomLevelActive ? (Number(lastSavedLevelIndex) || 0) : currentLevelIndex;
