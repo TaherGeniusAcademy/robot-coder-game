@@ -55,10 +55,30 @@ function deleteSessionCookie(name) {
   } catch (e) {}
 }
 
-// --- الصوت الخفيف الاختياري ---
+// --- الصوت الخفيف الاختياري (مع منع تراكم الأصوات السريعة) ---
 let soundEnabled = safeGetStorage('robot_coder_v4_sound', true);
 let soundVolume = safeGetStorage('robot_coder_v4_volume', 0.8);
 let audioCtx = null;
+const _lastSoundTime = {};
+
+function scrollChildIfNeeded(el) {
+  if (!el) return;
+  let parent = el.parentElement;
+  while (parent && parent !== document.body) {
+    const oy = getComputedStyle(parent).overflowY;
+    if ((oy === 'auto' || oy === 'scroll') && parent.scrollHeight > parent.clientHeight) {
+      const pRect = parent.getBoundingClientRect();
+      const eRect = el.getBoundingClientRect();
+      if (eRect.top < pRect.top + 8) {
+        parent.scrollTop += (eRect.top - pRect.top) - 12;
+      } else if (eRect.bottom > pRect.bottom - 8) {
+        parent.scrollTop += (eRect.bottom - pRect.bottom) + 12;
+      }
+      return;
+    }
+    parent = parent.parentElement;
+  }
+}
 
 function getAudioCtx() {
   try {
@@ -81,6 +101,9 @@ function vol(base) {
 
 function playSound(type) {
   if (!soundEnabled || soundVolume <= 0) return;
+  const tNow = performance.now ? performance.now() : Date.now();
+  if (_lastSoundTime[type] && tNow - _lastSoundTime[type] < 45) return;
+  _lastSoundTime[type] = tNow;
   const ctx = getAudioCtx();
   if (!ctx) return;
   try {
