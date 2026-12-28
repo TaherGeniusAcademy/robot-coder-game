@@ -8,7 +8,10 @@ const EDITOR_TOOLS = [
   { id: 9, label: '🌀 بوابة' }, { id: 10, label: '❄️ جليد' }, { id: 11, label: '🟫 متصدع' },
   { id: 12, label: '🌉 جسر أفقي' }, { id: 13, label: '🌉 جسر عمودي' },
   { id: 14, label: '⚙️ قرص دوّار' }, { id: 15, label: '🔴 ليزر متقطع' },
-  { id: 16, label: '🟢 ليزر عكسي' }, { id: 17, label: '🥾 حذاء قفز' }, { id: 'R', label: '🤖 روبوت' },
+  { id: 16, label: '🟢 ليزر عكسي' }, { id: 17, label: '🥾 حذاء قفز' },
+  { id: 18, label: '🛗 مصعد منخفض' }, { id: 19, label: '🛗 مصعد مرتفع' },
+  { id: 20, label: '⬆ منصة علوية' }, { id: 21, label: '🚀 محرك نفاث' },
+  { id: 22, label: '🛬 منصة هبوط' }, { id: 'R', label: '🤖 روبوت' },
 ];
 
 function setMode(mode) {
@@ -496,7 +499,7 @@ function solveCustomLevelBFS(grid, start) {
         if (t === 11) cracked.push(`${r},${c}`);
         if (t === 9) portals.push({ r, c });
         if (t === 17) hasBoots = true;
-        if (t === 12 || t === 13 || t === 15 || t === 16) hasTimed = true;
+        if (t === 12 || t === 13 || t === 15 || t === 16 || t === 18 || t === 19) hasTimed = true;
       }
     }
     if (!hasGoal) return { solvable: false, reason: 'لا يوجد علم هدف 🏁 في المرحلة.', par: 8 };
@@ -535,10 +538,10 @@ function solveCustomLevelBFS(grid, start) {
 
     const startState = {
       r: start.r, c: start.c, dir: start.dir,
-      key: 0, las: 0, jmp: hasBoots ? 0 : 1,
+      key: 0, las: 0, jmp: hasBoots ? 0 : 1, jet: 0, fly: 0,
       gm: 0, cm: 0, tp: 0, ops: '',
     };
-    const sigOf = (s) => `${s.r},${s.c},${s.dir},${s.key},${s.las},${s.jmp},${s.gm},${s.cm},${hasTimed ? s.tp : 0}`;
+    const sigOf = (s) => `${s.r},${s.c},${s.dir},${s.key},${s.las},${s.jmp},${s.jet},${s.fly},${s.gm},${s.cm},${hasTimed ? s.tp : 0}`;
     const q = [startState];
     const visited = new Set([sigOf(startState)]);
     let explored = 0;
@@ -546,7 +549,7 @@ function solveCustomLevelBFS(grid, start) {
     while (q.length > 0 && explored < 12000) {
       explored++;
       const st = q.shift();
-      if (grid[st.r][st.c] === 3 && st.gm === targetGemMask) {
+      if (!st.fly && grid[st.r][st.c] === 3 && st.gm === targetGemMask) {
         const runs = st.ops.match(/(.)\1*/g) || [];
         let est = 0;
         for (const run of runs) est += run.length >= 3 ? 2 : run.length;
@@ -559,11 +562,11 @@ function solveCustomLevelBFS(grid, start) {
 
       const d = DIR_DELTAS[st.dir];
       const actions = hasTimed || grid[st.r][st.c] === 14
-        ? ['M', 'L', 'R', 'J', 'S', 'W']
-        : ['M', 'L', 'R', 'J', 'S'];
+        ? ['M', 'L', 'R', 'J', 'S', 'F', 'W']
+        : ['M', 'L', 'R', 'J', 'S', 'F'];
 
       for (const act of actions) {
-        let nr = st.r, nc = st.c, nd = st.dir, nk = st.key, nl = st.las, nj = st.jmp, ng = st.gm, ncm = st.cm;
+        let nr = st.r, nc = st.c, nd = st.dir, nk = st.key, nl = st.las, nj = st.jmp, njet = st.jet, nfly = st.fly, ng = st.gm, ncm = st.cm;
         const ntp = (st.tp + 1) % 2;
 
         if (act === 'L') {
@@ -571,44 +574,59 @@ function solveCustomLevelBFS(grid, start) {
         } else if (act === 'R') {
           nd = (st.dir + 1) % 4;
         } else if (act === 'W') {
-          if (tileAt(st.r, st.c, st.cm) === 14) nd = (nd + 1) % 4;
+          if (!nfly && tileAt(st.r, st.c, st.cm) === 14) nd = (nd + 1) % 4;
+        } else if (act === 'F') {
+          if (!nfly) {
+            if (!njet) continue;
+            nfly = 1;
+          } else {
+            if (tileAt(st.r, st.c, st.cm) !== 22) continue;
+            nfly = 0;
+          }
         } else if (act === 'S') {
-          if (tileAt(st.r, st.c, st.cm) !== 5) continue;
+          if (nfly || tileAt(st.r, st.c, st.cm) !== 5) continue;
           nl = st.las ? 0 : 1;
         } else {
           if (act === 'M') {
             nr = st.r + d.dr; nc = st.c + d.dc;
-            if (blockedAt(nr, nc, st.dir, nl, nk, st.tp, st.cm)) continue;
-            if (tileAt(nr, nc, st.cm) === 2) continue;
+            if (nr < 0 || nr >= rows || nc < 0 || nc >= cols) continue;
+            if (!nfly) {
+              if (blockedAt(nr, nc, st.dir, nl, nk, st.tp, st.cm)) continue;
+              if (tileAt(nr, nc, st.cm) === 2) continue;
+              const curElev = getTileElevation(tileAt(st.r, st.c, st.cm), st.tp);
+              const nextElev = getTileElevation(tileAt(nr, nc, st.cm), st.tp);
+              if (curElev !== nextElev) continue;
+            }
           } else if (act === 'J') {
-            if (!nj) continue;
+            if (nfly || !nj) continue;
             const curT = tileAt(st.r, st.c, st.cm);
-            if ([12, 13, 14].includes(curT)) continue;
+            if ([12, 13, 14, 18, 19, 20].includes(curT)) continue;
             const mr = st.r + d.dr, mc = st.c + d.dc;
             nr = st.r + d.dr * 2; nc = st.c + d.dc * 2;
             if (nr < 0 || nr >= rows || nc < 0 || nc >= cols) continue;
             const midT = tileAt(mr, mc, st.cm);
             const landT = tileAt(nr, nc, st.cm);
             if (midT !== 2) continue;
-            if ([2, 12, 13, 14].includes(landT) || blockedAt(nr, nc, st.dir, nl, nk, st.tp, st.cm)) continue;
+            if ([2, 12, 13, 14, 18, 19, 20].includes(landT) || blockedAt(nr, nc, st.dir, nl, nk, st.tp, st.cm)) continue;
           }
 
           // انهيار البلاط المتصدع خلف الروبوت
-          if (grid[st.r][st.c] === 11 && crackIndex[`${st.r},${st.c}`] !== undefined) {
+          if (!nfly && grid[st.r][st.c] === 11 && crackIndex[`${st.r},${st.c}`] !== undefined) {
             ncm |= (1 << crackIndex[`${st.r},${st.c}`]);
           }
 
           // التقاط العناصر
           const applyTilePickups = (rr, cc) => {
             const tt = tileAt(rr, cc, ncm);
-            if (tt === 7) nk = 1;
-            if (tt === 17) nj = 1;
+            if (!nfly && tt === 7) nk = 1;
+            if (!nfly && tt === 17) nj = 1;
+            if (!nfly && tt === 21) njet = 1;
             if (tt === 4 && gemIndex[`${rr},${cc}`] !== undefined) ng |= (1 << gemIndex[`${rr},${cc}`]);
           };
           applyTilePickups(nr, nc);
 
           // الانزلاق على الجليد (10)
-          if (tileAt(nr, nc, ncm) === 10) {
+          if (!nfly && tileAt(nr, nc, ncm) === 10) {
             let fell = false;
             let guard = 0;
             while (tileAt(nr, nc, ncm) === 10 && guard < 16) {
@@ -625,16 +643,16 @@ function solveCustomLevelBFS(grid, start) {
           }
 
           // بوابة النقل الفوري (9)
-          if (tileAt(nr, nc, ncm) === 9 && portals.length >= 2) {
+          if (!nfly && tileAt(nr, nc, ncm) === 9 && portals.length >= 2) {
             const other = portals.find((p) => p.r !== nr || p.c !== nc);
             if (other) { nr = other.r; nc = other.c; }
           }
 
           // القرص الدوّار (14)
-          if (tileAt(nr, nc, ncm) === 14) nd = (nd + 1) % 4;
+          if (!nfly && tileAt(nr, nc, ncm) === 14) nd = (nd + 1) % 4;
         }
 
-        const nextState = { r: nr, c: nc, dir: nd, key: nk, las: nl, jmp: nj, gm: ng, cm: ncm, tp: ntp, ops: st.ops + act };
+        const nextState = { r: nr, c: nc, dir: nd, key: nk, las: nl, jmp: nj, jet: njet, fly: nfly, gm: ng, cm: ncm, tp: ntp, ops: st.ops + act };
         const sig = sigOf(nextState);
         if (!visited.has(sig)) {
           visited.add(sig);
