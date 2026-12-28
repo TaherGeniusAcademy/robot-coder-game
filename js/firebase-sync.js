@@ -291,6 +291,10 @@ async function pullAndMergeCloudUserData(user) {
     }, { merge: true });
 
     const targetIdx = Math.max(0, Math.min(LEVELS.length - 1, Number(finalData.lastLevelIndex) || 0));
+    if (typeof setSessionCookie === 'function') {
+      setSessionCookie('rc_active_session', 'cloud');
+      if (typeof WELCOME_SHOWN_SESSION_KEY !== 'undefined') setSessionCookie(WELCOME_SHOWN_SESSION_KEY, '1');
+    }
     if (typeof refreshAppAfterAccountChange === 'function') {
       refreshAppAfterAccountChange(targetIdx);
     } else {
