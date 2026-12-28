@@ -485,6 +485,11 @@
     menu_sec_acc: '账号与进度',
     menu_sec_help: '帮助与开发商',
     hint_t2_master: '结合循环、前方敌人检测、时机控制、升降梯、飞行与武器！',
+    fs_btn: '全屏执行',
+    fs_auto: '运行时自动全屏',
+    fs_exit: '退出 (Esc)',
+    fs_tab_blocks: '🧩 当前积木',
+    fs_tab_python: '</> 实时 Python',
     dev_fb: '访问 Facebook 主页',
   };
 
@@ -967,6 +972,11 @@
     menu_sec_acc: 'アカウント・進捗',
     menu_sec_help: 'ガイド・開発者',
     hint_t2_master: 'ループ・敵判定・タイミング・昇降・飛行・武器を総動員！',
+    fs_btn: '全画面実行',
+    fs_auto: '実行時に自動全画面',
+    fs_exit: '終了 (Esc)',
+    fs_tab_blocks: '🧩 実行ブロック',
+    fs_tab_python: '</> ライブ Python',
     dev_fb: 'Facebookページを見る',
   };
 
@@ -1449,6 +1459,11 @@
     menu_sec_acc: 'Hesap ve İlerleme',
     menu_sec_help: 'Yardım ve Hakkında',
     hint_t2_master: 'Döngü, düşman koşulu, zamanlama, asansör, uçuş ve silahı birleştir!',
+    fs_btn: 'Tam Ekran',
+    fs_auto: 'Çalıştırınca otomatik',
+    fs_exit: 'Çık (Esc)',
+    fs_tab_blocks: '🧩 Aktif Bloklar',
+    fs_tab_python: '</> Canlı Python',
     dev_fb: 'Facebook Sayfasını Ziyaret Et',
   };
 
