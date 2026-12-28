@@ -587,7 +587,168 @@ function openLevelWithSavedSolution(levelIndex) {
   playSound('click');
 }
 
-function exportTbotFile() {
+// --- تشفير وفك تشفير ملفات .TBOT (AES-256-GCM + PBKDF2-SHA256، يمنع الفتح أو التلاعب بمحرر النصوص) ---
+const TBOT_MAGIC_GCM = [84, 66, 79, 84, 69, 78, 67, 49, 1]; // "TBOTENC1\x01" (9 bytes)
+const TBOT_MAGIC_FB = [84, 66, 79, 84, 69, 78, 67, 50, 1];  // "TBOTENC2\x01" (fallback if subtle unavailable)
+
+function getTbotPassphrase() {
+  // تجميع عبارة المرور برمجياً
+  const p = [
+    'G3n!uS', 'Ac4d3mY', 'R0b0tC0d3r',
+    'DZ-2026', 'TB0T-S3cr3t', 'K3y#V1',
+  ];
+  return p.join('::');
+}
+
+function bytesMatchMagic(bytes, magic) {
+  if (!bytes || bytes.length < magic.length) return false;
+  for (let i = 0; i < magic.length; i++) {
+    if (bytes[i] !== magic[i]) return false;
+  }
+  return true;
+}
+
+async function deriveTbotAesKey(saltBytes) {
+  const enc = new TextEncoder();
+  const baseKey = await window.crypto.subtle.importKey(
+    'raw',
+    enc.encode(getTbotPassphrase()),
+    'PBKDF2',
+    false,
+    ['deriveKey']
+  );
+  return window.crypto.subtle.deriveKey(
+    { name: 'PBKDF2', salt: saltBytes, iterations: 120000, hash: 'SHA-256' },
+    baseKey,
+    { name: 'AES-GCM', length: 256 },
+    false,
+    ['encrypt', 'decrypt']
+  );
+}
+
+// بديل ثنائي مع مصادقة نزاهة (فقط للمتصفحات القديمة التي لا تدعم Web Crypto subtle)
+function fallbackHashBytes(data, salt) {
+  let h1 = 0x811c9dc5 >>> 0;
+  let h2 = 0x01000193 >>> 0;
+  const keyBytes = new TextEncoder().encode(getTbotPassphrase());
+  for (let i = 0; i < salt.length; i++) {
+    h1 = Math.imul(h1 ^ salt[i], 0x01000193) >>> 0;
+    h2 = Math.imul(h2 ^ salt[i], 0x85ebca6b) >>> 0;
+  }
+  for (let i = 0; i < keyBytes.length; i++) {
+    h1 = Math.imul(h1 ^ keyBytes[i], 0x01000193) >>> 0;
+    h2 = Math.imul(h2 ^ keyBytes[i], 0xc2b2ae35) >>> 0;
+  }
+  for (let i = 0; i < data.length; i++) {
+    h1 = Math.imul(h1 ^ data[i], 0x01000193) >>> 0;
+    h2 = Math.imul(h2 ^ (data[i] + (i & 255)), 0x85ebca6b) >>> 0;
+  }
+  return new Uint8Array([
+    (h1 >>> 24) & 255, (h1 >>> 16) & 255, (h1 >>> 8) & 255, h1 & 255,
+    (h2 >>> 24) & 255, (h2 >>> 16) & 255, (h2 >>> 8) & 255, h2 & 255,
+  ]);
+}
+
+function fallbackStreamXor(bytes, salt) {
+  const keyBytes = new TextEncoder().encode(getTbotPassphrase());
+  let state = 0x9e3779b9 >>> 0;
+  for (let i = 0; i < salt.length; i++) state = (Math.imul(state ^ salt[i], 0x85ebca6b) + 0x7f4a7c15) >>> 0;
+  const out = new Uint8Array(bytes.length);
+  for (let i = 0; i < bytes.length; i++) {
+    state = (Math.imul(state ^ keyBytes[i % keyBytes.length], 0x27d4eb2d) + (i + 1) * 0x9e3779b1) >>> 0;
+    out[i] = bytes[i] ^ ((state >>> ((i & 3) * 8)) & 255) ^ ((salt[i % salt.length] + i * 31) & 255);
+  }
+  return out;
+}
+
+async function encryptTbotObjectToBytes(payloadObj) {
+  const jsonBytes = new TextEncoder().encode(JSON.stringify(payloadObj));
+  const salt = new Uint8Array(16);
+  if (window.crypto && window.crypto.getRandomValues) {
+    window.crypto.getRandomValues(salt);
+  } else {
+    for (let i = 0; i < salt.length; i++) salt[i] = Math.floor(Math.random() * 256);
+  }
+
+  if (window.crypto && window.crypto.subtle) {
+    const iv = new Uint8Array(12);
+    window.crypto.getRandomValues(iv);
+    const key = await deriveTbotAesKey(salt);
+    const header = new Uint8Array(TBOT_MAGIC_GCM);
+    const cipherBuf = await window.crypto.subtle.encrypt(
+      { name: 'AES-GCM', iv, additionalData: header },
+      key,
+      jsonBytes
+    );
+    const cipherBytes = new Uint8Array(cipherBuf);
+    const out = new Uint8Array(header.length + salt.length + iv.length + cipherBytes.length);
+    out.set(header, 0);
+    out.set(salt, header.length);
+    out.set(iv, header.length + salt.length);
+    out.set(cipherBytes, header.length + salt.length + iv.length);
+    return out;
+  }
+
+  // Fallback authenticated binary stream
+  const header = new Uint8Array(TBOT_MAGIC_FB);
+  const body = fallbackStreamXor(jsonBytes, salt);
+  const mac = fallbackHashBytes(body, salt);
+  const out = new Uint8Array(header.length + salt.length + mac.length + body.length);
+  out.set(header, 0);
+  out.set(salt, header.length);
+  out.set(mac, header.length + salt.length);
+  out.set(body, header.length + salt.length + mac.length);
+  return out;
+}
+
+async function decryptTbotBytesToObject(arrayBuf) {
+  const bytes = new Uint8Array(arrayBuf);
+  if (bytesMatchMagic(bytes, TBOT_MAGIC_GCM)) {
+    if (!window.crypto || !window.crypto.subtle) {
+      throw new Error('WEBCRYPTO_UNAVAILABLE');
+    }
+    const hLen = TBOT_MAGIC_GCM.length;
+    if (bytes.length < hLen + 16 + 12 + 17) throw new Error('TAMPERED');
+    const header = bytes.slice(0, hLen);
+    const salt = bytes.slice(hLen, hLen + 16);
+    const iv = bytes.slice(hLen + 16, hLen + 28);
+    const cipherBytes = bytes.slice(hLen + 28);
+    const key = await deriveTbotAesKey(salt);
+    const plainBuf = await window.crypto.subtle.decrypt(
+      { name: 'AES-GCM', iv, additionalData: header },
+      key,
+      cipherBytes
+    );
+    const parsed = JSON.parse(new TextDecoder().decode(plainBuf));
+    if (!parsed || (parsed.format !== 'TBOT_SAVE' && typeof parsed.progress !== 'object')) {
+      throw new Error('INVALID_PAYLOAD');
+    }
+    return parsed;
+  }
+
+  if (bytesMatchMagic(bytes, TBOT_MAGIC_FB)) {
+    const hLen = TBOT_MAGIC_FB.length;
+    if (bytes.length < hLen + 16 + 8 + 2) throw new Error('TAMPERED');
+    const salt = bytes.slice(hLen, hLen + 16);
+    const mac = bytes.slice(hLen + 16, hLen + 24);
+    const body = bytes.slice(hLen + 24);
+    const calc = fallbackHashBytes(body, salt);
+    let diff = 0;
+    for (let i = 0; i < 8; i++) diff |= (mac[i] ^ calc[i]);
+    if (diff !== 0) throw new Error('TAMPERED');
+    const plainBytes = fallbackStreamXor(body, salt);
+    const parsed = JSON.parse(new TextDecoder().decode(plainBytes));
+    if (!parsed || (parsed.format !== 'TBOT_SAVE' && typeof parsed.progress !== 'object')) {
+      throw new Error('INVALID_PAYLOAD');
+    }
+    return parsed;
+  }
+
+  // رفض الملفات النصية غير المشفّرة أو المعدّلة
+  throw new Error('UNENCRYPTED_OR_TAMPERED');
+}
+
+async function exportTbotFile() {
   try {
     const rawName = (document.getElementById('tbot-filename-input').value || 'robot_progress').trim();
     const sName = (document.getElementById('tbot-student-name').value || studentName || '').trim();
@@ -604,13 +765,22 @@ function exportTbotFile() {
 
     const payload = {
       format: 'TBOT_SAVE',
-      version: 3,
+      version: 4,
+      encrypted: true,
       app: 'مغامرة الروبوت المبرمج',
       studentName: sName || 'غير محدد',
       username: activeUsername || undefined,
       savedAt: new Date().toISOString(),
       progress: { ...progress },
       fastRecords: { ...fastRecords },
+      blockRecords: typeof blockRecords !== 'undefined' ? { ...blockRecords } : {},
+      completedTracks: typeof completedTracks !== 'undefined' ? { ...completedTracks } : {},
+      usedBlockTypes: typeof usedBlockTypes !== 'undefined' ? [...usedBlockTypes] : [],
+      coins: typeof coins !== 'undefined' ? Number(coins) || 0 : 0,
+      levelCoinRewards: typeof levelCoinRewards !== 'undefined' ? { ...levelCoinRewards } : {},
+      collectedBoardCoinsMap: typeof collectedBoardCoinsMap !== 'undefined' ? { ...collectedBoardCoinsMap } : {},
+      ownedItems: typeof ownedItems !== 'undefined' ? [...ownedItems] : [],
+      equippedCosmetics: typeof equippedCosmetics !== 'undefined' ? { ...equippedCosmetics } : null,
       solutions: savedSolutions,
       earnedBadges: [...earnedBadges],
       currentLevelIndex: isCustomLevelActive ? resumeLevelIndex : currentLevelIndex,
@@ -626,16 +796,24 @@ function exportTbotFile() {
       payload.customLevels = savedCustomLevels || [];
     }
 
-    const jsonStr = JSON.stringify(payload, null, 2);
-    downloadBlobFile(jsonStr, fileName, 'application/octet-stream');
+    const encBytes = await encryptTbotObjectToBytes(payload);
+    const blob = new Blob([encBytes], { type: 'application/octet-stream' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = fileName;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
 
     playSound('win');
     const customMsg = includeCustom && Array.isArray(payload.customLevels) && payload.customLevels.length > 0 ? ` (+ ${payload.customLevels.length} مرحلة مصممة)` : '';
-    showTbotStatus(`✅ تم حفظ التقدم وطرق الحل${customMsg} بنجاح في الملف: ${fileName}`, 'ok');
+    showTbotStatus(t('tbot_export_enc_ok', { file: fileName, extra: customMsg }), 'ok');
   } catch (err) {
     console.error('Export TBOT error:', err);
     playSound('error');
-    showTbotStatus('حدث خطأ أثناء إنشاء ملف .TBOT، حاول مجدداً.', 'error');
+    showTbotStatus('حدث خطأ أثناء إنشاء ملف .TBOT المشفّر، حاول مجدداً.', 'error');
   }
 }
 
@@ -731,12 +909,9 @@ function processTbotFile(file) {
   }
 
   const reader = new FileReader();
-  reader.onload = () => {
+  reader.onload = async () => {
     try {
-      const parsed = JSON.parse(String(reader.result || ''));
-      if (!parsed || (parsed.format !== 'TBOT_SAVE' && typeof parsed.progress !== 'object')) {
-        throw new Error('تنسيق غير صالح');
-      }
+      const parsed = await decryptTbotBytesToObject(reader.result);
       if (Object.keys(progress).length > 0 || (savedCustomLevels && savedCustomLevels.length > 0)) {
         pendingTbotImport = { data: parsed, fileName: file.name };
         const info = parseTbotObject(parsed);
@@ -753,14 +928,14 @@ function processTbotFile(file) {
     } catch (err) {
       console.error('Import TBOT error:', err);
       playSound('error');
-      showTbotStatus('❌ تعذر قراءة الملف — تأكد أنه ملف .TBOT سليم تم تصديره من اللعبة.', 'error');
+      showTbotStatus(t('tbot_tampered_err'), 'error');
     }
   };
   reader.onerror = () => {
     playSound('error');
     showTbotStatus('❌ حدث خطأ أثناء قراءة الملف من الحاسوب.', 'error');
   };
-  reader.readAsText(file, 'utf-8');
+  reader.readAsArrayBuffer(file);
 }
 
 function confirmTbotImport(mode) {
@@ -801,6 +976,24 @@ function applyTbotData(data, fileName, mode = 'replace') {
     if (restoredCustomLevels.length > 0) {
       mergeCustomLevelsIntoLibrary(restoredCustomLevels);
     }
+    if (typeof data.coins === 'number' && data.coins > (coins || 0)) coins = Math.max(0, Math.round(data.coins));
+    if (Array.isArray(data.ownedItems)) {
+      data.ownedItems.forEach((it) => { if (!ownedItems.includes(it)) ownedItems.push(it); });
+    }
+    if (data.blockRecords && typeof data.blockRecords === 'object') {
+      Object.entries(data.blockRecords).forEach(([k, rec]) => {
+        const cur = blockRecords[k];
+        if (!cur || (rec && rec.stars > cur.stars)) blockRecords[k] = rec;
+      });
+    }
+    if (data.completedTracks && typeof data.completedTracks === 'object') {
+      Object.entries(data.completedTracks).forEach(([k, arr]) => {
+        if (Array.isArray(arr)) completedTracks[k] = Array.from(new Set([...(completedTracks[k] || []), ...arr]));
+      });
+    }
+    if (Array.isArray(data.usedBlockTypes)) {
+      usedBlockTypes = Array.from(new Set([...(usedBlockTypes || []), ...data.usedBlockTypes]));
+    }
   } else {
     progress = restoredProgress;
     fastRecords = restoredFast;
@@ -809,7 +1002,16 @@ function applyTbotData(data, fileName, mode = 'replace') {
     if (Array.isArray(data.customLevels)) {
       savedCustomLevels = restoredCustomLevels.slice(0, 100);
     }
+    if (typeof data.coins === 'number') coins = Math.max(0, Math.round(data.coins));
+    if (Array.isArray(data.ownedItems)) ownedItems = [...data.ownedItems];
+    if (data.equippedCosmetics && typeof data.equippedCosmetics === 'object') equippedCosmetics = { ...data.equippedCosmetics };
+    if (data.blockRecords && typeof data.blockRecords === 'object') blockRecords = { ...data.blockRecords };
+    if (data.completedTracks && typeof data.completedTracks === 'object') completedTracks = { ...data.completedTracks };
+    if (Array.isArray(data.usedBlockTypes)) usedBlockTypes = [...data.usedBlockTypes];
+    if (data.levelCoinRewards && typeof data.levelCoinRewards === 'object') levelCoinRewards = { ...data.levelCoinRewards };
+    if (data.collectedBoardCoinsMap && typeof data.collectedBoardCoinsMap === 'object') collectedBoardCoinsMap = { ...data.collectedBoardCoinsMap };
   }
+  if (typeof applyCosmeticsTo3D === 'function') applyCosmeticsTo3D();
 
   // لا نغيّر اسم الحساب المسجّل عند استيراد ملف طالب آخر
   if (!activeUsername && data.studentName && data.studentName !== 'غير محدد') {
@@ -863,11 +1065,11 @@ async function handleTeacherFilesInput(event) {
   if (files.length === 0) return;
 
   const rows = [];
+  let rejectedCount = 0;
   for (const file of files) {
     try {
-      const text = await file.text();
-      const parsed = JSON.parse(text);
-      if (!parsed || (parsed.format !== 'TBOT_SAVE' && typeof parsed.progress !== 'object')) continue;
+      const buf = await file.arrayBuffer();
+      const parsed = await decryptTbotBytesToObject(buf);
       const { restoredProgress, restoredFast, restoredSolutions, restoredBadges } = parseTbotObject(parsed);
       const completed = Object.keys(restoredProgress).length;
       const stars = Object.values(restoredProgress).reduce((a, b) => a + b, 0);
@@ -884,7 +1086,9 @@ async function handleTeacherFilesInput(event) {
         badges: restoredBadges.length,
         savedAt: parsed.savedAt ? new Date(parsed.savedAt).toLocaleDateString('ar') : '—',
       });
-    } catch (e) {}
+    } catch (e) {
+      rejectedCount++;
+    }
   }
 
   rows.sort((a, b) => b.stars - a.stars || b.fastCount - a.fastCount || b.completed - a.completed);
@@ -912,6 +1116,7 @@ async function handleTeacherFilesInput(event) {
   `).join('');
 
   box.classList.remove('hidden');
-  showTbotStatus(`📊 تم إنشاء تقرير مقارنة لـ ${rows.length} ملف(ات) بنجاح.`, 'ok');
+  const rejNote = rejectedCount > 0 ? ` — ${t('tbot_rejected_count', { n: rejectedCount })}` : '';
+  showTbotStatus(`📊 تم إنشاء تقرير مقارنة لـ ${rows.length} ملف(ات) مشفّرة بنجاح${rejNote}.`, rejectedCount > 0 ? 'warn' : 'ok');
   playSound('click');
 }
