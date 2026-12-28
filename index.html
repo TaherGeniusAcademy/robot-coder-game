@@ -15,7 +15,7 @@
   <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/bold/style.css" />
   <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css" />
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
-  <link rel="stylesheet" href="styles.css?v=40" />
+  <link rel="stylesheet" href="styles.css?v=41" />
 </head>
 <body class="pb-16 sm:pb-12">
   <canvas id="confetti-canvas" class="fixed inset-0 pointer-events-none z-[80]"></canvas>
@@ -1345,7 +1345,10 @@
       <!-- الدليل والمطور -->
       <div class="space-y-2 pb-4">
         <div data-i18n="menu_sec_help" class="text-[10px] font-black text-slate-400 uppercase tracking-wide px-1">الدليل والمطور</div>
-        <button type="button" onclick="menuAction(() => document.getElementById('game-guide')?.scrollIntoView({behavior:'smooth'}))" class="w-full p-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 font-extrabold text-slate-800 flex items-center justify-center gap-2 transition"><span>📖</span><span>الدليل</span></button>
+        <div class="grid grid-cols-2 gap-1.5">
+          <button type="button" onclick="menuAction(() => startGameTour(0))" class="p-2.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 font-extrabold text-indigo-900 flex items-center justify-center gap-1.5 transition"><span>🧭</span><span data-i18n="tour_btn">جولة تعريفية</span></button>
+          <button type="button" onclick="menuAction(() => document.getElementById('game-guide')?.scrollIntoView({behavior:'smooth'}))" class="p-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 font-extrabold text-slate-800 flex items-center justify-center gap-1.5 transition"><span>📖</span><span>الدليل</span></button>
+        </div>
         <a href="https://www.facebook.com/GeniusAcademy.DZ" target="_blank" rel="noopener noreferrer" class="ga-fb-card" aria-label="Genius Academy Facebook">
           <div class="flex items-center gap-2.5 min-w-0">
             <span class="ga-fb-icon-wrap" aria-hidden="true">
@@ -1466,25 +1469,26 @@
   <!-- محرك Three.js للعرض ثلاثي الأبعاد الاحترافي (مع بديل CSS 3D تلقائي عند عدم توفر الإنترنت) -->
   <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
   <!-- الوحدات البرمجية بالترتيب (تعمل مباشرة عبر file:// أو HTTP/HTTPS) -->
-  <script src="js/utils.js?v=40"></script>
-  <script src="js/levels.js?v=40"></script>
-  <script src="js/data.js?v=40"></script>
-  <script src="js/state.js?v=40"></script>
-  <script src="js/shop.js?v=40"></script>
-  <script src="js/i18n.js?v=40"></script>
-  <script src="js/i18n_langs.js?v=40"></script>
-  <script src="js/i18n_de.js?v=40"></script>
-  <script src="js/menu.js?v=40"></script>
-  <script src="js/fullscreen.js?v=40"></script>
-  <script src="js/floating-board.js?v=40"></script>
-  <script src="js/firebase-sync.js?v=40"></script>
-  <script src="js/account.js?v=40"></script>
-  <script src="js/social.js?v=40"></script>
-  <script src="js/renderer3d.js?v=40"></script>
-  <script src="js/engine.js?v=40"></script>
-  <script src="js/workspace.js?v=40"></script>
-  <script src="js/modals.js?v=40"></script>
-  <script src="js/editor.js?v=40"></script>
-  <script src="js/main.js?v=40"></script>
+  <script src="js/utils.js?v=41"></script>
+  <script src="js/levels.js?v=41"></script>
+  <script src="js/data.js?v=41"></script>
+  <script src="js/state.js?v=41"></script>
+  <script src="js/shop.js?v=41"></script>
+  <script src="js/i18n.js?v=41"></script>
+  <script src="js/i18n_langs.js?v=41"></script>
+  <script src="js/i18n_de.js?v=41"></script>
+  <script src="js/menu.js?v=41"></script>
+  <script src="js/fullscreen.js?v=41"></script>
+  <script src="js/floating-board.js?v=41"></script>
+  <script src="js/tour.js?v=41"></script>
+  <script src="js/firebase-sync.js?v=41"></script>
+  <script src="js/account.js?v=41"></script>
+  <script src="js/social.js?v=41"></script>
+  <script src="js/renderer3d.js?v=41"></script>
+  <script src="js/engine.js?v=41"></script>
+  <script src="js/workspace.js?v=41"></script>
+  <script src="js/modals.js?v=41"></script>
+  <script src="js/editor.js?v=41"></script>
+  <script src="js/main.js?v=41"></script>
 </body>
 </html>
