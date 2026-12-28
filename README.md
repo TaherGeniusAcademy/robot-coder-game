@@ -4,11 +4,11 @@
 
 # 🤖 مغامرة الروبوت المبرمج | Programmer Robot Adventure
 
-**70 Levels • 11 Worlds • 3D WebGL (Three.js) • F1/F2 • Live Python • Coins & 3D Shop • `.TBOT` Saves • 6 Languages**
+**90 Levels • 13 Worlds • 3D WebGL (Three.js) • F1/F2 • Live Python • 20 Models/Accessories/Blocks • `.TBOT` Saves • 7 Languages**
 
 [![Languages](https://img.shields.io/badge/Languages-AR%20%7C%20FR%20%7C%20EN%20%7C%20ZH%20%7C%20JA%20%7C%20TR-4f46e5)](#)
-[![Levels](https://img.shields.io/badge/Levels-70%20%2811%20Worlds%29-10b981)](#)
-[![Stars](https://img.shields.io/badge/Stars-210%20%E2%AD%90-f59e0b)](#)
+[![Levels](https://img.shields.io/badge/Levels-90%20%2813%20Worlds%29-10b981)](#)
+[![Stars](https://img.shields.io/badge/Stars-270%20%E2%AD%90-f59e0b)](#)
 [![3D](https://img.shields.io/badge/View-3D%20Pro%20%2F%202D%20Classic-0ea5e9)](#)
 [![Facebook](https://img.shields.io/badge/Facebook-GeniusAcademy.DZ-1877f2)](https://www.facebook.com/GeniusAcademy.DZ)
 
@@ -28,7 +28,7 @@
 **«مغامرة الروبوت المبرمج»** هي لعبة ألغاز تعليمية تفاعلية لتعلّم البرمجة المرئية باللبنات (مستوحاة من Scratch) والتفكير الخوارزمي والمنطقي. يركّب اللاعب أوامر برمجية لتوجيه روبوت ذكي عبر متاهات ثلاثية وثنائية الأبعاد لجمع الجواهر 💎 وتجاوز العقبات المكانية والزمنية والوصول إلى العلم 🏁.
 
 ### ✨ أبرز المزايا
-- **70 مرحلة موزعة على 11 عالماً (210 نجمة ⭐):** جميع المراحل مفتوحة للتجربة مباشرة من خريطة العوالم، بما فيها المصاعد والطيران والسلاح ومواجهة الروبوتات.
+- **90 مرحلة موزعة على 13 عالماً (270 نجمة ⭐):** تشمل المصاعد، الطيران النفاث، الأسلحة والدرونات، ومزيج الأساطير في العالمين 12 و13.
 - **عرض ثلاثي الأبعاد احترافي (`3D Pro`):** مبني بـ **Three.js (WebGL)** مع إضاءة وظلال ناعمة وتحكم كامل بالكاميرا (تدوير وتقريب)، بالإضافة إلى بديل **CSS 3D Isometric** يعمل تلقائياً دون إنترنت، وزر تبديل فوري إلى **2D الكلاسيكي**.
 - **18 عنصراً تفاعلياً:** طريق، جدار، فجوة مائية (القفز مخصّص للفجوات فقط)، علم هدف، جواهر، زر كهربائي، ليزر، مفتاح ذهبي، باب مقفل، بوابات نقل فوري، جليد منزلق، بلاط متصدع، جسور دوّارة، أقراص/تروس دوّارة، ليزر متقطع، وحذاء قفز.
 - **مكتبة لبنات غنية ودوال `F1` / `F2`:** حركة، منطق وشروط (`إذا` و`إذا ... وإلا`)، مهام وتوقيت (`انتظار`، `انتظر حتى يُفتح الطريق`)، تكرار (`كرر [N] مرات`، `كرر حتى الهدف`)، واستدعاء الدوال `F1` و`F2` مع **تراجع/إعادة (`Ctrl+Z / Ctrl+Y`)**.
@@ -62,7 +62,7 @@
 **Aventure du Robot Programmeur** est un jeu éducatif de programmation par blocs visuels (inspiré de Scratch) axé sur la pensée logique et algorithmique. Le joueur assemble des instructions pour guider un robot intelligent à travers des labyrinthes en 3D/2D afin de collecter les gemmes 💎 et atteindre le drapeau 🏁.
 
 ### ✨ Fonctionnalités principales
-- **70 niveaux répartis sur 11 mondes (210 étoiles ⭐)** tous accessibles depuis la carte (ascenseurs, jetpack, blaster).
+- **90 niveaux répartis sur 13 mondes (270 étoiles ⭐)** tous accessibles depuis la carte (ascenseurs, jetpack, blaster, arène tactique).
 - **Mode 3D professionnel (`3D Pro`) :** propulsé par **Three.js (WebGL)** avec éclairage, ombres douces et caméra orbitale interactive, secours automatique en **CSS 3D Isométrique** hors ligne, et bascule instantanée vers le **2D Classique**.
 - **18 éléments interactifs :** chemin, mur, fossé d’eau (saut réservé aux fossés), drapeau, gemmes, bouton, laser, clé dorée, porte verrouillée, portails, glace, dalles fragiles, ponts tournants, engrenages tournants, lasers intermittents et bottes de saut.
 - **Blocs riches & fonctions `F1` / `F2` :** mouvement, logique et conditions (`Si` et `Si...Sinon`), timing (`Attendre`, `Attendre voie libre`), boucles (`Répéter`, `Répéter jusqu’au but`), et **Annuler/Rétablir (`Ctrl+Z / Ctrl+Y`)**.
@@ -92,7 +92,7 @@ Ouvrez `index.html` dans un navigateur moderne ou déployez gratuitement via **G
 **Programmer Robot Adventure** is an interactive educational puzzle game inspired by Scratch that teaches visual block coding, algorithmic thinking, and logic. Arrange colored blocks to guide a smart robot across 3D/2D mazes, collect gems 💎, master spatial & timing obstacles, and reach the flag 🏁.
 
 ### ✨ Key Features
-- **70 levels across 11 worlds (210 stars ⭐):** all unlocked and playable directly from the world map (elevators, jetpack flight, blaster combat).
+- **90 levels across 13 worlds (270 stars ⭐):** all unlocked and playable directly from the world map (elevators, jetpack flight, blaster combat, tactical grand finale).
 - **Pro 3D Mode (`3D Pro`):** built with **Three.js (WebGL)** featuring studio lighting, soft shadows, smooth animations, particles, and interactive orbit/zoom camera — with an automatic **CSS 3D Isometric** offline fallback and instant **2D Classic** toggle.
 - **18 interactive board elements:** road, wall, water gap (jumping is strictly for water gaps), flag, gems, switch, laser gate, golden key, locked door, teleporters, ice, cracked tiles, rotating bridges, rotating gears, timed lasers, and jump boots.
 - **Rich block palette & `F1` / `F2` functions:** motion, smart conditionals (`If` / `If...Else`), timing (`Wait`, `Wait until open`), loops (`Repeat [N]`, `Repeat until goal`), and **Undo/Redo (`Ctrl+Z / Ctrl+Y`)**.
@@ -123,7 +123,7 @@ Ouvrez `index.html` dans un navigateur moderne ou déployez gratuitement via **G
 **《编程机器人大冒险》** 是一款受 Scratch 启发的交互式教育益智游戏，通过可视化积木教授逻辑思维与算法基础。玩家编排积木指令，引导智能机器人穿越 3D/2D 迷宫，收集宝石 💎、克服空间与定时障碍并抵达终点旗帜 🏁。
 
 ### ✨ 核心特色
-- **11 大世界共 70 个关卡（210 颗星 ⭐）**：地图全部开放，自由挑战（含升降梯、喷气背包、激光武器）。
+- **13 大世界共 90 个关卡（270 颗星 ⭐）**：含升降梯、喷气背包、激光武器、巡逻无人机与终极综合竞技场。
 - **专业 3D 模式（`3D Pro`）**：基于 **Three.js (WebGL)**，支持光影、粒子特效与自由旋转缩放视角；离线时自动切换 **CSS 3D 等轴测**，并支持一键切换 **2D 经典视图**。
 - **18 种交互元素**：道路、墙壁、水坑（仅限跨越水坑）、终点、宝石、开关、激光、金钥匙、锁门、传送门、冰面、裂砖、旋转桥、旋转齿轮、间歇激光与跳跃靴。
 - **丰富积木与 `F1`/`F2` 函数**：支持 `如果 / 否则`、等待同步、循环以及 **撤销/重做（`Ctrl+Z / Ctrl+Y`）**。
@@ -153,7 +153,7 @@ Ouvrez `index.html` dans un navigateur moderne ou déployez gratuitement via **G
 **「プログラマーロボットの冒険」** は Scratch にインスパイアされた、ビジュアルブロックでアルゴリズムと論理的思考を学ぶ教育パズルゲームです。ブロックを組み合わせてロボットを動かし、宝石 💎 を集めてギミックを突破し、旗 🏁 を目指します。
 
 ### ✨ 主な特徴
-- **全11ワールド・70ステージ（星210個 ⭐）**：マップから好きなステージにすぐ挑戦可能（エレベーター・ジェットパック・ブラスター）。
+- **全13ワールド・90ステージ（星270個 ⭐）**：エレベーター・ジェットパック・ブラスター・戦術アリーナ集大成。
 - **プロ仕様 3D モード（`3D Pro`）**：**Three.js (WebGL)** によるライティング・影・パーティクル・カメラ回転ズーム対応。オフライン時は **CSS 3D** へ自動切替、**2D クラシック**とも瞬時に切替可能。
 - **18種類のインタラクティブ要素**：道、壁、水たまり（ジャンプは水たまり専用）、旗、宝石、スイッチ、レーザー、金のカギ、鍵扉、ポータル、氷、ひび床、回転橋、回転ギア、点滅レーザー、ジャンプ靴。
 - **充実のブロックと `F1`/`F2` 関数**：条件分岐（`もし…でなければ`）、待機制御、ループ、**元に戻す／やり直し（`Ctrl+Z / Ctrl+Y`）**。
@@ -183,7 +183,7 @@ Ouvrez `index.html` dans un navigateur moderne ou déployez gratuitement via **G
 **Programcı Robot Macerası**, Scratch’ten esinlenen ve görsel bloklarla algoritma ile mantıksal düşünmeyi öğreten etkileşimli bir eğitim oyunudur. Akıllı robotu 3D/2D labirentlerde yönlendirerek mücevherleri 💎 toplayın, engelleri aşın ve bayrağa 🏁 ulaşın.
 
 ### ✨ Öne Çıkan Özellikler
-- **11 dünyada 70 bölüm (210 yıldız ⭐):** tüm bölümler haritadan doğrudan oynanabilir (asansör, jetpack, lazer silahı).
+- **13 dünyada 90 bölüm (270 yıldız ⭐):** asansör, jetpack, lazer silahı, dronelar ve büyük final arenası.
 - **Profesyonel 3D Mod (`3D Pro`):** **Three.js (WebGL)** tabanlı aydınlatma, yumuşak gölgeler, parçacık efektleri ve etkileşimli kamera (döndürme/yakınlaştırma). Çevrimdışı durumda otomatik **CSS 3D İzometrik** yedeği ve anında **2D Klasik** geçişi.
 - **18 etkileşimli öğe:** yol, duvar, su boşluğu (zıplama yalnızca su içindir), hedef, mücevher, düğme, lazer, altın anahtar, kilitli kapı, portal, buz, çatlak taş, dönen köprü, dönen çark, aralıklı lazer ve zıplama botu.
 - **Zengin bloklar ve `F1`/`F2` fonksiyonları:** koşullar (`Eğer` / `Eğer...Değilse`), zamanlama (`Bekle`, `Açılana kadar bekle`), döngüler ve **Geri Al/Yinele (`Ctrl+Z / Ctrl+Y`)**.
@@ -217,7 +217,7 @@ Ouvrez `index.html` dans un navigateur moderne ou déployez gratuitement via **G
 │   └── genius-academy-logo.png # Developer Logo
 └── js/
     ├── utils.js                # Storage, Audio, Themes, Sharing & File Helpers
-    ├── levels.js               # 70 Levels across 11 Worlds
+    ├── levels.js               # 90 Levels across 13 Worlds
     ├── data.js                 # Worlds, Badges, Palette & Progressive Hints
     ├── state.js                # Shared Game State
     ├── shop.js                 # Coins, 3D Shop (Models, Props) & Learning Mode
