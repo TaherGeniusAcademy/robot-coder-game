@@ -6,6 +6,8 @@ function initGame() {
     // مزامنة أيقونة الصوت ومستواه المحفوظين
     if (typeof updateSoundButtonIcon === 'function') updateSoundButtonIcon();
     if (typeof applyDisplayTheme === 'function') applyDisplayTheme(currentDisplayTheme, false);
+    const fsChk = document.getElementById('chk-auto-fs');
+    if (fsChk && typeof autoFullscreenEnabled !== 'undefined') fsChk.checked = !!autoFullscreenEnabled;
     const vRange = document.getElementById('sound-volume-range');
     if (vRange) vRange.value = String(Math.round(soundVolume * 100));
     const vLbl = document.getElementById('sound-volume-label');
