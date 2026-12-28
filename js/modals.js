@@ -234,6 +234,7 @@ function checkAndAwardBadges() {
     grand_master: rangeDone(36, 40),
     elevator_master: rangeDone(41, 50),
     sky_pilot: rangeDone(51, 60),
+    blaster_master: rangeDone(61, 70),
   };
 
   let changed = false;
@@ -322,6 +323,7 @@ function blocksToPythonLines(blocks, indent = 0, lines = [], lineMap = {}) {
     else if (b.type === 'wait') lines.push({ text: `${pad}robot.wait()`, blockId: b.id });
     else if (b.type === 'wait_until_open') lines.push({ text: `${pad}robot.wait_until_open()`, blockId: b.id });
     else if (b.type === 'fly_toggle') lines.push({ text: `${pad}robot.fly_toggle()`, blockId: b.id });
+    else if (b.type === 'fire_weapon') lines.push({ text: `${pad}robot.fire()`, blockId: b.id });
     else if (b.type === 'move_if_possible') {
       lines.push({ text: `${pad}if robot.path_open():`, blockId: b.id });
       lines.push({ text: `${pad}    robot.move_forward()`, blockId: b.id });
