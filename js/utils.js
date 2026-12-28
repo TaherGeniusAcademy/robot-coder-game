@@ -21,6 +21,40 @@ function safeSetStorage(key, value) {
   }
 }
 
+// --- Session Cookies (تبقى طوال فترة فتح المتصفح وتُمسح تلقائياً عند إغلاقه أو تسجيل الخروج) ---
+function setSessionCookie(name, value) {
+  try {
+    document.cookie = `${encodeURIComponent(name)}=${encodeURIComponent(String(value))}; path=/; SameSite=Lax`;
+  } catch (e) {}
+  try {
+    if (window.sessionStorage) window.sessionStorage.setItem(name, String(value));
+  } catch (e) {}
+}
+
+function getSessionCookie(name) {
+  try {
+    const key = `${encodeURIComponent(name)}=`;
+    const parts = (document.cookie || '').split(';');
+    for (let i = 0; i < parts.length; i++) {
+      const part = parts[i].trim();
+      if (part.indexOf(key) === 0) return decodeURIComponent(part.slice(key.length));
+    }
+  } catch (e) {}
+  try {
+    if (window.sessionStorage) return window.sessionStorage.getItem(name) || '';
+  } catch (e) {}
+  return '';
+}
+
+function deleteSessionCookie(name) {
+  try {
+    document.cookie = `${encodeURIComponent(name)}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/; SameSite=Lax`;
+  } catch (e) {}
+  try {
+    if (window.sessionStorage) window.sessionStorage.removeItem(name);
+  } catch (e) {}
+}
+
 // --- الصوت الخفيف الاختياري ---
 let soundEnabled = safeGetStorage('robot_coder_v4_sound', true);
 let soundVolume = safeGetStorage('robot_coder_v4_volume', 0.8);
