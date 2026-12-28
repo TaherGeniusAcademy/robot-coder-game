@@ -200,10 +200,10 @@ function init3DEngine() {
     const height = Math.max(240, host.clientHeight || 380);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     renderer.setSize(width, height);
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
     if (THREE.ACESFilmicToneMapping) {
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.toneMappingExposure = 1.08;
@@ -232,8 +232,8 @@ function init3DEngine() {
     const dirLight = new THREE.DirectionalLight(0xffffff, 1.35);
     dirLight.position.set(6.5, 11.5, 7.5);
     dirLight.castShadow = true;
-    dirLight.shadow.mapSize.width = 1024;
-    dirLight.shadow.mapSize.height = 1024;
+    dirLight.shadow.mapSize.width = 512;
+    dirLight.shadow.mapSize.height = 512;
     dirLight.shadow.camera.near = 1;
     dirLight.shadow.camera.far = 32;
     const d = 6.5;
@@ -1708,20 +1708,25 @@ function build3DTile(r, c, t, x, z, activeTick, isEd, th) {
   }
 }
 
-// --- أثر خطوات الروبوت ثلاثي الأبعاد ---
+// --- أثر خطوات الروبوت ثلاثي الأبعاد (يعيد استخدام نفس الهندسة والخامة لأقصى سرعة) ---
 function sync3DTrail() {
   if (!r3d.initialized) return;
   const THREE = window.THREE;
-  clear3DGroup(r3d.trailGroup);
+  if (!r3d.trailDotGeo) {
+    r3d.trailDotGeo = new THREE.CylinderGeometry(0.09, 0.09, 0.025, 10);
+  }
+  if (!r3d.trailDotMat) {
+    r3d.trailDotMat = new THREE.MeshBasicMaterial({ color: 0x6366f1, transparent: true, opacity: 0.68 });
+  }
+  while (r3d.trailGroup.children.length > 0) {
+    r3d.trailGroup.remove(r3d.trailGroup.children[0]);
+  }
   if (currentMode === 'editor' || !pathTrail || pathTrail.length < 2) return;
-
-  const dotGeo = new THREE.CylinderGeometry(0.09, 0.09, 0.025, 14);
-  const dotMat = new THREE.MeshStandardMaterial({ color: 0x6366f1, emissive: 0x4f46e5, emissiveIntensity: 0.65, transparent: true, opacity: 0.72 });
 
   pathTrail.forEach((pt) => {
     if (pt.r === robot.r && pt.c === robot.c) return;
     const p = cellToWorld(pt.r, pt.c);
-    const dot = new THREE.Mesh(dotGeo, dotMat);
+    const dot = new THREE.Mesh(r3d.trailDotGeo, r3d.trailDotMat);
     dot.position.set(p.x, 0.022, p.z);
     r3d.trailGroup.add(dot);
   });
@@ -1923,10 +1928,10 @@ function start3DLoop() {
     r3d.lastFrameTime = now;
     r3d.clock += dt;
 
-    // سرعة حركة متكيفة مع سرعة التشغيل المختارة وبدون تأثّر بتذبذب FPS
-    const spdScale = Math.max(0.65, Math.min(2.2, 320 / Math.max(110, runSpeedMs || 320)));
-    const moveLambda = 13.5 * spdScale;
-    const rotLambda = 15.0 * spdScale;
+    // سرعة حركة متكيفة ورشيقة مع سرعة التشغيل المختارة وبدون تثاقل
+    const spdScale = Math.max(0.75, Math.min(2.4, 320 / Math.max(110, runSpeedMs || 320)));
+    const moveLambda = 18.5 * spdScale;
+    const rotLambda = 20.0 * spdScale;
 
     // سلاسة الكاميرا
     const c = r3d.cam;
@@ -2418,6 +2423,7 @@ function setViewMode3D(enabled) {
     resize3DRenderer();
     sync3DBoard();
   } else {
+    if (typeof renderGrid === 'function') renderGrid();
     const grid = getCurrentGridFor3D();
     if (grid && grid.length > 0) positionRobotSprite(grid.length, grid[0].length);
   }
