@@ -15,6 +15,8 @@ const WORLD_3D_THEMES = {
   9: { skyTop: 0x042f2e, skyBot: 0x115e59, accent: 0xf59e0b, rim: 0x2dd4bf, base: 0x134e4a, roadA: 0xf0fdfa, roadB: 0xccfbf1, wall: 0x1f2937, wallCap: 0x374151 },
   10: { skyTop: 0x0c4a6e, skyBot: 0x0284c7, accent: 0x38bdf8, rim: 0xfb923c, base: 0x082f49, roadA: 0xf0f9ff, roadB: 0xe0f2fe, wall: 0x1e3a8a, wallCap: 0x2563eb },
   11: { skyTop: 0x1f0a1d, skyBot: 0x581c87, accent: 0xf43f5e, rim: 0x38bdf8, base: 0x18181b, roadA: 0xf8fafc, roadB: 0xe2e8f0, wall: 0x3f3f46, wallCap: 0xf43f5e },
+  12: { skyTop: 0x1e1b4b, skyBot: 0x9f1239, accent: 0xf43f5e, rim: 0xfacc15, base: 0x0f172a, roadA: 0xf1f5f9, roadB: 0xe2e8f0, wall: 0x312e81, wallCap: 0xf43f5e },
+  13: { skyTop: 0x2e1065, skyBot: 0xb45309, accent: 0xfacc15, rim: 0xf43f5e, base: 0x1c1917, roadA: 0xfffbeb, roadB: 0xfef3c7, wall: 0x4c1d95, wallCap: 0xfacc15 },
 };
 
 const r3d = {
@@ -122,6 +124,14 @@ const STYLE_3D_OVERRIDES = {
   crystals:  { skyTop: 0x1e1b4b, skyBot: 0x4c1d95, accent: 0x22d3ee, rim: 0xe879f9, base: 0x1e1b4b, roadA: 0xe0e7ff, roadB: 0xc7d2fe, wall: 0x6d28d9, wallCap: 0x22d3ee, wallProp: 'crystals' },
   towers:    { skyTop: 0x1e293b, skyBot: 0x475569, accent: 0xf59e0b, rim: 0xfde047, base: 0x334155, roadA: 0xf1f5f9, roadB: 0xd6d3d1, wall: 0x64748b, wallCap: 0xb45309, wallProp: 'towers' },
   mushrooms: { skyTop: 0x3b0764, skyBot: 0x6b21a8, accent: 0xf43f5e, rim: 0xfde047, base: 0x2e1065, roadA: 0xd9f99d, roadB: 0xbef264, wall: 0x991b1b, wallCap: 0xef4444, wallProp: 'mushrooms' },
+  bamboo:    { skyTop: 0x1a2e05, skyBot: 0x3f6212, accent: 0x84cc16, rim: 0xd9f99d, base: 0x365314, roadA: 0xf7fee7, roadB: 0xecfccb, wall: 0x4d7c0f, wallCap: 0xa3e635, wallProp: 'bamboo' },
+  icebergs:  { skyTop: 0x082f49, skyBot: 0x0284c7, accent: 0x7dd3fc, rim: 0xe0f2fe, base: 0x0c4a6e, roadA: 0xf0f9ff, roadB: 0xbae6fd, wall: 0x38bdf8, wallCap: 0xffffff, wallProp: 'icebergs' },
+  pyramids:  { skyTop: 0x451a03, skyBot: 0xb45309, accent: 0xfacc15, rim: 0xfef08a, base: 0x78350f, roadA: 0xfef3c7, roadB: 0xfde68a, wall: 0xd97706, wallCap: 0xfacc15, wallProp: 'pyramids' },
+  pillars:   { skyTop: 0x1e293b, skyBot: 0x64748b, accent: 0xe2e8f0, rim: 0x93c5fd, base: 0x334155, roadA: 0xf8fafc, roadB: 0xe2e8f0, wall: 0xcbd5e1, wallCap: 0xf8fafc, wallProp: 'pillars' },
+  lanterns:  { skyTop: 0x450a0a, skyBot: 0x991b1b, accent: 0xfbbf24, rim: 0xfef08a, base: 0x1c1917, roadA: 0xfef2f2, roadB: 0xfee2e2, wall: 0xb91c1c, wallCap: 0xfbbf24, wallProp: 'lanterns' },
+  gears:     { skyTop: 0x1c1917, skyBot: 0x57534e, accent: 0xf59e0b, rim: 0xfdba74, base: 0x292524, roadA: 0xe7e5e4, roadB: 0xd6d3d1, wall: 0x78350f, wallCap: 0xf59e0b, wallProp: 'gears' },
+  coral:     { skyTop: 0x083344, skyBot: 0x0e7490, accent: 0xfb7185, rim: 0x67e8f9, base: 0x164e63, roadA: 0xecfeff, roadB: 0xcffafe, wall: 0xf43f5e, wallCap: 0xfda4af, wallProp: 'coral' },
+  totems:    { skyTop: 0x0f172a, skyBot: 0x134e4a, accent: 0x14b8a6, rim: 0xfacc15, base: 0x1e293b, roadA: 0xf0fdfa, roadB: 0xccfbf1, wall: 0x334155, wallCap: 0x14b8a6, wallProp: 'totems' },
   candy:     { skyTop: 0x4c1d95, skyBot: 0xec4899, accent: 0xf472b6, rim: 0xfde047, base: 0x831843, roadA: 0xfdf2f8, roadB: 0xfce7f3, wall: 0xdb2777, wallCap: 0xf472b6 },
   cyber:     { skyTop: 0x020617, skyBot: 0x0e7490, accent: 0x22d3ee, rim: 0xa855f7, base: 0x090d16, roadA: 0x0f172a, roadB: 0x1e293b, wall: 0x0891b2, wallCap: 0x22d3ee },
   lava:      { skyTop: 0x1c0a00, skyBot: 0x7c2d12, accent: 0xf97316, rim: 0xef4444, base: 0x27110a, roadA: 0x44403c, roadB: 0x292524, wall: 0x7f1d1d, wallCap: 0xf97316 },
@@ -370,14 +380,72 @@ function build3DRobot() {
     });
   } else if (eqModel === 'mecha') {
     const chest = new THREE.Mesh(createRoundedBoxGeometry(0.62, 0.5, 0.62, 0.06), bodyMat);
-    chest.position.y = 0.45;
-    chest.castShadow = true;
-    inner.add(chest);
+    chest.position.y = 0.45; chest.castShadow = true; inner.add(chest);
     [-0.38, 0.38].forEach((sz) => {
       const sh = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.22, 0.18), new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.7, roughness: 0.25 }));
-      sh.position.set(0, 0.58, sz);
-      inner.add(sh);
+      sh.position.set(0, 0.58, sz); inner.add(sh);
     });
+  } else if (eqModel === 'spider') {
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.24, 16, 16), bodyMat);
+    body.position.y = 0.38; body.scale.set(1.15, 0.78, 1.0); body.castShadow = true; inner.add(body);
+    [-1, 1].forEach((s) => {
+      [-0.16, 0, 0.16].forEach((lx) => {
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.32, 0.05), baseMat);
+        leg.position.set(lx, 0.22, s * 0.28); leg.rotation.x = s * 0.55; inner.add(leg);
+      });
+    });
+  } else if (eqModel === 'dronebot') {
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.2, 0.22, 16), bodyMat);
+    hub.position.y = 0.48; hub.castShadow = true; inner.add(hub);
+    [[-0.28,-0.28],[0.28,-0.28],[-0.28,0.28],[0.28,0.28]].forEach(([rx,rz]) => {
+      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.03, 12), new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.75 }));
+      arm.position.set(rx, 0.62, rz); inner.add(arm);
+    });
+  } else if (eqModel === 'ufo') {
+    const saucer = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.44, 0.14, 20), bodyMat);
+    saucer.position.y = 0.36; saucer.castShadow = true; inner.add(saucer);
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.85 }));
+    dome.position.y = 0.42; inner.add(dome);
+  } else if (eqModel === 'tank') {
+    const hull = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.28, 0.5), bodyMat);
+    hull.position.y = 0.28; hull.castShadow = true; inner.add(hull);
+    const turret = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 0.18, 12), baseMat);
+    turret.position.y = 0.5; inner.add(turret);
+    const trk = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.16, 0.12), new THREE.MeshStandardMaterial({ color: 0x0f172a }));
+    [-0.28, 0.28].forEach((tz) => { const tk = trk.clone(); tk.position.set(0, 0.12, tz); inner.add(tk); });
+  } else if (eqModel === 'rocketbot') {
+    const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, 0.56, 16), bodyMat);
+    tube.position.y = 0.42; tube.castShadow = true; inner.add(tube);
+    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.24, 16), new THREE.MeshStandardMaterial({ color: 0xf43f5e }));
+    nose.position.y = 0.82; inner.add(nose);
+  } else if (eqModel === 'dragon' || eqModel === 'phoenix') {
+    const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 1), new THREE.MeshStandardMaterial({ color: eqModel === 'phoenix' ? 0xf97316 : 0x0f766e, emissive: eqModel === 'phoenix' ? 0xea580c : 0x10b981, emissiveIntensity: 0.45, metalness: 0.6, roughness: 0.25 }));
+    core.position.y = 0.45; core.castShadow = true; inner.add(core);
+    [-0.36, 0.36].forEach((wz) => {
+      const wg = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.34, 0.05), new THREE.MeshBasicMaterial({ color: eqModel === 'phoenix' ? 0xfacc15 : 0x34d399 }));
+      wg.position.set(-0.18, 0.52, wz); wg.rotation.y = wz < 0 ? 0.5 : -0.5; inner.add(wg);
+    });
+  } else if (eqModel === 'golem') {
+    const block = new THREE.Mesh(new THREE.DodecahedronGeometry(0.32, 0), new THREE.MeshStandardMaterial({ color: 0x78716c, roughness: 0.9 }));
+    block.position.y = 0.45; block.castShadow = true; inner.add(block);
+  } else if (eqModel === 'samurai' || eqModel === 'pirate' || eqModel === 'wizardbot' || eqModel === 'cybercat') {
+    const body = new THREE.Mesh(createRoundedBoxGeometry(0.54, 0.46, 0.54, 0.09), bodyMat);
+    body.position.y = 0.42; body.castShadow = true; inner.add(body);
+    if (eqModel === 'samurai') {
+      const crest = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.24, 0.52), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
+      crest.position.set(0.18, 0.72, 0); inner.add(crest);
+    } else if (eqModel === 'pirate') {
+      const hat = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.14, 0.64), new THREE.MeshStandardMaterial({ color: 0x0f172a }));
+      hat.position.y = 0.72; inner.add(hat);
+    } else if (eqModel === 'wizardbot') {
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.44, 14), new THREE.MeshStandardMaterial({ color: 0x6d28d9 }));
+      cone.position.y = 0.86; inner.add(cone);
+    } else if (eqModel === 'cybercat') {
+      [-0.18, 0.18].forEach((ez) => {
+        const ear = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.2, 4), new THREE.MeshBasicMaterial({ color: 0xec4899 }));
+        ear.position.set(0, 0.72, ez); inner.add(ear);
+      });
+    }
   } else {
     const body = new THREE.Mesh(createRoundedBoxGeometry(0.54, 0.46, 0.54, 0.09), bodyMat);
     body.position.y = 0.42;
@@ -508,11 +576,60 @@ function build3DRobot() {
     const wMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0ea5e9, emissiveIntensity: 0.55, transparent: true, opacity: 0.88 });
     [-0.36, 0.36].forEach((wz) => {
       const wing = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.36, 0.05), wMat);
-      wing.position.set(-0.22, 0.48, wz);
-      wing.rotation.y = wz < 0 ? 0.5 : -0.5;
-      wing.rotation.z = 0.25;
-      inner.add(wing);
+      wing.position.set(-0.22, 0.48, wz); wing.rotation.y = wz < 0 ? 0.5 : -0.5; wing.rotation.z = 0.25; inner.add(wing);
     });
+  } else if (eqAcc === 'tophat') {
+    const m = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.4 });
+    const b = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.04, 18), m); b.position.y = 0.68;
+    const t = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.34, 16), m); t.position.y = 0.86;
+    const rb = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.21, 0.05, 16), new THREE.MeshBasicMaterial({ color: 0xe11d48 })); rb.position.y = 0.72;
+    inner.add(b, t, rb);
+  } else if (eqAcc === 'headphones') {
+    const band = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.032, 8, 20, Math.PI), new THREE.MeshStandardMaterial({ color: 0x334155 }));
+    band.position.y = 0.52; band.rotation.y = Math.PI / 2; inner.add(band);
+    [-0.32, 0.32].forEach((hz) => {
+      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.07, 12), new THREE.MeshBasicMaterial({ color: 0x22d3ee }));
+      cup.rotation.x = Math.PI / 2; cup.position.set(0, 0.45, hz); inner.add(cup);
+    });
+  } else if (eqAcc === 'cape') {
+    const cp = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.46, 0.48), new THREE.MeshStandardMaterial({ color: 0xe11d48, roughness: 0.6 }));
+    cp.position.set(-0.34, 0.38, 0); cp.rotation.z = 0.25; inner.add(cp);
+  } else if (eqAcc === 'jetfins') {
+    [-0.32, 0.32].forEach((fz) => {
+      const fin = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.36, 4), new THREE.MeshStandardMaterial({ color: 0xf97316 }));
+      fin.position.set(-0.24, 0.46, fz); fin.rotation.z = 0.5; inner.add(fin);
+    });
+  } else if (eqAcc === 'scarf') {
+    const sc = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.055, 8, 20), new THREE.MeshBasicMaterial({ color: 0xf59e0b }));
+    sc.rotation.x = Math.PI / 2; sc.position.y = 0.26; inner.add(sc);
+  } else if (eqAcc === 'bow') {
+    [-0.1, 0.1].forEach((bz) => {
+      const bw = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.16, 4), new THREE.MeshBasicMaterial({ color: 0xec4899 }));
+      bw.position.set(0.12, 0.72, bz); bw.rotation.x = bz < 0 ? 1.2 : -1.2; inner.add(bw);
+    });
+  } else if (eqAcc === 'mohawk') {
+    for (let i = -2; i <= 2; i++) {
+      const sp = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.22, 5), new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? 0xf97316 : 0xfacc15 }));
+      sp.position.set(i * 0.1, 0.76, 0); inner.add(sp);
+    }
+  } else if (eqAcc === 'visorpro') {
+    const vr = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.18, 0.46), new THREE.MeshStandardMaterial({ color: 0x06b6d4, emissive: 0x0891b2, emissiveIntensity: 0.65 }));
+    vr.position.set(0.32, 0.46, 0); inner.add(vr);
+  } else if (eqAcc === 'catears') {
+    [-0.18, 0.18].forEach((cz) => {
+      const er = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.2, 4), new THREE.MeshBasicMaterial({ color: 0xf472b6 }));
+      er.position.set(0, 0.76, cz); inner.add(er);
+    });
+  } else if (eqAcc === 'propeller') {
+    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.2, 8), baseMat); rod.position.y = 0.74;
+    const bl = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.03, 0.08), new THREE.MeshBasicMaterial({ color: 0xfacc15 })); bl.position.y = 0.85;
+    inner.add(rod, bl);
+  } else if (eqAcc === 'shield') {
+    const sh = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.2, 0.05, 6), new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.6, transparent: true, opacity: 0.82 }));
+    sh.rotation.x = Math.PI / 2; sh.position.set(0.06, 0.42, -0.38); inner.add(sh);
+  } else if (eqAcc === 'sword') {
+    const bd = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.62, 0.04), new THREE.MeshBasicMaterial({ color: 0x22d3ee }));
+    bd.position.set(-0.34, 0.68, 0.12); bd.rotation.x = 0.45; inner.add(bd);
   }
 
   // حلقة الانتظار الزمني ⏳
@@ -897,6 +1014,52 @@ function buildWallProp3D(cellGroup, wallProp, r, c, th, addRoadBase) {
       cellGroup.add(dot);
     });
     cellGroup.add(stalk, cap);
+  } else if (wallProp === 'bamboo') {
+    const bMat = new THREE.MeshStandardMaterial({ color: 0x4d7c0f, roughness: 0.55 });
+    [[-0.18,-0.12,0.95],[0.18,0.14,0.78],[0.02,-0.18,0.88]].forEach(([bx,bz,bh]) => {
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.085, bh, 8), bMat);
+      pole.position.set(bx, bh / 2, bz); pole.castShadow = true; cellGroup.add(pole);
+    });
+    const leaf = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.05, 0.1), new THREE.MeshBasicMaterial({ color: 0x84cc16 }));
+    leaf.position.set(0.05, 0.75, 0); leaf.rotation.z = 0.4; cellGroup.add(leaf);
+  } else if (wallProp === 'icebergs') {
+    const iMat = new THREE.MeshStandardMaterial({ color: 0x7dd3fc, emissive: 0x0284c7, emissiveIntensity: 0.25, roughness: 0.12, transparent: true, opacity: 0.9 });
+    const m = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.98, 5), iMat);
+    m.position.y = 0.49; m.castShadow = true;
+    const s = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.62, 5), new THREE.MeshStandardMaterial({ color: 0xe0f2fe, roughness: 0.15 }));
+    s.position.set(0.2, 0.31, -0.15); cellGroup.add(m, s);
+  } else if (wallProp === 'pyramids') {
+    const py = new THREE.Mesh(new THREE.ConeGeometry(0.56, 0.88, 4), new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.55, roughness: 0.3 }));
+    py.position.y = 0.44; py.rotation.y = Math.PI / 4; py.castShadow = true;
+    const cap = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.32, 4), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+    cap.position.y = 0.78; cap.rotation.y = Math.PI / 4; cellGroup.add(py, cap);
+  } else if (wallProp === 'pillars') {
+    const pMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.35 });
+    const base = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.14, 0.66), pMat); base.position.y = 0.07;
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.24, 0.72, 12), pMat); col.position.y = 0.5; col.castShadow = true;
+    const top = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.12, 0.7), pMat); top.position.y = 0.9; cellGroup.add(base, col, top);
+  } else if (wallProp === 'lanterns') {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 0.65, 8), new THREE.MeshStandardMaterial({ color: 0x1c1917 })); post.position.y = 0.32;
+    const glow = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 12), new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xf59e0b, emissiveIntensity: 0.85 }));
+    glow.position.y = 0.74; glow.scale.set(1, 0.82, 1);
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.18, 6), new THREE.MeshStandardMaterial({ color: 0x1c1917 })); roof.position.y = 0.98;
+    cellGroup.add(post, glow, roof);
+  } else if (wallProp === 'gears') {
+    const gMat = new THREE.MeshStandardMaterial({ color: 0xb45309, metalness: 0.82, roughness: 0.25 });
+    const disk = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.28, 12), gMat); disk.position.y = 0.28; disk.castShadow = true;
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 0.82, 10), new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.85 })); post.position.y = 0.41;
+    cellGroup.add(disk, post);
+  } else if (wallProp === 'coral') {
+    const c1 = new THREE.Mesh(new THREE.SphereGeometry(0.26, 10, 10), new THREE.MeshStandardMaterial({ color: 0xf43f5e, roughness: 0.6 })); c1.position.set(0, 0.38, 0);
+    const c2 = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, 0.56, 8), new THREE.MeshStandardMaterial({ color: 0xfb7185 })); c2.position.set(-0.22, 0.46, 0.1); c2.rotation.z = 0.3;
+    const c3 = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.11, 0.48, 8), new THREE.MeshStandardMaterial({ color: 0x2dd4bf })); c3.position.set(0.22, 0.42, -0.1); c3.rotation.z = -0.25;
+    cellGroup.add(c1, c2, c3);
+  } else if (wallProp === 'totems') {
+    const stone = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.92, 0.56), new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.65 })); stone.position.y = 0.46; stone.castShadow = true;
+    const eye1 = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.08, 0.06), new THREE.MeshBasicMaterial({ color: 0x14b8a6 })); eye1.position.set(-0.14, 0.66, 0.29);
+    const eye2 = eye1.clone(); eye2.position.x = 0.14;
+    const crown = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.12, 0.62), new THREE.MeshBasicMaterial({ color: 0xfacc15 })); crown.position.y = 0.94;
+    cellGroup.add(stone, eye1, eye2, crown);
   }
 }
 
