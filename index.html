@@ -15,7 +15,7 @@
   <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/bold/style.css" />
   <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css" />
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
-  <link rel="stylesheet" href="styles.css?v=39" />
+  <link rel="stylesheet" href="styles.css?v=40" />
 </head>
 <body class="pb-16 sm:pb-12">
   <canvas id="confetti-canvas" class="fixed inset-0 pointer-events-none z-[80]"></canvas>
@@ -1182,11 +1182,18 @@
           <canvas id="share-card-canvas" class="w-full h-auto block"></canvas>
         </div>
         <textarea id="share-progress-text" rows="5" readonly class="w-full rounded-xl border border-slate-300 bg-slate-50 p-3 text-xs font-bold text-slate-800"></textarea>
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-          <button type="button" onclick="downloadShareCardImage()" class="py-2.5 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black transition inline-flex items-center justify-center gap-1.5"><i data-lucide="download" class="w-3.5 h-3.5"></i><span data-i18n="share_dl_img">PNG</span></button>
-          <button type="button" onclick="copyShareProgressText()" class="py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-black transition inline-flex items-center justify-center gap-1.5"><i data-lucide="copy" class="w-3.5 h-3.5"></i><span data-i18n="share_copy_txt">نسخ</span></button>
-          <button type="button" onclick="nativeShareProgress()" class="py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black transition inline-flex items-center justify-center gap-1.5"><i data-lucide="share-2" class="w-3.5 h-3.5"></i><span data-i18n="share_native">مشاركة</span></button>
-          <button type="button" onclick="shareProgressToFacebook()" class="py-2.5 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black transition inline-flex items-center justify-center gap-1.5"><i class="ph-fill ph-facebook-logo text-base"></i><span data-i18n="share_fb">Facebook</span></button>
+        <div id="share-fb-helper" class="hidden rounded-2xl border border-blue-200 bg-blue-50 p-3 text-xs font-extrabold text-blue-900 space-y-2">
+          <div id="share-fb-helper-msg"></div>
+          <a id="share-fb-helper-link" href="https://www.facebook.com/sharer/sharer.php" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black transition">
+            <i class="ph-fill ph-facebook-logo text-sm"></i>
+            <span data-i18n="share_fb_open_link">فتح نافذة فيسبوك</span>
+          </a>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <button type="button" onclick="shareProgressToFacebook()" class="sm:col-span-2 py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-black shadow transition inline-flex items-center justify-center gap-2"><i class="ph-fill ph-facebook-logo text-lg"></i><span data-i18n="share_fb_btn_main">مشاركة على فيسبوك</span></button>
+          <button type="button" onclick="downloadShareCardImage()" class="py-2.5 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black transition inline-flex items-center justify-center gap-1.5"><i data-lucide="download" class="w-3.5 h-3.5"></i><span data-i18n="share_dl_image">تحميل الصورة PNG</span></button>
+          <button type="button" onclick="copyShareProgressText()" class="py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-black transition inline-flex items-center justify-center gap-1.5"><i data-lucide="copy" class="w-3.5 h-3.5"></i><span data-i18n="share_copy_caption">نسخ النص</span></button>
+          <button type="button" onclick="nativeShareProgress()" class="sm:col-span-2 py-2 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-black transition inline-flex items-center justify-center gap-1.5"><i data-lucide="share-2" class="w-3.5 h-3.5"></i><span data-i18n="share_native">مشاركة عبر التطبيقات</span></button>
         </div>
       </div>
     </div>
@@ -1459,25 +1466,25 @@
   <!-- محرك Three.js للعرض ثلاثي الأبعاد الاحترافي (مع بديل CSS 3D تلقائي عند عدم توفر الإنترنت) -->
   <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
   <!-- الوحدات البرمجية بالترتيب (تعمل مباشرة عبر file:// أو HTTP/HTTPS) -->
-  <script src="js/utils.js?v=39"></script>
-  <script src="js/levels.js?v=39"></script>
-  <script src="js/data.js?v=39"></script>
-  <script src="js/state.js?v=39"></script>
-  <script src="js/shop.js?v=39"></script>
-  <script src="js/i18n.js?v=39"></script>
-  <script src="js/i18n_langs.js?v=39"></script>
-  <script src="js/i18n_de.js?v=39"></script>
-  <script src="js/menu.js?v=39"></script>
-  <script src="js/fullscreen.js?v=39"></script>
-  <script src="js/floating-board.js?v=39"></script>
-  <script src="js/firebase-sync.js?v=39"></script>
-  <script src="js/account.js?v=39"></script>
-  <script src="js/social.js?v=39"></script>
-  <script src="js/renderer3d.js?v=39"></script>
-  <script src="js/engine.js?v=39"></script>
-  <script src="js/workspace.js?v=39"></script>
-  <script src="js/modals.js?v=39"></script>
-  <script src="js/editor.js?v=39"></script>
-  <script src="js/main.js?v=39"></script>
+  <script src="js/utils.js?v=40"></script>
+  <script src="js/levels.js?v=40"></script>
+  <script src="js/data.js?v=40"></script>
+  <script src="js/state.js?v=40"></script>
+  <script src="js/shop.js?v=40"></script>
+  <script src="js/i18n.js?v=40"></script>
+  <script src="js/i18n_langs.js?v=40"></script>
+  <script src="js/i18n_de.js?v=40"></script>
+  <script src="js/menu.js?v=40"></script>
+  <script src="js/fullscreen.js?v=40"></script>
+  <script src="js/floating-board.js?v=40"></script>
+  <script src="js/firebase-sync.js?v=40"></script>
+  <script src="js/account.js?v=40"></script>
+  <script src="js/social.js?v=40"></script>
+  <script src="js/renderer3d.js?v=40"></script>
+  <script src="js/engine.js?v=40"></script>
+  <script src="js/workspace.js?v=40"></script>
+  <script src="js/modals.js?v=40"></script>
+  <script src="js/editor.js?v=40"></script>
+  <script src="js/main.js?v=40"></script>
 </body>
 </html>
