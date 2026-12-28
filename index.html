@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#4f46e5" />
-  <title>مغامرة الروبوت المبرمج — 40 مرحلة</title>
+  <title>مغامرة الروبوت المبرمج — 60 مرحلة</title>
   <link rel="manifest" href="manifest.json" />
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -15,7 +15,7 @@
   <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/bold/style.css" />
   <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css" />
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
-  <link rel="stylesheet" href="styles.css?v=20" />
+  <link rel="stylesheet" href="styles.css?v=21" />
 </head>
 <body class="pb-16 sm:pb-12">
   <canvas id="confetti-canvas" class="fixed inset-0 pointer-events-none z-50"></canvas>
@@ -30,7 +30,7 @@
         <img src="assets/genius-academy-logo.png" alt="Genius Academy" class="w-9 h-9 sm:w-11 sm:h-11 object-contain rounded-xl bg-white p-0.5 border border-slate-200 shadow-sm shrink-0 cursor-pointer" onclick="openWelcomeScreen()" title="Genius Academy" />
         <div class="min-w-0">
           <h1 data-i18n="app_title" class="text-sm sm:text-xl font-black text-slate-900 leading-tight truncate">مغامرة الروبوت المبرمج</h1>
-          <p data-i18n="app_subtitle" class="hidden sm:block text-[11px] sm:text-xs font-bold text-slate-500">40 مرحلة • 8 عوالم • F1/F2 • Python حي • حفظ .TBOT • 3D</p>
+          <p data-i18n="app_subtitle" class="hidden sm:block text-[11px] sm:text-xs font-bold text-slate-500">60 مرحلة • 10 عوالم • F1/F2 • Python حي • مصاعد • طيران • 3D</p>
         </div>
       </div>
 
@@ -71,8 +71,8 @@
         <button id="btn-open-map" onclick="openLevelMap()" class="px-2 sm:px-3 py-1 sm:py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-[11px] sm:text-sm font-extrabold transition flex items-center gap-1">
           <i data-lucide="map" class="w-3.5 h-3.5"></i>
           <span data-i18n="header_map" class="hidden sm:inline">الخريطة</span>
-          <span id="total-stars-badge" class="bg-amber-400/25 text-amber-800 px-1.5 py-0.5 rounded-lg text-[10px] sm:text-[11px] inline-flex items-center gap-0.5"><i class="ph-fill ph-star text-amber-500"></i> 0/120</span>
-          <span id="total-fast-badge" data-i18n-title="tt_fast_badge" class="hidden sm:inline-flex items-center gap-0.5 bg-orange-400/20 text-orange-800 px-1.5 py-0.5 rounded-lg text-[10px] sm:text-[11px]" title="شارات كفاءة التنفيذ"><i class="ph-fill ph-lightning text-orange-500"></i> 0/40</span>
+          <span id="total-stars-badge" class="bg-amber-400/25 text-amber-800 px-1.5 py-0.5 rounded-lg text-[10px] sm:text-[11px] inline-flex items-center gap-0.5"><i class="ph-fill ph-star text-amber-500"></i> 0/180</span>
+          <span id="total-fast-badge" data-i18n-title="tt_fast_badge" class="hidden sm:inline-flex items-center gap-0.5 bg-orange-400/20 text-orange-800 px-1.5 py-0.5 rounded-lg text-[10px] sm:text-[11px]" title="شارات كفاءة التنفيذ"><i class="ph-fill ph-lightning text-orange-500"></i> 0/60</span>
         </button>
 
         <button id="btn-tbot" data-i18n-title="tt_tbot" onclick="openTbotModal()" title="حفظ واسترداد وتقارير الطلاب بملف .TBOT" class="px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] sm:text-sm font-extrabold transition flex items-center gap-1">
@@ -90,7 +90,7 @@
 
         <button id="btn-badges" data-i18n-title="tt_badges" onclick="openBadgesModal()" title="الأوسمة والإنجازات" class="px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-[11px] sm:text-sm font-extrabold transition flex items-center gap-1">
           <i data-lucide="award" class="w-3.5 h-3.5 text-amber-600"></i>
-          <span id="badges-count-badge">0/12</span>
+          <span id="badges-count-badge">0/14</span>
         </button>
 
         <!-- تحكم متقدم بالصوت والموسيقى -->
@@ -208,7 +208,7 @@
       <!-- العمود 1: ساحة الروبوت والشبكة (5 أعمدة) -->
       <div class="lg:col-span-5 min-w-0 bg-white rounded-2xl p-3 sm:p-4 shadow-sm border border-slate-200/80 space-y-2.5 sm:space-y-3">
         <!-- مؤشرات الحالة -->
-        <div class="grid grid-cols-3 sm:grid-cols-6 gap-1.5 text-center">
+        <div class="grid grid-cols-4 sm:grid-cols-7 gap-1.5 text-center">
           <div class="bg-slate-50 rounded-xl p-1 sm:p-1.5 border border-slate-100">
             <div data-i18n="hud_tick" class="text-[10px] text-slate-500 font-bold">النبضة</div>
             <div id="status-tick" class="text-xs sm:text-sm font-black text-orange-600">⏱️ 0</div>
@@ -224,6 +224,10 @@
           <div class="bg-slate-50 rounded-xl p-1 sm:p-1.5 border border-slate-100">
             <div data-i18n="hud_jump" class="text-[10px] text-slate-500 font-bold">القفز</div>
             <div id="status-jump" class="text-xs sm:text-sm font-black text-emerald-600">🥾 متاح</div>
+          </div>
+          <div class="bg-slate-50 rounded-xl p-1 sm:p-1.5 border border-slate-100">
+            <div data-i18n="hud_fly" class="text-[10px] text-slate-500 font-bold">الطيران</div>
+            <div id="status-fly" class="text-xs sm:text-sm font-black text-slate-400">🚀 —</div>
           </div>
           <div class="bg-slate-50 rounded-xl p-1 sm:p-1.5 border border-slate-100" data-i18n-title="tt_ops_box" title="العمليات الفعلية المنفذة (حركة + دوران + فحص شروط) / الحد الأدنى من العمليات">
             <div data-i18n="hud_ops" class="text-[10px] text-slate-500 font-bold">العمليات ⚡</div>
@@ -444,7 +448,7 @@
         <div class="p-4 rounded-2xl bg-amber-50/70 border border-amber-100 space-y-2">
           <div class="w-9 h-9 rounded-xl bg-amber-500 text-white inline-flex items-center justify-center shadow-sm"><i class="ph-fill ph-lightbulb text-xl"></i></div>
           <h3 data-i18n="guide_c3_t" class="font-black text-amber-900">تلميحات متدرجة و3 نجوم (⭐⭐⭐)</h3>
-          <p data-i18n="guide_c3_d" class="text-slate-600 leading-relaxed">استخدم نظام التلميح من 3 مستويات لتتعلم تدريجياً دون كشف الحل مباشرة، وحقق العدد المثالي لجمع 120 نجمة و11 وساماً!</p>
+          <p data-i18n="guide_c3_d" class="text-slate-600 leading-relaxed">استخدم نظام التلميح من 3 مستويات لتتعلم تدريجياً دون كشف الحل مباشرة، وحقق العدد المثالي لجمع 180 نجمة و14 وساماً!</p>
         </div>
       </div>
 
@@ -490,6 +494,16 @@
             <div class="flex items-center gap-1.5 text-xl"><span class="material-symbols-rounded text-emerald-600">hourglass_top</span><span class="material-symbols-rounded text-teal-600">timer</span></div>
             <div data-i18n="lg_8_t" class="font-extrabold">لبنات الانتظار</div>
             <div data-i18n="lg_8_d" class="text-slate-600">«انتظار» يمرر نبضة واحدة، و«انتظر حتى يُفتح الطريق» ينتظر تلقائياً أمام العوائق الزمنية.</div>
+          </div>
+          <div class="p-3 rounded-xl bg-teal-50 border border-teal-200 space-y-1.5">
+            <div class="flex items-center gap-1.5 text-xl"><span class="material-symbols-rounded text-teal-600">elevator</span><span class="material-symbols-rounded text-amber-600">layers</span></div>
+            <div data-i18n="lg_9_t" class="font-extrabold">المصاعد والمنصات المرتفعة</div>
+            <div data-i18n="lg_9_d" class="text-slate-600">المكعب المخطط يهبط ويرتفع مع كل نبضة لتنقل الروبوت إلى السطح العلوي والعودة منه للهدف.</div>
+          </div>
+          <div class="p-3 rounded-xl bg-sky-50 border border-sky-200 space-y-1.5">
+            <div class="flex items-center gap-1.5 text-xl"><i class="ph-fill ph-rocket-launch text-orange-500"></i><span class="material-symbols-rounded text-emerald-600">flight_land</span></div>
+            <div data-i18n="lg_10_t" class="font-extrabold">المحرك النفاث ومنصة الهبوط</div>
+            <div data-i18n="lg_10_d" class="text-slate-600">التقط المحرك النفاث للتحليق فوق الجدران والماء والليزر، واهبط فقط على منصة H المميزة.</div>
           </div>
         </div>
       </div>
@@ -555,8 +569,8 @@
     <div class="bg-white rounded-3xl max-w-4xl w-full max-h-[88vh] flex flex-col shadow-2xl overflow-hidden">
       <div class="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-slate-100 flex items-center justify-between gap-2">
         <div>
-          <h3 data-i18n="map_title" class="text-base sm:text-xl font-black text-slate-900">🗺️ خريطة العوالم الثمانية (40 مرحلة)</h3>
-          <p data-i18n="map_sub" class="text-[11px] sm:text-xs text-slate-500 font-semibold">جميع المراحل مفتوحة للتجربة مباشرة — اجمع 120 نجمة!</p>
+          <h3 data-i18n="map_title" class="text-base sm:text-xl font-black text-slate-900">🗺️ خريطة العوالم العشرة (60 مرحلة)</h3>
+          <p data-i18n="map_sub" class="text-[11px] sm:text-xs text-slate-500 font-semibold">جميع المراحل مفتوحة للتجربة مباشرة — اجمع 180 نجمة!</p>
         </div>
         <button id="btn-close-map" onclick="document.getElementById('level-map-modal').classList.add('hidden')" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 font-black text-slate-700 shrink-0">✕</button>
       </div>
@@ -962,7 +976,7 @@
           </div>
 
           <div class="grid grid-cols-2 gap-2.5 text-xs font-extrabold">
-            <div class="p-3 rounded-2xl bg-white/10 border border-white/15 flex items-center gap-2"><i class="ph-fill ph-map-trifold text-sky-300 text-lg"></i><span data-i18n="welcome_f1">40 مرحلة • 8 عوالم</span></div>
+            <div class="p-3 rounded-2xl bg-white/10 border border-white/15 flex items-center gap-2"><i class="ph-fill ph-map-trifold text-sky-300 text-lg"></i><span data-i18n="welcome_f1">60 مرحلة • 10 عوالم</span></div>
             <div class="p-3 rounded-2xl bg-white/10 border border-white/15 flex items-center gap-2"><span class="material-symbols-rounded text-amber-300">view_in_ar</span><span data-i18n="welcome_f2">عرض 3D احترافي / 2D</span></div>
             <div class="p-3 rounded-2xl bg-white/10 border border-white/15 flex items-center gap-2"><i data-lucide="code-2" class="w-4 h-4 text-emerald-300"></i><span data-i18n="welcome_f3">Python حي + محرر مراحل</span></div>
             <div class="p-3 rounded-2xl bg-white/10 border border-white/15 flex items-center gap-2"><i data-lucide="cloud" class="w-4 h-4 text-indigo-300"></i><span data-i18n="welcome_f4">مزامنة سحابية + محلية</span></div>
@@ -1159,20 +1173,20 @@
   <!-- محرك Three.js للعرض ثلاثي الأبعاد الاحترافي (مع بديل CSS 3D تلقائي عند عدم توفر الإنترنت) -->
   <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
   <!-- الوحدات البرمجية بالترتيب (تعمل مباشرة عبر file:// أو HTTP/HTTPS) -->
-  <script src="js/utils.js?v=20"></script>
-  <script src="js/levels.js?v=20"></script>
-  <script src="js/data.js?v=20"></script>
-  <script src="js/state.js?v=20"></script>
-  <script src="js/i18n.js?v=20"></script>
-  <script src="js/i18n_langs.js?v=20"></script>
-  <script src="js/firebase-sync.js?v=20"></script>
-  <script src="js/account.js?v=20"></script>
-  <script src="js/social.js?v=20"></script>
-  <script src="js/renderer3d.js?v=20"></script>
-  <script src="js/engine.js?v=20"></script>
-  <script src="js/workspace.js?v=20"></script>
-  <script src="js/modals.js?v=20"></script>
-  <script src="js/editor.js?v=20"></script>
-  <script src="js/main.js?v=20"></script>
+  <script src="js/utils.js?v=21"></script>
+  <script src="js/levels.js?v=21"></script>
+  <script src="js/data.js?v=21"></script>
+  <script src="js/state.js?v=21"></script>
+  <script src="js/i18n.js?v=21"></script>
+  <script src="js/i18n_langs.js?v=21"></script>
+  <script src="js/firebase-sync.js?v=21"></script>
+  <script src="js/account.js?v=21"></script>
+  <script src="js/social.js?v=21"></script>
+  <script src="js/renderer3d.js?v=21"></script>
+  <script src="js/engine.js?v=21"></script>
+  <script src="js/workspace.js?v=21"></script>
+  <script src="js/modals.js?v=21"></script>
+  <script src="js/editor.js?v=21"></script>
+  <script src="js/main.js?v=21"></script>
 </body>
 </html>
