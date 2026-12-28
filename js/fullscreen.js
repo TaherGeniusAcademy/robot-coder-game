@@ -284,6 +284,7 @@ function openExecFullscreen() {
   if (!overlay) return;
 
   if (!execFullscreenOpen) {
+    if (typeof closeFloatingMiniBoard === 'function') closeFloatingMiniBoard();
     // نقل شريط الكاميرا والعرض 2D/3D + اللوحة الحقيقية + مكتبة اللبنات + ساحة البرمجة
     moveNodeToFsSlot('view-camera-toolbar', 'exec-fs-camera-slot', 'camera');
     moveNodeToFsSlot('board-container', 'exec-fs-board-slot', 'board');
@@ -433,6 +434,7 @@ function syncExecFullscreenHUD() {
 }
 
 function syncExecFullscreenRunBtn() {
+  if (typeof syncFloatingBoardRunBtn === 'function') syncFloatingBoardRunBtn();
   const btn = document.getElementById('exec-fs-btn-run');
   if (!btn) return;
   btn.innerHTML = isRunning
