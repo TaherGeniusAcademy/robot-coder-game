@@ -5,6 +5,7 @@ function initGame() {
   try {
     // مزامنة أيقونة الصوت ومستواه المحفوظين
     if (typeof updateSoundButtonIcon === 'function') updateSoundButtonIcon();
+    if (typeof applyDisplayTheme === 'function') applyDisplayTheme(currentDisplayTheme, false);
     const vRange = document.getElementById('sound-volume-range');
     if (vRange) vRange.value = String(Math.round(soundVolume * 100));
     const vLbl = document.getElementById('sound-volume-label');
@@ -137,5 +138,11 @@ window.addEventListener('click', (e) => {
   const audioMenu = document.getElementById('audio-menu');
   if (audioMenu && audioWrap && !audioWrap.contains(e.target)) {
     audioMenu.classList.add('hidden');
+  }
+  if (!e.target.closest('.theme-switcher-wrap')) {
+    ['theme-switcher-menu', 'welcome-theme-menu'].forEach((id) => {
+      const m = document.getElementById(id);
+      if (m) m.classList.add('hidden');
+    });
   }
 });
