@@ -458,6 +458,12 @@ function isDroneAt(r, c, tick = tickCount, grid = gridState) {
 }
 
 function renderGrid() {
+  // تحسين الأداء: عند تفعيل العرض 3D WebGL نتجاوز إعادة بناء عقد HTML المخفية في 2D
+  if (typeof viewMode3D !== 'undefined' && viewMode3D && typeof r3d !== 'undefined' && r3d.available && r3d.initialized) {
+    if (typeof sync3DBoard === 'function') sync3DBoard();
+    if (typeof updateRobotPovHud === 'function') updateRobotPovHud();
+    return;
+  }
   const board = document.getElementById('game-board');
   const grid = currentMode === 'editor' ? editorGrid : gridState;
   const rows = grid.length;
@@ -1290,9 +1296,6 @@ async function runProgram() {
   isRunning = true;
   stopRequested = false;
   document.getElementById('btn-run').innerHTML = `<span>⏹️</span><span>${t('btn_stop')}</span>`;
-  if (typeof autoFullscreenEnabled !== 'undefined' && autoFullscreenEnabled && typeof openExecFullscreen === 'function' && !execFullscreenOpen) {
-    openExecFullscreen();
-  }
   if (typeof syncExecFullscreenRunBtn === 'function') syncExecFullscreenRunBtn();
 
   const gen = buildExecutionGenerator(mainBlocks);
