@@ -34,12 +34,18 @@ const SHOP_CATALOG = {
     { id: 'wings', cost: 160, icon: '🪽', ar: 'أجنحة رقمية', fr: 'Ailes cyber', en: 'Cyber Wings', zh: '数字之翼', ja: 'サイバーウイング', tr: 'Siber Kanat' },
   ],
   styles: [
-    { id: 'auto', cost: 0, swatch: 'linear-gradient(135deg,#4f46e5,#0ea5e9)', ar: 'تلقائي (حسب العالم)', fr: 'Auto (par monde)', en: 'Auto (by world)', zh: '自动（随世界）', ja: '自動（世界別）', tr: 'Otomatik' },
-    { id: 'candy', cost: 60, swatch: 'linear-gradient(135deg,#f472b6,#fde047)', ar: 'مكعبات حلوى', fr: 'Blocs pastel', en: 'Candy Blocks', zh: '糖果方块', ja: 'キャンディ', tr: 'Şeker Blok' },
-    { id: 'cyber', cost: 90, swatch: 'linear-gradient(135deg,#0f172a,#22d3ee)', ar: 'شبكة نيون', fr: 'Grille néon', en: 'Cyber Neon', zh: '赛博霓虹', ja: 'サイバーネオン', tr: 'Siber Neon' },
-    { id: 'lava', cost: 110, swatch: 'linear-gradient(135deg,#450a0a,#f97316)', ar: 'بركان وحمم', fr: 'Lave volcanique', en: 'Volcanic Lava', zh: '熔岩火山', ja: '溶岩', tr: 'Lav Dünyası' },
-    { id: 'space', cost: 130, swatch: 'linear-gradient(135deg,#1e1b4b,#a855f7)', ar: 'مجرة زجاجية', fr: 'Galaxie verre', en: 'Galaxy Glass', zh: '星河琉璃', ja: 'ギャラクシー', tr: 'Galaksi Cam' },
-    { id: 'gold', cost: 180, swatch: 'linear-gradient(135deg,#78350f,#facc15)', ar: 'رخام وذهب', fr: 'Marbre & Or', en: 'Royal Gold', zh: '皇家金砖', ja: 'ロイヤルゴールド', tr: 'Altın Mermer' },
+    { id: 'auto', cost: 0, swatch: 'linear-gradient(135deg,#4f46e5,#0ea5e9)', icon: '🧱', ar: 'تلقائي (مكعبات)', fr: 'Auto (blocs)', en: 'Auto (Cubes)', zh: '自动（方块）', ja: '自動（ブロック）', tr: 'Otomatik' },
+    { id: 'trees', cost: 70, swatch: 'linear-gradient(135deg,#15803d,#86efac)', icon: '🌲', ar: 'غابة أشجار', fr: 'Forêt de sapins', en: 'Pine Forest', zh: '松林树木', ja: '森の木々', tr: 'Çam Ormanı' },
+    { id: 'spikes', cost: 85, swatch: 'linear-gradient(135deg,#334155,#f43f5e)', icon: '⚡', ar: 'أشواك معدنية', fr: 'Pointes métal', en: 'Iron Spikes', zh: '金属尖刺', ja: 'メタルスパイク', tr: 'Metal Diken' },
+    { id: 'cactus', cost: 75, swatch: 'linear-gradient(135deg,#ca8a04,#22c55e)', icon: '🌵', ar: 'واحة صبار', fr: 'Oasis cactus', en: 'Desert Cactus', zh: '沙漠仙人掌', ja: 'サボテン', tr: 'Çöl Kaktüsü' },
+    { id: 'crystals', cost: 110, swatch: 'linear-gradient(135deg,#6d28d9,#22d3ee)', icon: '💎', ar: 'بلورات كريستال', fr: 'Cristaux', en: 'Crystal Spires', zh: '水晶簇', ja: 'クリスタル', tr: 'Kristal Kule' },
+    { id: 'towers', cost: 125, swatch: 'linear-gradient(135deg,#475569,#f59e0b)', icon: '🏰', ar: 'أبراج قلعة', fr: 'Tours château', en: 'Castle Towers', zh: '城堡高塔', ja: '城の塔', tr: 'Kale Kulesi' },
+    { id: 'mushrooms', cost: 95, swatch: 'linear-gradient(135deg,#dc2626,#fef08a)', icon: '🍄', ar: 'فطر سحري', fr: 'Champignons', en: 'Giant Shrooms', zh: '巨型蘑菇', ja: '巨大キノコ', tr: 'Dev Mantar' },
+    { id: 'candy', cost: 60, swatch: 'linear-gradient(135deg,#f472b6,#fde047)', icon: '🍬', ar: 'مكعبات حلوى', fr: 'Blocs pastel', en: 'Candy Blocks', zh: '糖果方块', ja: 'キャンディ', tr: 'Şeker Blok' },
+    { id: 'cyber', cost: 90, swatch: 'linear-gradient(135deg,#0f172a,#22d3ee)', icon: '💠', ar: 'شبكة نيون', fr: 'Grille néon', en: 'Cyber Neon', zh: '赛博霓虹', ja: 'サイバーネオン', tr: 'Siber Neon' },
+    { id: 'lava', cost: 110, swatch: 'linear-gradient(135deg,#450a0a,#f97316)', icon: '🌋', ar: 'بركان وحمم', fr: 'Lave volcanique', en: 'Volcanic Lava', zh: '熔岩火山', ja: '溶岩', tr: 'Lav Dünyası' },
+    { id: 'space', cost: 130, swatch: 'linear-gradient(135deg,#1e1b4b,#a855f7)', icon: '🌌', ar: 'مجرة زجاجية', fr: 'Galaxie verre', en: 'Galaxy Glass', zh: '星河琉璃', ja: 'ギャラクシー', tr: 'Galaksi Cam' },
+    { id: 'gold', cost: 180, swatch: 'linear-gradient(135deg,#78350f,#facc15)', icon: '👑', ar: 'رخام وذهب', fr: 'Marbre & Or', en: 'Royal Gold', zh: '皇家金砖', ja: 'ロイヤルゴールド', tr: 'Altın Mermer' },
   ],
 };
 
@@ -67,6 +73,7 @@ function ensureCosmeticsInitialized() {
   if (!equippedCosmetics.style) equippedCosmetics.style = 'auto';
   if (!Number.isFinite(Number(coins))) coins = 0;
   if (!levelCoinRewards || typeof levelCoinRewards !== 'object') levelCoinRewards = {};
+  if (!collectedBoardCoinsMap || typeof collectedBoardCoinsMap !== 'object') collectedBoardCoinsMap = {};
   if (!blockRecords || typeof blockRecords !== 'object') blockRecords = {};
   if (!completedTracks || typeof completedTracks !== 'object') completedTracks = {};
   if (!Array.isArray(usedBlockTypes)) usedBlockTypes = [];
@@ -168,7 +175,7 @@ function renderShopModal() {
     if (currentShopTab === 'colors') {
       visual = `<div class="w-12 h-12 rounded-full border-4 border-white shadow-md" style="background:${item.hex}"></div>`;
     } else if (currentShopTab === 'styles') {
-      visual = `<div class="w-14 h-12 rounded-xl border-2 border-white shadow-md" style="background:${item.swatch}"></div>`;
+      visual = `<div class="w-14 h-12 rounded-xl border-2 border-white shadow-md flex items-center justify-center text-2xl" style="background:${item.swatch}">${item.icon || '🧱'}</div>`;
     } else {
       visual = `<div class="w-12 h-12 rounded-2xl bg-slate-100 border border-slate-200 flex items-center justify-center text-2xl shadow-sm">${item.icon}</div>`;
     }
@@ -241,6 +248,7 @@ function getRequiredLevelActionBlocks(level) {
   }
   if (flat.includes(14)) { req.push('wait'); }
   if (flat.includes(21) || flat.includes(22)) { req.push('fly_toggle'); }
+  if (flat.includes(25) || flat.includes(26)) { req.push('fire_weapon'); }
   return req;
 }
 
@@ -354,6 +362,7 @@ function buildPlayerSkillReport() {
     { id: 'func', label: t('sk_func'), mastered: typeSet.has('call_f1') || typeSet.has('call_f2') },
     { id: 'time', label: t('sk_time'), mastered: typeSet.has('wait') || typeSet.has('wait_until_open') },
     { id: 'fly', label: t('sk_fly'), mastered: typeSet.has('fly_toggle') },
+    { id: 'weapon', label: t('sk_weapon'), mastered: typeSet.has('fire_weapon') },
   ];
 
   const masteredCount = skills.filter((s) => s.mastered).length;
