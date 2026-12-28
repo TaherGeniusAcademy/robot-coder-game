@@ -901,7 +901,7 @@ function highlightExecutingBlock(blockId) {
     const target = document.querySelector(`[data-block-id="${blockId}"]`);
     if (target) {
       target.classList.add('executing');
-      target.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      if (typeof scrollChildIfNeeded === 'function') scrollChildIfNeeded(target);
     }
   }
   highlightPythonLineForBlock(blockId);
