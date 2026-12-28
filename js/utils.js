@@ -1,5 +1,5 @@
 /*****************************************************************
- * أدوات مساعدة آمنة (التخزين المحلي، الصوت، الموسيقى، النسخ، الروابط)
+ * أدوات مساعدة آمنة (التخزين المحلي، الصوت، أوضاع العرض، النسخ، الروابط)
  *****************************************************************/
 const memoryStorage = {};
 
@@ -21,12 +21,9 @@ function safeSetStorage(key, value) {
   }
 }
 
-// --- الصوت والموسيقى الخفيفة الاختيارية ---
+// --- الصوت الخفيف الاختياري ---
 let soundEnabled = safeGetStorage('robot_coder_v4_sound', true);
 let soundVolume = safeGetStorage('robot_coder_v4_volume', 0.8);
-let musicEnabled = false;
-let musicTimer = null;
-let musicStep = 0;
 let audioCtx = null;
 
 function getAudioCtx() {
@@ -80,6 +77,27 @@ function playSound(type) {
       gain.gain.setValueAtTime(vol(0.1), now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
       osc.start(now); osc.stop(now + 0.15);
+    } else if (type === 'coin') {
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(987.77, now);
+      osc.frequency.setValueAtTime(1318.51, now + 0.06);
+      gain.gain.setValueAtTime(vol(0.09), now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+      osc.start(now); osc.stop(now + 0.23);
+    } else if (type === 'laser') {
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(920, now);
+      osc.frequency.exponentialRampToValueAtTime(180, now + 0.16);
+      gain.gain.setValueAtTime(vol(0.09), now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.17);
+      osc.start(now); osc.stop(now + 0.18);
+    } else if (type === 'explode') {
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(160, now);
+      osc.frequency.exponentialRampToValueAtTime(42, now + 0.28);
+      gain.gain.setValueAtTime(vol(0.12), now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+      osc.start(now); osc.stop(now + 0.31);
     } else if (type === 'gem' || type === 'key') {
       osc.type = 'sine';
       osc.frequency.setValueAtTime(620, now);
@@ -167,54 +185,72 @@ function toggleAudioMenu() {
   if (menu) menu.classList.toggle('hidden');
 }
 
-function toggleAmbientMusic() {
-  musicEnabled = !musicEnabled;
-  const btn = document.getElementById('btn-music-toggle');
-  if (btn) {
-    btn.textContent = typeof t === 'function'
-      ? (musicEnabled ? t('music_on') : t('music_off'))
-      : (musicEnabled ? '🎵 الموسيقى: تشغيل' : '🎵 الموسيقى: إيقاف');
-    btn.className = musicEnabled
-      ? 'w-full py-1.5 px-2.5 rounded-lg bg-indigo-600 text-white text-xs font-extrabold transition'
-      : 'w-full py-1.5 px-2.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-extrabold transition';
-  }
-  if (musicEnabled) {
-    startAmbientMusic();
-  } else {
-    stopAmbientMusic();
+// --- أوضاع العرض المتعددة (أبيض، ليلي، سايبر، طبيعي، غروب، محيطي) ---
+const DISPLAY_THEMES = [
+  { id: 'light', icon: '☀️', swatch: '#ffffff', key: 'theme_light' },
+  { id: 'dark', icon: '🌙', swatch: '#0f172a', key: 'theme_dark' },
+  { id: 'cyber', icon: '💠', swatch: '#090d16', key: 'theme_cyber' },
+  { id: 'nature', icon: '🌿', swatch: '#ecfdf5', key: 'theme_nature' },
+  { id: 'sunset', icon: '🌅', swatch: '#fff7ed', key: 'theme_sunset' },
+  { id: 'ocean', icon: '🌊', swatch: '#e0f2fe', key: 'theme_ocean' },
+];
+let currentDisplayTheme = safeGetStorage('robot_coder_v5_theme', 'light');
+if (!DISPLAY_THEMES.some((x) => x.id === currentDisplayTheme)) currentDisplayTheme = 'light';
+
+function applyDisplayTheme(themeId, save = true) {
+  if (!DISPLAY_THEMES.some((x) => x.id === themeId)) themeId = 'light';
+  currentDisplayTheme = themeId;
+  document.documentElement.setAttribute('data-theme', themeId);
+  if (save) safeSetStorage('robot_coder_v5_theme', themeId);
+  renderThemeSwitcherUI();
+  if (typeof resize3DRenderer === 'function' && viewMode3D && typeof r3d !== 'undefined' && r3d.available) {
+    resize3DRenderer();
   }
 }
 
-function startAmbientMusic() {
-  stopAmbientMusic();
-  const melody = [261.63, 329.63, 392.0, 440.0, 392.0, 329.63, 293.66, 392.0];
-  musicTimer = setInterval(() => {
-    if (!musicEnabled || !soundEnabled || soundVolume <= 0) return;
-    const ctx = getAudioCtx();
-    if (!ctx) return;
-    try {
-      const now = ctx.currentTime;
-      const o = ctx.createOscillator();
-      const g = ctx.createGain();
-      o.type = 'sine';
-      o.frequency.setValueAtTime(melody[musicStep % melody.length], now);
-      g.gain.setValueAtTime(0.0001, now);
-      g.gain.linearRampToValueAtTime(vol(0.022), now + 0.08);
-      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.65);
-      o.connect(g);
-      g.connect(ctx.destination);
-      o.start(now);
-      o.stop(now + 0.7);
-      musicStep++;
-    } catch (e) {}
-  }, 750);
+function renderThemeSwitcherUI() {
+  const th = DISPLAY_THEMES.find((x) => x.id === currentDisplayTheme) || DISPLAY_THEMES[0];
+  const label = typeof t === 'function' ? t(th.key) : th.id;
+  ['theme-switcher-btn', 'welcome-theme-btn'].forEach((id) => {
+    const btn = document.getElementById(id);
+    if (!btn) return;
+    btn.innerHTML = `<span class="text-sm leading-none">${th.icon}</span><span class="hidden sm:inline">${escapeHtml(label)}</span><span class="text-[9px] opacity-60">▾</span>`;
+  });
+  ['theme-switcher-menu', 'welcome-theme-menu'].forEach((menuId) => {
+    const menu = document.getElementById(menuId);
+    if (!menu) return;
+    menu.innerHTML = DISPLAY_THEMES.map((item) => {
+      const active = item.id === currentDisplayTheme;
+      const lbl = typeof t === 'function' ? t(item.key) : item.id;
+      return `<button type="button" onclick="selectDisplayTheme('${item.id}')" class="w-full px-2.5 py-2 rounded-xl text-xs font-extrabold flex items-center justify-between gap-2 transition ${
+        active ? 'bg-indigo-600 text-white shadow-sm' : 'hover:bg-slate-100 text-slate-800'
+      }"><span class="inline-flex items-center gap-2"><span class="w-4 h-4 rounded-full border border-black/20 shrink-0" style="background:${item.swatch}"></span><span>${item.icon}</span><span>${escapeHtml(lbl)}</span></span>${active ? '<span>✓</span>' : ''}</button>`;
+    }).join('');
+  });
 }
 
-function stopAmbientMusic() {
-  if (musicTimer) {
-    clearInterval(musicTimer);
-    musicTimer = null;
+function toggleThemeMenu(menuId, event) {
+  if (event) event.stopPropagation();
+  const menu = document.getElementById(menuId);
+  if (!menu) return;
+  const wasHidden = menu.classList.contains('hidden');
+  ['theme-switcher-menu', 'welcome-theme-menu', 'lang-switcher-menu', 'welcome-lang-menu'].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.classList.add('hidden');
+  });
+  if (wasHidden) {
+    renderThemeSwitcherUI();
+    menu.classList.remove('hidden');
   }
+}
+
+function selectDisplayTheme(themeId) {
+  applyDisplayTheme(themeId, true);
+  ['theme-switcher-menu', 'welcome-theme-menu'].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.classList.add('hidden');
+  });
+  playSound('click');
 }
 
 // --- نسخ حديث مع بديل احتياطي ---
@@ -338,7 +374,7 @@ function sanitizeCustomLevel(raw, fallbackTitle = 'مرحلة مخصصة') {
     const cleanRow = [];
     for (let c = 0; c < cols; c++) {
       const code = Number(row[c]);
-      const valid = Number.isInteger(code) && code >= 0 && code <= 17 ? code : 0;
+      const valid = Number.isInteger(code) && code >= 0 && code <= 26 ? code : 0;
       if (valid === 3) hasGoal = true;
       cleanRow.push(valid);
     }
