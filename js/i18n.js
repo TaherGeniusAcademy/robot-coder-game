@@ -491,6 +491,9 @@ const I18N_UI = {
     fs_exit: 'خروج (Esc)',
     fs_tab_blocks: '🧩 اللبنات النشطة',
     fs_tab_python: '</> Python الحي',
+    fs_tab_edit: '🛠️ تعديل اللبنات',
+    tt_duplicate: 'نسخ اللبنة (مع ما بداخلها)',
+    msg_duplicated: '✅ تم نسخ اللبنة',
     dev_fb: 'زيارة صفحة Facebook',
   },
 
@@ -979,6 +982,9 @@ const I18N_UI = {
     fs_exit: 'Quitter (Esc)',
     fs_tab_blocks: '🧩 Blocs actifs',
     fs_tab_python: '</> Python en direct',
+    fs_tab_edit: '🛠️ Modifier les blocs',
+    tt_duplicate: 'Dupliquer le bloc',
+    msg_duplicated: '✅ Bloc dupliqué',
     dev_fb: 'Visiter la page Facebook',
   },
 
@@ -1467,6 +1473,9 @@ const I18N_UI = {
     fs_exit: 'Exit (Esc)',
     fs_tab_blocks: '🧩 Active Blocks',
     fs_tab_python: '</> Live Python',
+    fs_tab_edit: '🛠️ Edit Blocks',
+    tt_duplicate: 'Duplicate block',
+    msg_duplicated: '✅ Block duplicated',
     dev_fb: 'Visit Facebook Page',
   },
 };
