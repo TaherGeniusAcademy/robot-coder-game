@@ -1,4 +1,4 @@
-const CACHE_NAME = 'robot-coder-v23';
+const CACHE_NAME = 'robot-coder-v24';
 const APP_ASSETS = [
   './',
   './index.html',
@@ -12,6 +12,8 @@ const APP_ASSETS = [
   './js/shop.js',
   './js/i18n.js',
   './js/i18n_langs.js',
+  './js/i18n_de.js',
+  './js/menu.js',
   './js/firebase-sync.js',
   './js/account.js',
   './js/social.js',
