@@ -746,3 +746,151 @@ html[data-theme="ocean"] .float-board-header {
   border-bottom-color: #7dd3fc;
   color: #075985;
 }
+
+/* الجولة التعريفية التفاعلية (Pure CSS Spotlight Tour — 6 ثيمات + RTL/LTR) */
+.tour-click-shield {
+  position: fixed;
+  inset: 0;
+  z-index: 84;
+  background: transparent;
+}
+.tour-spotlight {
+  position: fixed;
+  z-index: 85;
+  pointer-events: none;
+  border-radius: 16px;
+  border: 3px solid #6366f1;
+  box-shadow: 0 0 0 9999px rgba(2, 6, 23, 0.72), 0 0 24px rgba(99, 102, 241, 0.55);
+  transition: left 0.28s cubic-bezier(0.22, 1, 0.36, 1), top 0.28s cubic-bezier(0.22, 1, 0.36, 1), width 0.28s cubic-bezier(0.22, 1, 0.36, 1), height 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+}
+.tour-tooltip {
+  position: fixed;
+  z-index: 86;
+  max-width: calc(100vw - 24px);
+  padding: 1rem 1.05rem;
+  border-radius: 1.15rem;
+  background: #ffffff;
+  color: #0f172a;
+  border: 1.5px solid #cbd5e1;
+  box-shadow: 0 20px 44px rgba(2, 6, 23, 0.38);
+  transition: left 0.25s cubic-bezier(0.22, 1, 0.36, 1), top 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.tour-step-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.16rem 0.55rem;
+  border-radius: 999px;
+  background: #eef2ff;
+  color: #4338ca;
+  font-size: 0.7rem;
+  font-weight: 900;
+  direction: ltr;
+}
+.tour-skip-btn {
+  width: 1.7rem;
+  height: 1.7rem;
+  border-radius: 0.6rem;
+  border: 1px solid #e2e8f0;
+  background: #f1f5f9;
+  color: #475569;
+  font-size: 0.78rem;
+  font-weight: 900;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+.tour-skip-btn:hover { background: #fee2e2; color: #b91c1c; border-color: #fecaca; }
+.tour-title { font-size: 0.92rem; font-weight: 900; line-height: 1.3; margin: 0 0 0.32rem; }
+.tour-desc { font-size: 0.78rem; font-weight: 700; line-height: 1.5; color: #475569; margin: 0 0 0.75rem; }
+.tour-dots { display: flex; align-items: center; justify-content: center; gap: 0.35rem; margin-bottom: 0.7rem; }
+.tour-dot {
+  width: 0.48rem;
+  height: 0.48rem;
+  border-radius: 999px;
+  background: #cbd5e1;
+  cursor: pointer;
+  transition: width 0.2s ease, background-color 0.2s ease;
+}
+.tour-dot.active { width: 1.25rem; background: #4f46e5; }
+.tour-actions { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.tour-btn-sec,
+.tour-btn-pri {
+  flex: 1;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.75rem;
+  font-size: 0.76rem;
+  font-weight: 900;
+  cursor: pointer;
+  transition: transform 0.12s ease, background-color 0.15s ease;
+}
+.tour-btn-sec { background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; }
+.tour-btn-sec:hover:not(:disabled) { background: #e2e8f0; }
+.tour-btn-pri { background: #4f46e5; color: #ffffff; border: 1px solid #4338ca; box-shadow: 0 4px 12px rgba(79, 70, 229, 0.3); }
+.tour-btn-pri:hover { background: #4338ca; }
+
+/* شريط دعوة الجولة الأولية */
+.tour-offer-banner {
+  position: fixed;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 42;
+  max-width: calc(100vw - 24px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.55rem 0.75rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.96);
+  color: #0f172a;
+  border: 1.5px solid rgba(99, 102, 241, 0.45);
+  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.24);
+}
+
+/* Themes support for tour */
+html[data-theme="dark"] .tour-tooltip,
+html[data-theme="dark"] .tour-offer-banner {
+  background: #0f172a;
+  color: #f8fafc;
+  border-color: #334155;
+}
+html[data-theme="dark"] .tour-desc { color: #cbd5e1; }
+html[data-theme="dark"] .tour-step-badge { background: rgba(79, 70, 229, 0.32); color: #c7d2fe; }
+html[data-theme="dark"] .tour-skip-btn,
+html[data-theme="dark"] .tour-btn-sec { background: #1e293b; color: #e2e8f0; border-color: #475569; }
+
+html[data-theme="cyber"] .tour-spotlight {
+  border-color: #22d3ee;
+  box-shadow: 0 0 0 9999px rgba(2, 6, 23, 0.78), 0 0 28px rgba(34, 211, 238, 0.65);
+}
+html[data-theme="cyber"] .tour-tooltip,
+html[data-theme="cyber"] .tour-offer-banner {
+  background: #090d16;
+  color: #ecfeff;
+  border-color: #22d3ee;
+  box-shadow: 0 0 24px rgba(34, 211, 238, 0.25);
+}
+html[data-theme="cyber"] .tour-desc { color: #a5f3fc; }
+html[data-theme="cyber"] .tour-dot.active { background: #22d3ee; }
+html[data-theme="cyber"] .tour-btn-pri { background: linear-gradient(135deg, #06b6d4, #6366f1); border-color: #22d3ee; }
+
+html[data-theme="nature"] .tour-spotlight { border-color: #10b981; }
+html[data-theme="nature"] .tour-tooltip,
+html[data-theme="nature"] .tour-offer-banner { background: #f0fdf4; color: #064e3b; border-color: #86efac; }
+html[data-theme="nature"] .tour-desc { color: #047857; }
+html[data-theme="nature"] .tour-dot.active { background: #059669; }
+html[data-theme="nature"] .tour-btn-pri { background: #059669; border-color: #047857; }
+
+html[data-theme="sunset"] .tour-spotlight { border-color: #f97316; }
+html[data-theme="sunset"] .tour-tooltip,
+html[data-theme="sunset"] .tour-offer-banner { background: #fff7ed; color: #7c2d12; border-color: #fdba74; }
+html[data-theme="sunset"] .tour-desc { color: #9a3412; }
+html[data-theme="sunset"] .tour-dot.active { background: #ea580c; }
+html[data-theme="sunset"] .tour-btn-pri { background: #ea580c; border-color: #c2410c; }
+
+html[data-theme="ocean"] .tour-spotlight { border-color: #0284c7; }
+html[data-theme="ocean"] .tour-tooltip,
+html[data-theme="ocean"] .tour-offer-banner { background: #f0f9ff; color: #0c4a6e; border-color: #7dd3fc; }
+html[data-theme="ocean"] .tour-desc { color: #0369a1; }
+html[data-theme="ocean"] .tour-dot.active { background: #0284c7; }
+html[data-theme="ocean"] .tour-btn-pri { background: #0284c7; border-color: #0369a1; }
