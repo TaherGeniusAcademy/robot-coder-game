@@ -130,10 +130,21 @@ function computeLevelCoins(level) {
   // Prefer clean walkable road/high-deck/landing tiles away from start & goal & other pickups
   const goodCodes = new Set([0, 10, 11, 20, 22]);
   const fallbackCodes = new Set([12, 13, 14, 15, 16, 18, 19, 23, 24, 26]);
+  const isTrappedDroneLane = (rr, cc) => {
+    let adjDrone = false;
+    let walls = 0;
+    const d4 = [[0, 1], [1, 0], [0, -1], [-1, 0]];
+    for (const [dr, dc] of d4) {
+      const nr = rr + dr, nc = cc + dc;
+      if (nr < 0 || nr >= rows || nc < 0 || nc >= cols || grid[nr][nc] === 1) walls++;
+      else if (grid[nr][nc] === 23 || grid[nr][nc] === 24) adjDrone = true;
+    }
+    return adjDrone && walls >= 2;
+  };
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
       if (r === sr && c === sc) continue;
-      if (goodCodes.has(grid[r][c])) candidates.push([r, c]);
+      if (goodCodes.has(grid[r][c]) && !isTrappedDroneLane(r, c)) candidates.push([r, c]);
     }
   }
   if (candidates.length < 2) {
