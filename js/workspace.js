@@ -851,6 +851,7 @@ function renderWorkspace() {
     updateStatusHUD();
   }
   renderLivePython();
+  if (typeof renderExecFullscreenPanel === 'function') renderExecFullscreenPanel();
   scheduleAutoSave();
 }
 
@@ -865,4 +866,5 @@ function highlightExecutingBlock(blockId) {
     }
   }
   highlightPythonLineForBlock(blockId);
+  if (typeof highlightExecFullscreenBlock === 'function') highlightExecFullscreenBlock(blockId);
 }
