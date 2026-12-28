@@ -290,6 +290,7 @@ function updateStatusHUD() {
       used: usedBlocks, par: parBlocks, ops: opsCount, optPart, steps: stepCount, checks: checkCount,
     });
   }
+  if (typeof syncExecFullscreenHUD === 'function') syncExecFullscreenHUD();
 }
 
 function updateHeaderCounters() {
@@ -386,10 +387,12 @@ function showFeedback(message, type = 'info') {
   else if (type === 'warn') el.classList.add('bg-amber-50', 'text-amber-800', 'border-amber-200');
   else el.classList.add('bg-sky-50', 'text-sky-800', 'border-sky-200');
   el.textContent = message;
+  if (typeof syncExecFullscreenFeedback === 'function') syncExecFullscreenFeedback(message, type);
 }
 
 function hideFeedback() {
   document.getElementById('feedback-banner').classList.add('hidden');
+  if (typeof syncExecFullscreenFeedback === 'function') syncExecFullscreenFeedback('');
 }
 
 // --- رسم الشبكة والروبوت وأثر الخطوات ---
@@ -1263,6 +1266,7 @@ function stopExecution() {
   highlightExecutingBlock(null);
   const runBtn = document.getElementById('btn-run');
   if (runBtn) runBtn.innerHTML = `<span>▶️</span><span>${t('btn_run')}</span>`;
+  if (typeof syncExecFullscreenRunBtn === 'function') syncExecFullscreenRunBtn();
 }
 
 function stopAndReset() {
@@ -1286,6 +1290,10 @@ async function runProgram() {
   isRunning = true;
   stopRequested = false;
   document.getElementById('btn-run').innerHTML = `<span>⏹️</span><span>${t('btn_stop')}</span>`;
+  if (typeof autoFullscreenEnabled !== 'undefined' && autoFullscreenEnabled && typeof openExecFullscreen === 'function' && !execFullscreenOpen) {
+    openExecFullscreen();
+  }
+  if (typeof syncExecFullscreenRunBtn === 'function') syncExecFullscreenRunBtn();
 
   const gen = buildExecutionGenerator(mainBlocks);
 
