@@ -71,6 +71,7 @@ function loadLevel(index, options = {}) {
   resetWorkspaceHistory();
 
   resetBoardState();
+  if (typeof renderLearningModeBar === 'function') renderLearningModeBar();
   renderPalette();
   renderQuickLevelBar();
   renderWorkspace();
@@ -142,7 +143,8 @@ function resetBoardState() {
   collectedGems = 0;
   lasersOff = false;
   hasKey = false;
-  jumpUnlocked = !levelHasJumpBoots;
+  // في مراحل المحرك النفاث بدون حذاء قفز، يُعطّل القفز لضمان حلّ اللغز بالطيران الفعلي
+  jumpUnlocked = !levelHasJumpBoots && !levelHasJetpack;
   jetpackUnlocked = false;
   stepCount = 0;
   checkCount = 0;
@@ -241,6 +243,7 @@ function updateHeaderCounters() {
   const fastBadge = document.getElementById('total-fast-badge');
   if (fastBadge) fastBadge.innerHTML = `<i class="ph-fill ph-lightning text-orange-500"></i> ${totalFast}/${LEVELS.length}`;
   document.getElementById('badges-count-badge').textContent = `${earnedBadges.length}/${BADGES_DEF.length}`;
+  if (typeof updateCoinsHeaderUI === 'function') updateCoinsHeaderUI();
 }
 
 function renderQuickLevelBar() {
@@ -359,6 +362,39 @@ function getTileElevation(tileCode, tick) {
 function getRobotElevation(tick = tickCount) {
   if (!gridState || !gridState[robot.r]) return 0;
   return getTileElevation(gridState[robot.r][robot.c], tick);
+}
+
+// --- الحراس الآليون المتحركون (23 أفقي ↔ | 24 عمودي ↕) ---
+function isDroneTile(tileCode) {
+  return tileCode === 23 || tileCode === 24;
+}
+
+function getActiveDronePositions(tick = tickCount, grid = gridState) {
+  if (!grid || !grid.length) return [];
+  const rows = grid.length, cols = grid[0].length;
+  const pattern = [0, 1, 0, -1];
+  const off = pattern[((tick % 4) + 4) % 4];
+  const drones = [];
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const tc = grid[r][c];
+      if (tc !== 23 && tc !== 24) continue;
+      const horiz = tc === 23;
+      let dr = r, dc = c;
+      const tr = horiz ? r : r + off;
+      const tcIdx = horiz ? c + off : c;
+      if (tr >= 0 && tr < rows && tcIdx >= 0 && tcIdx < cols && grid[tr][tcIdx] !== 1) {
+        dr = tr; dc = tcIdx;
+      }
+      drones.push({ r: dr, c: dc, homeR: r, homeC: c, horiz });
+    }
+  }
+  return drones;
+}
+
+function isDroneAt(r, c, tick = tickCount, grid = gridState) {
+  const list = getActiveDronePositions(tick, grid);
+  return list.some((d) => d.r === r && d.c === c);
 }
 
 function renderGrid() {
@@ -480,6 +516,19 @@ function renderGrid() {
       } else if (t === 22) {
         cell.classList.add('bg-cyan-50', 'border-2', 'border-emerald-500');
         cell.innerHTML = '<span class="w-[74%] h-[74%] rounded-full border-2 border-dashed border-emerald-500 bg-emerald-100/80 flex items-center justify-center text-[10px] sm:text-xs font-black text-emerald-800">H</span>';
+      } else if (t === 23 || t === 24) {
+        cell.classList.add('bg-rose-50', 'border', 'border-rose-300');
+        cell.innerHTML = `<span class="text-[9px] font-black text-rose-400">${t === 23 ? '↔' : '↕'}</span>`;
+      }
+
+      // رسم الحارس الآلي المتحرك فوق موقعه الحالي
+      if (currentMode === 'editor' && (t === 23 || t === 24)) {
+        cell.innerHTML = `<span class="text-xs sm:text-sm font-black">👾</span><span class="absolute bottom-0.5 right-0.5 text-[8px] font-black text-rose-700">${t === 23 ? '↔' : '↕'}</span>`;
+      } else if (currentMode !== 'editor' && isDroneAt(r, c, activeTick, grid)) {
+        const dEl = document.createElement('span');
+        dEl.className = 'absolute inset-0 flex items-center justify-center text-sm sm:text-base drop-shadow animate-pulse';
+        dEl.textContent = '👾';
+        cell.appendChild(dEl);
       }
 
       // إضافة أثر الخطوات البصري الخفيف للروبوت
@@ -740,6 +789,11 @@ function handleStepOnTile(prevR, prevC) {
   tickCount++;
   stepCount++;
   opsCount++;
+  if (!robot.flying && isDroneAt(robot.r, robot.c, tickCount)) {
+    renderGrid();
+    updateStatusHUD();
+    return { status: 'error', message: t('msg_hit_drone') };
+  }
   renderGrid();
   updateStatusHUD();
 
