@@ -15,7 +15,7 @@
   <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/bold/style.css" />
   <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css" />
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
-  <link rel="stylesheet" href="styles.css?v=21" />
+  <link rel="stylesheet" href="styles.css?v=22" />
 </head>
 <body class="pb-16 sm:pb-12">
   <canvas id="confetti-canvas" class="fixed inset-0 pointer-events-none z-50"></canvas>
@@ -88,6 +88,12 @@
           <i data-lucide="file-code-2" class="w-3.5 h-3.5"></i><span class="hidden sm:inline">Python</span>
         </button>
 
+        <button id="btn-shop" data-i18n-title="tt_shop" onclick="openShopModal()" title="المتجر وتخصيص الروبوت والمكعبات" class="px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 text-[11px] sm:text-sm font-extrabold transition flex items-center gap-1 shadow-sm">
+          <span>🛍️</span>
+          <span data-i18n="header_shop" class="hidden sm:inline">المتجر</span>
+          <span class="px-1.5 py-0.5 rounded-lg bg-amber-400/35 text-amber-950 text-[10px] sm:text-[11px] font-black inline-flex items-center gap-0.5">🪙 <span id="header-coins-badge">0</span></span>
+        </button>
+
         <button id="btn-badges" data-i18n-title="tt_badges" onclick="openBadgesModal()" title="الأوسمة والإنجازات" class="px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-[11px] sm:text-sm font-extrabold transition flex items-center gap-1">
           <i data-lucide="award" class="w-3.5 h-3.5 text-amber-600"></i>
           <span id="badges-count-badge">0/14</span>
@@ -137,6 +143,9 @@
           <button id="btn-load-saved-solution" onclick="restoreCurrentLevelSolution()" class="hidden px-2.5 sm:px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] sm:text-xs font-extrabold transition">
             📂 طريقتي المحفوظة
           </button>
+          <button id="btn-learning-mode" onclick="toggleLearningMode()" class="px-2.5 sm:px-3 py-1.5 rounded-xl bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 text-[11px] sm:text-xs font-extrabold transition inline-flex items-center gap-1">
+            <span data-i18n="learn_btn">🎓 وضع التعليم</span>
+          </button>
           <button id="btn-hint" onclick="toggleHint()" class="px-2.5 sm:px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-[11px] sm:text-xs font-extrabold transition">
             💡 تلميح (1/3)
           </button>
@@ -144,6 +153,8 @@
       </div>
 
       <p id="level-desc" class="text-xs sm:text-sm text-slate-600 font-semibold leading-relaxed"></p>
+
+      <div id="learning-mode-bar" class="hidden bg-teal-50/90 border border-teal-200 rounded-xl p-2.5 sm:p-3 space-y-1"></div>
 
       <div id="hint-box" class="hidden bg-amber-50 border border-amber-200 rounded-xl p-2.5 sm:p-3 text-xs sm:text-sm text-amber-900 font-bold leading-relaxed"></div>
 
@@ -533,7 +544,6 @@
         <div class="flex items-center justify-between gap-2">
           <div>
             <h3 class="text-sm sm:text-base font-black text-slate-900 inline-flex items-center gap-2"><i class="ph-bold ph-globe-hemisphere-west text-indigo-600 text-lg"></i><span data-i18n="countries_title">البلدان التي تمت زيارة اللعبة منها</span></h3>
-            <p data-i18n="countries_note" class="text-[10px] sm:text-[11px] font-semibold text-slate-500">يتم التعرّف على بلد الزائر تلقائياً وعرض علمه دون تدخل اللاعب</p>
           </div>
           <i data-lucide="globe" class="w-5 h-5 text-indigo-500 shrink-0"></i>
         </div>
@@ -989,7 +999,6 @@
               <i data-lucide="radar" class="w-4 h-4 text-sky-300"></i>
             </div>
             <div id="welcome-countries-list" class="flex flex-wrap gap-1.5"></div>
-            <div data-i18n="countries_note" class="text-[10px] text-slate-300/80 font-semibold">يتم رصد بلد الزائر تلقائياً دون تدخل اللاعب</div>
           </div>
 
           <!-- شريط المطوّر المصغّر -->
@@ -1091,6 +1100,31 @@
     </div>
   </div>
 
+  <!-- نافذة المتجر وتخصيص الروبوت والمكعبات -->
+  <div id="shop-modal" class="hidden fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5">
+    <div class="bg-white rounded-3xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden border border-slate-100">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-2 bg-gradient-to-l from-amber-50 to-indigo-50">
+        <div>
+          <h3 data-i18n="shop_title" class="text-base sm:text-xl font-black text-slate-900">🛍️ متجر الروبوت وتخصيص العالم</h3>
+          <p data-i18n="shop_sub" class="text-[11px] sm:text-xs text-slate-600 font-semibold">اربح القطع النقدية من المراحل والنجوم ووضع التعليم لتخصيص لعبتك!</p>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <span class="px-3 py-1 rounded-full bg-amber-100 border border-amber-300 text-amber-900 text-xs sm:text-sm font-black inline-flex items-center gap-1">🪙 <span id="shop-coins-balance">0</span></span>
+          <button type="button" onclick="closeShopModal()" class="w-9 h-9 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 font-black text-slate-700">✕</button>
+        </div>
+      </div>
+      <div class="p-4 space-y-3 overflow-y-auto custom-scroll">
+        <div class="bg-slate-100 p-1 rounded-2xl flex items-center gap-1 overflow-x-auto border border-slate-200">
+          <button id="shop-tab-models" data-i18n="shop_tab_models" type="button" onclick="switchShopTab('models')" class="flex-1 py-2 px-2 rounded-xl text-xs font-black bg-white text-indigo-700 shadow-sm transition whitespace-nowrap">🤖 النماذج</button>
+          <button id="shop-tab-colors" data-i18n="shop_tab_colors" type="button" onclick="switchShopTab('colors')" class="flex-1 py-2 px-2 rounded-xl text-xs font-black text-slate-600 transition whitespace-nowrap">🎨 الألوان</button>
+          <button id="shop-tab-accessories" data-i18n="shop_tab_accessories" type="button" onclick="switchShopTab('accessories')" class="flex-1 py-2 px-2 rounded-xl text-xs font-black text-slate-600 transition whitespace-nowrap">👑 الإكسسوارات</button>
+          <button id="shop-tab-styles" data-i18n="shop_tab_styles" type="button" onclick="switchShopTab('styles')" class="flex-1 py-2 px-2 rounded-xl text-xs font-black text-slate-600 transition whitespace-nowrap">🧱 المكعبات</button>
+        </div>
+        <div id="shop-items-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5"></div>
+      </div>
+    </div>
+  </div>
+
   <!-- نافذة مشاركة الإنجازات وتقييم مستوى التفكير -->
   <div id="share-progress-modal" class="hidden fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5">
     <div class="bg-white rounded-3xl max-w-2xl w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden border border-slate-100">
@@ -1173,20 +1207,21 @@
   <!-- محرك Three.js للعرض ثلاثي الأبعاد الاحترافي (مع بديل CSS 3D تلقائي عند عدم توفر الإنترنت) -->
   <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
   <!-- الوحدات البرمجية بالترتيب (تعمل مباشرة عبر file:// أو HTTP/HTTPS) -->
-  <script src="js/utils.js?v=21"></script>
-  <script src="js/levels.js?v=21"></script>
-  <script src="js/data.js?v=21"></script>
-  <script src="js/state.js?v=21"></script>
-  <script src="js/i18n.js?v=21"></script>
-  <script src="js/i18n_langs.js?v=21"></script>
-  <script src="js/firebase-sync.js?v=21"></script>
-  <script src="js/account.js?v=21"></script>
-  <script src="js/social.js?v=21"></script>
-  <script src="js/renderer3d.js?v=21"></script>
-  <script src="js/engine.js?v=21"></script>
-  <script src="js/workspace.js?v=21"></script>
-  <script src="js/modals.js?v=21"></script>
-  <script src="js/editor.js?v=21"></script>
-  <script src="js/main.js?v=21"></script>
+  <script src="js/utils.js?v=22"></script>
+  <script src="js/levels.js?v=22"></script>
+  <script src="js/data.js?v=22"></script>
+  <script src="js/state.js?v=22"></script>
+  <script src="js/shop.js?v=22"></script>
+  <script src="js/i18n.js?v=22"></script>
+  <script src="js/i18n_langs.js?v=22"></script>
+  <script src="js/firebase-sync.js?v=22"></script>
+  <script src="js/account.js?v=22"></script>
+  <script src="js/social.js?v=22"></script>
+  <script src="js/renderer3d.js?v=22"></script>
+  <script src="js/engine.js?v=22"></script>
+  <script src="js/workspace.js?v=22"></script>
+  <script src="js/modals.js?v=22"></script>
+  <script src="js/editor.js?v=22"></script>
+  <script src="js/main.js?v=22"></script>
 </body>
 </html>
