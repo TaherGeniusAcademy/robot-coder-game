@@ -119,18 +119,66 @@ function getNextResumeLevelIndex() {
   return highestCompleted;
 }
 
+function computeLevelCoins(level) {
+  if (!level || !level.grid) return [];
+  if (Array.isArray(level.coins) && level.coins.length > 0) return level.coins.map((pt) => `${pt[0]},${pt[1]}`);
+  const grid = level.grid;
+  const rows = grid.length, cols = grid[0].length;
+  const sr = level.start ? level.start.r : 0;
+  const sc = level.start ? level.start.c : 0;
+  const candidates = [];
+  // Prefer clean walkable road/high-deck/landing tiles away from start & goal & other pickups
+  const goodCodes = new Set([0, 10, 11, 20, 22]);
+  const fallbackCodes = new Set([12, 13, 14, 15, 16, 18, 19, 23, 24, 26]);
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      if (r === sr && c === sc) continue;
+      if (goodCodes.has(grid[r][c])) candidates.push([r, c]);
+    }
+  }
+  if (candidates.length < 2) {
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        if (r === sr && c === sc) continue;
+        if (fallbackCodes.has(grid[r][c])) candidates.push([r, c]);
+      }
+    }
+  }
+  // Sort deterministically by Manhattan distance from start so coins trace the journey
+  candidates.sort((a, b) => (Math.abs(a[0] - sr) + Math.abs(a[1] - sc)) - (Math.abs(b[0] - sr) + Math.abs(b[1] - sc)));
+  const maxCoins = Math.min(candidates.length, 4);
+  if (maxCoins === 0) return [];
+  if (candidates.length <= maxCoins) return candidates.map((p) => `${p[0]},${p[1]}`);
+  // Evenly spread across the journey
+  const picked = [];
+  for (let i = 0; i < maxCoins; i++) {
+    const idx = Math.floor(((i + 0.5) * candidates.length) / maxCoins);
+    const key = `${candidates[idx][0]},${candidates[idx][1]}`;
+    if (!picked.includes(key)) picked.push(key);
+  }
+  return picked;
+}
+
 function resetBoardState() {
   gridState = activeLevelData.grid.map((row) => [...row]);
   totalGems = 0;
   levelHasJumpBoots = false;
   levelHasJetpack = false;
+  levelHasWeapon = false;
   for (const row of gridState) {
     for (const cell of row) {
       if (cell === 4) totalGems++;
       if (cell === 17) levelHasJumpBoots = true;
       if (cell === 21) levelHasJetpack = true;
+      if (cell === 25) levelHasWeapon = true;
     }
   }
+
+  destroyedDroneKeys = new Set();
+  const coinList = computeLevelCoins(activeLevelData);
+  activeBoardCoins = new Set(coinList);
+  totalBoardCoins = coinList.length;
+  collectedBoardCoinsRun = 0;
 
   robot = {
     r: activeLevelData.start.r,
@@ -146,6 +194,7 @@ function resetBoardState() {
   // في مراحل المحرك النفاث بدون حذاء قفز، يُعطّل القفز لضمان حلّ اللغز بالطيران الفعلي
   jumpUnlocked = !levelHasJumpBoots && !levelHasJetpack;
   jetpackUnlocked = false;
+  weaponUnlocked = false;
   stepCount = 0;
   checkCount = 0;
   opsCount = 0;
@@ -196,7 +245,10 @@ function updateStatusHUD() {
   }
   const flyEl = document.getElementById('status-fly');
   if (flyEl) {
-    if (robot.flying) {
+    if (levelHasWeapon) {
+      flyEl.textContent = weaponUnlocked ? t('hud_weapon_ready') : t('hud_weapon_lock');
+      flyEl.className = `text-xs sm:text-sm font-black ${weaponUnlocked ? 'text-rose-600' : 'text-slate-400'}`;
+    } else if (robot.flying) {
       flyEl.textContent = t('hud_fly_air');
       flyEl.className = 'text-xs sm:text-sm font-black text-sky-600';
     } else if (jetpackUnlocked) {
@@ -206,6 +258,10 @@ function updateStatusHUD() {
       flyEl.textContent = t('hud_fly_none');
       flyEl.className = 'text-xs sm:text-sm font-black text-slate-400';
     }
+  }
+  const coinRunEl = document.getElementById('status-coins-run');
+  if (coinRunEl) {
+    coinRunEl.textContent = `🪙 ${collectedBoardCoinsRun}/${totalBoardCoins}`;
   }
   const usedBlocks = getTotalProgramBlocks();
   const parBlocks = activeLevelData ? activeLevelData.par : 0;
@@ -379,6 +435,7 @@ function getActiveDronePositions(tick = tickCount, grid = gridState) {
     for (let c = 0; c < cols; c++) {
       const tc = grid[r][c];
       if (tc !== 23 && tc !== 24) continue;
+      if (typeof destroyedDroneKeys !== 'undefined' && destroyedDroneKeys.has(`${r},${c}`)) continue;
       const horiz = tc === 23;
       let dr = r, dc = c;
       const tr = horiz ? r : r + off;
@@ -519,6 +576,20 @@ function renderGrid() {
       } else if (t === 23 || t === 24) {
         cell.classList.add('bg-rose-50', 'border', 'border-rose-300');
         cell.innerHTML = `<span class="text-[9px] font-black text-rose-400">${t === 23 ? '↔' : '↕'}</span>`;
+      } else if (t === 25) {
+        cell.classList.add('bg-amber-50', 'border-2', 'border-rose-400');
+        cell.innerHTML = '<span class="animate-float">🔫</span>';
+      } else if (t === 26) {
+        cell.classList.add('bg-rose-950', 'border-2', 'border-rose-500');
+        cell.innerHTML = '<span class="animate-pulse">🤖</span><span class="absolute top-0.5 right-0.5 text-[8px] font-black text-rose-300">🎯</span>';
+      }
+
+      // رسم القطع النقدية القابلة للجمع فوق المسار
+      if (currentMode !== 'editor' && activeBoardCoins && activeBoardCoins.has(`${r},${c}`)) {
+        const coinEl = document.createElement('span');
+        coinEl.className = 'text-sm sm:text-base animate-float drop-shadow';
+        coinEl.textContent = '🪙';
+        cell.appendChild(coinEl);
       }
 
       // رسم الحارس الآلي المتحرك فوق موقعه الحالي
@@ -572,7 +643,7 @@ function isCellBlocked(r, c, dir) {
   if (r < 0 || r >= gridState.length || c < 0 || c >= gridState[0].length) return true;
   if (robot.flying) return false; // أثناء الطيران يتجاوز الروبوت الجدران والماء والليزر والأسطح المرتفعة
   const t = gridState[r][c];
-  if (t === 1) return true;
+  if (t === 1 || t === 26) return true;
   if (t === 6 && !lasersOff) return true;
   if (t === 8 && !hasKey) return true;
   if (t === 12 || t === 13) {
@@ -613,6 +684,17 @@ function checkCondition(cond) {
   if (cond === 'on_landing') return gridState[robot.r][robot.c] === 22;
   if (cond === 'can_fly') return jetpackUnlocked;
   if (cond === 'is_flying') return !!robot.flying;
+  if (cond === 'has_weapon') return weaponUnlocked;
+  if (cond === 'enemy_ahead') {
+    let sr = nr, sc = nc;
+    while (sr >= 0 && sr < gridState.length && sc >= 0 && sc < gridState[0].length) {
+      if (gridState[sr][sc] === 26) return true;
+      if (isDroneAt(sr, sc, tickCount)) return true;
+      if (gridState[sr][sc] === 1 || (gridState[sr][sc] === 8 && !hasKey)) return false;
+      sr += d.dr; sc += d.dc;
+    }
+    return false;
+  }
   if (cond === 'on_goal') return !robot.flying && gridState[robot.r][robot.c] === 3;
   return false;
 }
@@ -648,6 +730,7 @@ function validateJump(d) {
   }
   const mid = gridState[mr][mc];
   if (mid === 1) return { ok: false, message: t('msg_jump_wall') };
+  if (mid === 26) return { ok: false, message: t('msg_jump_enemy') };
   if (mid === 6 && !lasersOff) return { ok: false, message: t('msg_jump_laser') };
   if (mid === 8 && !hasKey) return { ok: false, message: t('msg_jump_door') };
   if (mid === 12 || mid === 13) return { ok: false, message: t('msg_jump_bridge') };
@@ -670,8 +753,30 @@ function validateJump(d) {
   return { ok: true, jr, jc };
 }
 
+function tryCollectBoardCoin(r, c) {
+  const key = `${r},${c}`;
+  if (!activeBoardCoins || !activeBoardCoins.has(key)) return;
+  activeBoardCoins.delete(key);
+  collectedBoardCoinsRun++;
+  playSound('coin');
+  if (typeof trigger3DEffect === 'function') trigger3DEffect('coin', r, c);
+  if (!isCustomLevelActive && activeLevelData) {
+    if (!collectedBoardCoinsMap || typeof collectedBoardCoinsMap !== 'object') collectedBoardCoinsMap = {};
+    const lid = activeLevelData.id;
+    if (!Array.isArray(collectedBoardCoinsMap[lid])) collectedBoardCoinsMap[lid] = [];
+    if (!collectedBoardCoinsMap[lid].includes(key)) {
+      collectedBoardCoinsMap[lid].push(key);
+      coins = (Number(coins) || 0) + 5;
+      if (typeof updateCoinsHeaderUI === 'function') updateCoinsHeaderUI();
+      scheduleAutoSave({ includeDraft: false });
+      showToast('+5 🪙', 1100);
+    }
+  }
+}
+
 function handleStepOnTile(prevR, prevC) {
   recordTrailPoint(robot.r, robot.c);
+  tryCollectBoardCoin(robot.r, robot.c);
 
   if (robot.flying) {
     const fTile = gridState[robot.r][robot.c];
@@ -727,6 +832,13 @@ function handleStepOnTile(prevR, prevC) {
     if (typeof trigger3DEffect === 'function') trigger3DEffect('jetpack', robot.r, robot.c);
     showFeedback(t('msg_got_jetpack'), 'ok');
   }
+  if (tile === 25) {
+    gridState[robot.r][robot.c] = 0;
+    weaponUnlocked = true;
+    playSound('key');
+    if (typeof trigger3DEffect === 'function') trigger3DEffect('weapon', robot.r, robot.c);
+    showFeedback(t('msg_got_weapon'), 'ok');
+  }
 
   if (tile === 10) {
     playSound('ice');
@@ -739,6 +851,7 @@ function handleStepOnTile(prevR, prevC) {
       robot.r = nr;
       robot.c = nc;
       recordTrailPoint(robot.r, robot.c);
+      tryCollectBoardCoin(robot.r, robot.c);
       const nt = gridState[robot.r][robot.c];
       if (nt === 2) {
         renderGrid();
@@ -932,6 +1045,54 @@ function executeSingleBlock(block) {
     renderGrid();
     updateStatusHUD();
     if (isGoalReached()) return { status: 'win' };
+    return { status: 'ok' };
+  }
+
+  if (block.type === 'fire_weapon') {
+    if (!weaponUnlocked) {
+      return { status: 'error', message: t('msg_weapon_locked') };
+    }
+    playSound('laser');
+    let sr = robot.r + d.dr;
+    let sc = robot.c + d.dc;
+    let hitType = null;
+    let endR = robot.r;
+    let endC = robot.c;
+    while (sr >= 0 && sr < gridState.length && sc >= 0 && sc < gridState[0].length) {
+      endR = sr; endC = sc;
+      const tc = gridState[sr][sc];
+      if (tc === 26) {
+        gridState[sr][sc] = 0;
+        hitType = 'enemy';
+        break;
+      }
+      const droneHit = getActiveDronePositions(tickCount, gridState).find((dr) => dr.r === sr && dr.c === sc);
+      if (droneHit) {
+        destroyedDroneKeys.add(`${droneHit.homeR},${droneHit.homeC}`);
+        hitType = 'drone';
+        break;
+      }
+      if (tc === 1 || (tc === 8 && !hasKey)) {
+        hitType = 'wall';
+        break;
+      }
+      sr += d.dr; sc += d.dc;
+    }
+    if (typeof trigger3DProjectile === 'function') {
+      trigger3DProjectile(robot.r, robot.c, endR, endC, hitType === 'enemy' || hitType === 'drone');
+    }
+    if (hitType === 'enemy' || hitType === 'drone') {
+      playSound('explode');
+      if (typeof trigger3DEffect === 'function') trigger3DEffect('explode', endR, endC);
+      showFeedback(t('msg_enemy_destroyed'), 'ok');
+    } else if (typeof trigger3DEffect === 'function') {
+      trigger3DEffect('laser_hit', endR, endC);
+    }
+    tickCount++;
+    stepCount++;
+    opsCount++;
+    renderGrid();
+    updateStatusHUD();
     return { status: 'ok' };
   }
 
