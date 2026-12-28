@@ -104,7 +104,10 @@ const r3d = {
   envTextureReady: false,
   tileCache: {},
   lastLayoutKey: '',
+  boardSig: '',
   prevBridgeAngles: {},
+  prevDronePos: {},
+  droneEntries: [],
 };
 
 function canUseThreeWebGL() {
@@ -840,6 +843,7 @@ function rebuild3DBoard(grid) {
     r3d.lastLayoutKey = layoutKey;
     r3d.prevBridgeAngles = {};
     r3d.prevElevHeights = {};
+    r3d.prevDronePos = {};
     if (r3d.cam.preset === 'top') {
       r3d.cam.targetRadius = maxDim * 1.48 + 1.2;
     } else {
@@ -852,13 +856,20 @@ function rebuild3DBoard(grid) {
   r3d.dirLight.shadow.camera.bottom = -(maxDim * 0.8 + 1.5);
   r3d.dirLight.shadow.camera.updateProjectionMatrix();
 
-  // رسم الحراس الآليين المتحركين (Patrolling Guard Drones)
+  // رسم الحراس الآليين المتحركين (Patrolling Guard Drones) بحركة سلسة
+  r3d.droneEntries = [];
   if (typeof getActiveDronePositions === 'function') {
     const drones = getActiveDronePositions(activeTick, grid);
     drones.forEach((dr) => {
       const dp = cellToWorld(dr.r, dr.c, rows, cols);
+      const dKey = `${dr.homeR},${dr.homeC}`;
+      const prevD = r3d.prevDronePos[dKey];
+      const startX = prevD ? prevD.x : dp.x;
+      const startZ = prevD ? prevD.z : dp.z;
+      r3d.prevDronePos[dKey] = { x: startX, z: startZ };
+
       const dg = new THREE.Group();
-      dg.position.set(dp.x, 0.36, dp.z);
+      dg.position.set(startX, 0.36, startZ);
 
       const hull = new THREE.Mesh(
         new THREE.OctahedronGeometry(0.28, 1),
@@ -883,7 +894,7 @@ function rebuild3DBoard(grid) {
       dg.add(warnRing);
 
       r3d.dynamicGroup.add(dg);
-      r3d.animatedItems.push({ kind: 'floatSpin', mesh: dg, baseY: 0.36, phase: dr.homeR + dr.homeC });
+      r3d.droneEntries.push({ key: dKey, mesh: dg, tx: dp.x, tz: dp.z, phase: dr.homeR + dr.homeC });
     });
   }
 
@@ -1725,11 +1736,19 @@ function trigger3DEffect(kind, r, c) {
   if (kind === 'jump') {
     r3d.jumpAnim.active = true;
     r3d.jumpAnim.t = 0;
-    r3d.jumpAnim.duration = Math.max(0.22, Math.min(0.45, (runSpeedMs || 320) / 900));
+    r3d.jumpAnim.duration = Math.max(0.22, Math.min(0.42, (runSpeedMs || 320) / 860));
     r3d.jumpAnim.startX = r3d.robotPos.x;
     r3d.jumpAnim.startZ = r3d.robotPos.z;
     r3d.jumpAnim.endX = pos.x;
     r3d.jumpAnim.endZ = pos.z;
+  } else if (kind === 'portal') {
+    // انتقال فوري ناعم عبر البوابة بدون انزلاق خاطئ عبر الجدران
+    r3d.jumpAnim.active = false;
+    r3d.robotPos.x = pos.x;
+    r3d.robotPos.z = pos.z;
+    r3d.robotTarget.x = pos.x;
+    r3d.robotTarget.z = pos.z;
+    r3d.bounceAnim = 1.0;
   } else if (kind === 'wait') {
     r3d.waitAnimTimer = 0.6;
   } else if (kind === 'turn') {
@@ -1813,8 +1832,29 @@ function trigger3DProjectile(startR, startC, endR, endC) {
   });
 }
 
-// --- مزامنة اللوحة والروبوت مع حالة المحرك ---
-function sync3DBoard() {
+// --- مزامنة اللوحة والروبوت مع حالة المحرك (بدون إعادة بناء عند حركة الروبوت فقط لمنع التقطّع) ---
+function compute3DBoardSignature(grid) {
+  const isEd = currentMode === 'editor';
+  const activeTick = isEd ? 0 : tickCount;
+  let hasTimed = false;
+  let gridStr = '';
+  for (let r = 0; r < grid.length; r++) {
+    for (let c = 0; c < grid[r].length; c++) {
+      const v = grid[r][c];
+      gridStr += v + ',';
+      if (v === 12 || v === 13 || v === 15 || v === 16 || v === 18 || v === 19 || v === 23 || v === 24) hasTimed = true;
+    }
+    gridStr += '|';
+  }
+  const eqStyle = (typeof equippedCosmetics !== 'undefined' && equippedCosmetics && equippedCosmetics.style) || 'auto';
+  const wId = (!isCustomLevelActive && activeLevelData && activeLevelData.world) ? activeLevelData.world : 5;
+  const coinStr = (!isEd && typeof activeBoardCoins !== 'undefined' && activeBoardCoins) ? Array.from(activeBoardCoins).sort().join(';') : '';
+  const deadStr = (!isEd && typeof destroyedDroneKeys !== 'undefined' && destroyedDroneKeys) ? Array.from(destroyedDroneKeys).sort().join(';') : '';
+  const tPart = hasTimed ? `p${activeTick % 4}` : 'static';
+  return `${currentMode}:${isCustomLevelActive ? 'c' : (activeLevelData ? activeLevelData.id : 0)}:${wId}:${eqStyle}:${lasersOff ? 1 : 0}:${hasKey ? 1 : 0}:${tPart}:${coinStr}:${deadStr}:${gridStr}`;
+}
+
+function sync3DBoard(forceRebuild = false) {
   if (!viewMode3D) {
     apply2DOr3DContainerClasses();
     return;
@@ -1830,7 +1870,13 @@ function sync3DBoard() {
     return;
   }
 
-  rebuild3DBoard(grid);
+  const sig = compute3DBoardSignature(grid);
+  if (forceRebuild || sig !== r3d.boardSig) {
+    r3d.boardSig = sig;
+    rebuild3DBoard(grid);
+  } else {
+    sync3DTrail();
+  }
   sync3DRobot(true);
 }
 
@@ -1849,13 +1895,21 @@ function sync3DRobot(allowSmooth = true) {
   r3d.robotTargetRotY = -(rObj.visualAngle * Math.PI) / 180;
 
   if (!r3d.robotHasSnap || !allowSmooth || currentMode === 'editor') {
+    r3d.jumpAnim.active = false;
     r3d.robotPos.x = wp.x;
     r3d.robotPos.z = wp.z;
     r3d.robotRotY = r3d.robotTargetRotY;
     r3d.robotGroup.position.set(wp.x, 0, wp.z);
     r3d.robotInner.rotation.y = r3d.robotRotY;
     r3d.robotHasSnap = true;
+  } else if (r3d.jumpAnim.active && (Math.abs(r3d.jumpAnim.endX - wp.x) > 0.05 || Math.abs(r3d.jumpAnim.endZ - wp.z) > 0.05)) {
+    // في حال وصول خطوة جديدة قبل انتهاء القفزة السابقة نكمل بسلاسة بدون تقطّع
+    r3d.jumpAnim.active = false;
   }
+}
+
+function dampVal(cur, target, lambda, dt) {
+  return cur + (target - cur) * (1 - Math.exp(-lambda * dt));
 }
 
 // --- حلقة التحريك المستمرة 60FPS ---
@@ -1869,11 +1923,16 @@ function start3DLoop() {
     r3d.lastFrameTime = now;
     r3d.clock += dt;
 
+    // سرعة حركة متكيفة مع سرعة التشغيل المختارة وبدون تأثّر بتذبذب FPS
+    const spdScale = Math.max(0.65, Math.min(2.2, 320 / Math.max(110, runSpeedMs || 320)));
+    const moveLambda = 13.5 * spdScale;
+    const rotLambda = 15.0 * spdScale;
+
     // سلاسة الكاميرا
     const c = r3d.cam;
-    c.theta += (c.targetTheta - c.theta) * Math.min(1, dt * 8);
-    c.phi += (c.targetPhi - c.phi) * Math.min(1, dt * 8);
-    c.radius += (c.targetRadius - c.radius) * Math.min(1, dt * 8);
+    c.theta = dampVal(c.theta, c.targetTheta, 9.5, dt);
+    c.phi = dampVal(c.phi, c.targetPhi, 9.5, dt);
+    c.radius = dampVal(c.radius, c.targetRadius, 9.5, dt);
     const sinPhi = Math.sin(c.phi);
     r3d.camera.position.set(
       c.lookAt.x + c.radius * sinPhi * Math.sin(c.theta),
@@ -1888,7 +1947,7 @@ function start3DLoop() {
       ? (getRobotElevation(tickCount) * 0.78)
       : (isEd && editorGrid && editorGrid[editorRobot.r] && editorGrid[editorRobot.r][editorRobot.c] === 20 ? 0.78 : 0);
     const flyTargetY = (!isEd && robot.flying) ? 1.32 : baseElevY;
-    r3d.robotY += (flyTargetY - r3d.robotY) * Math.min(1, dt * 10);
+    r3d.robotY = dampVal(r3d.robotY, flyTargetY, 11.5 * spdScale, dt);
 
     if (r3d.robotJetFlames) {
       const flyingNow = !isEd && !!robot.flying;
@@ -1907,33 +1966,35 @@ function start3DLoop() {
       if (r3d.jumpAnim.active) {
         r3d.jumpAnim.t += dt;
         const p = Math.min(1, r3d.jumpAnim.t / r3d.jumpAnim.duration);
-        r3d.robotPos.x = r3d.jumpAnim.startX + (r3d.jumpAnim.endX - r3d.jumpAnim.startX) * p;
-        r3d.robotPos.z = r3d.jumpAnim.startZ + (r3d.jumpAnim.endZ - r3d.jumpAnim.startZ) * p;
+        const ease = p * p * (3 - 2 * p);
+        r3d.robotPos.x = r3d.jumpAnim.startX + (r3d.jumpAnim.endX - r3d.jumpAnim.startX) * ease;
+        r3d.robotPos.z = r3d.jumpAnim.startZ + (r3d.jumpAnim.endZ - r3d.jumpAnim.startZ) * ease;
         const arcY = r3d.robotY + Math.sin(p * Math.PI) * 0.95;
         robotY = arcY;
         r3d.robotGroup.position.set(r3d.robotPos.x, arcY, r3d.robotPos.z);
         r3d.robotInner.scale.set(1 - Math.sin(p * Math.PI) * 0.08, 1 + Math.sin(p * Math.PI) * 0.14, 1 - Math.sin(p * Math.PI) * 0.08);
         if (p >= 1) {
           r3d.jumpAnim.active = false;
+          r3d.robotPos.x = r3d.robotTarget.x;
+          r3d.robotPos.z = r3d.robotTarget.z;
           r3d.robotInner.scale.set(1, 1, 1);
-          r3d.bounceAnim = 0.7;
+          r3d.bounceAnim = 0.6;
         }
       } else {
-        const lerp = Math.min(1, dt * 11);
-        r3d.robotPos.x += (r3d.robotTarget.x - r3d.robotPos.x) * lerp;
-        r3d.robotPos.z += (r3d.robotTarget.z - r3d.robotPos.z) * lerp;
-        const bob = Math.sin(r3d.clock * 4.2) * ((!isEd && robot.flying) ? 0.06 : 0.025);
+        r3d.robotPos.x = dampVal(r3d.robotPos.x, r3d.robotTarget.x, moveLambda, dt);
+        r3d.robotPos.z = dampVal(r3d.robotPos.z, r3d.robotTarget.z, moveLambda, dt);
+        const bob = Math.sin(r3d.clock * 4.2) * ((!isEd && robot.flying) ? 0.055 : 0.02);
         robotY = r3d.robotY + bob;
         let squash = 0;
         if (r3d.bounceAnim > 0) {
           r3d.bounceAnim = Math.max(0, r3d.bounceAnim - dt * 4.5);
-          squash = Math.sin(r3d.bounceAnim * Math.PI) * 0.12;
+          squash = Math.sin(r3d.bounceAnim * Math.PI) * 0.1;
         }
         r3d.robotInner.scale.set(1 + squash * 0.5, 1 - squash * 0.4, 1 + squash * 0.5);
         r3d.robotGroup.position.set(r3d.robotPos.x, robotY, r3d.robotPos.z);
       }
 
-      r3d.robotRotY += (r3d.robotTargetRotY - r3d.robotRotY) * Math.min(1, dt * 12);
+      r3d.robotRotY = dampVal(r3d.robotRotY, r3d.robotTargetRotY, rotLambda, dt);
       r3d.robotInner.rotation.y = r3d.robotRotY;
 
       if (r3d.robotAntennaTip) {
@@ -1954,6 +2015,20 @@ function start3DLoop() {
           r3d.robotWaitRing.scale.setScalar(0.9 + (0.6 - r3d.waitAnimTimer) * 0.5);
         } else {
           r3d.robotWaitRing.visible = false;
+        }
+      }
+    }
+
+    // تحريك الحراس الآليين (الدرونات) بانسيابية تامة
+    if (Array.isArray(r3d.droneEntries)) {
+      for (const de of r3d.droneEntries) {
+        const cx = dampVal(de.mesh.position.x, de.tx, 10.5 * spdScale, dt);
+        const cz = dampVal(de.mesh.position.z, de.tz, 10.5 * spdScale, dt);
+        de.mesh.position.set(cx, 0.36 + Math.sin(r3d.clock * 3.1 + de.phase) * 0.06, cz);
+        de.mesh.rotation.y += dt * 1.5;
+        if (r3d.prevDronePos[de.key]) {
+          r3d.prevDronePos[de.key].x = cx;
+          r3d.prevDronePos[de.key].z = cz;
         }
       }
     }
