@@ -12,6 +12,8 @@ const WORLD_3D_THEMES = {
   6: { skyTop: 0x4c0519, skyBot: 0x881337, accent: 0xf43f5e, rim: 0xfda4af, base: 0x1f2937, roadA: 0xfff1f2, roadB: 0xffe4e6, wall: 0x4a2545, wallCap: 0x6b3563 },
   7: { skyTop: 0x431407, skyBot: 0x9a3412, accent: 0xf97316, rim: 0xfdba74, base: 0x1c1917, roadA: 0xfff7ed, roadB: 0xffedd5, wall: 0x523a2c, wallCap: 0x73523f },
   8: { skyTop: 0x020617, skyBot: 0x1e1b4b, accent: 0x6366f1, rim: 0xfacc15, base: 0x0f172a, roadA: 0xe2e8f0, roadB: 0xcbd5e1, wall: 0x312e81, wallCap: 0x4338ca },
+  9: { skyTop: 0x042f2e, skyBot: 0x115e59, accent: 0xf59e0b, rim: 0x2dd4bf, base: 0x134e4a, roadA: 0xf0fdfa, roadB: 0xccfbf1, wall: 0x1f2937, wallCap: 0x374151 },
+  10: { skyTop: 0x0c4a6e, skyBot: 0x0284c7, accent: 0x38bdf8, rim: 0xfb923c, base: 0x082f49, roadA: 0xf0f9ff, roadB: 0xe0f2fe, wall: 0x1e3a8a, wallCap: 0x2563eb },
 };
 
 const r3d = {
@@ -36,6 +38,12 @@ const r3d = {
   robotAntennaTip: null,
   robotWaitRing: null,
   robotThruster: null,
+  robotJetFlames: null,
+  robotY: 0,
+  elevatorTexLow: null,
+  elevatorTexHigh: null,
+  helipadTex: null,
+  prevElevHeights: {},
   hoverRing: null,
   dirLight: null,
   rimLight: null,
@@ -355,6 +363,27 @@ function build3DRobot() {
   waitRing.visible = false;
   g.add(waitRing);
 
+  // لهب المحرك النفاث عند الطيران 🚀
+  const flameGrp = new THREE.Group();
+  const flameMatOuter = new THREE.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.92 });
+  const flameMatInner = new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.95 });
+  [-0.09, 0.09].forEach((fz) => {
+    const fOut = new THREE.Mesh(new THREE.ConeGeometry(0.068, 0.36, 10), flameMatOuter);
+    fOut.rotation.x = Math.PI;
+    fOut.position.set(-0.28, 0.14, fz);
+    const fIn = new THREE.Mesh(new THREE.ConeGeometry(0.036, 0.22, 8), flameMatInner);
+    fIn.rotation.x = Math.PI;
+    fIn.position.set(-0.28, 0.19, fz);
+    flameGrp.add(fOut, fIn);
+  });
+  const jetRingGeo = new THREE.TorusGeometry(0.3, 0.032, 8, 24);
+  jetRingGeo.rotateX(Math.PI / 2);
+  const jetRing = new THREE.Mesh(jetRingGeo, new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.85 }));
+  jetRing.position.y = 0.02;
+  flameGrp.add(jetRing);
+  flameGrp.visible = false;
+  inner.add(flameGrp);
+
   r3d.robotGroup = g;
   r3d.robotInner = inner;
   r3d.robotEyeL = eyeL;
@@ -362,7 +391,52 @@ function build3DRobot() {
   r3d.robotAntennaTip = tip;
   r3d.robotWaitRing = waitRing;
   r3d.robotThruster = thruster;
+  r3d.robotJetFlames = flameGrp;
   r3d.rootGroup.add(g);
+}
+
+// --- خامات إجرائية مميزة للمصاعد ومنصة الهبوط (تعمل بدون إنترنت) ---
+function ensureSpecial3DTextures() {
+  if (r3d.elevatorTexLow && r3d.elevatorTexHigh && r3d.helipadTex) return;
+  const THREE = window.THREE;
+
+  const makeElevTex = (bg, stripe, border, label) => {
+    const c = document.createElement('canvas');
+    c.width = 128; c.height = 128;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, 128, 128);
+    ctx.strokeStyle = stripe; ctx.lineWidth = 14;
+    for (let i = -128; i < 256; i += 32) {
+      ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i + 128, 128); ctx.stroke();
+    }
+    ctx.fillStyle = bg; ctx.globalAlpha = 0.88;
+    ctx.fillRect(18, 18, 92, 92);
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = border; ctx.lineWidth = 8;
+    ctx.strokeRect(10, 10, 108, 108);
+    ctx.fillStyle = border; ctx.font = 'bold 48px Arial, sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(label, 64, 66);
+    return new THREE.CanvasTexture(c);
+  };
+
+  r3d.elevatorTexLow = makeElevTex('#0f766e', '#2dd4bf', '#99f6e4', '▼');
+  r3d.elevatorTexHigh = makeElevTex('#b45309', '#facc15', '#fef08a', '▲');
+
+  const hp = document.createElement('canvas');
+  hp.width = 128; hp.height = 128;
+  const hctx = hp.getContext('2d');
+  hctx.fillStyle = '#0f172a'; hctx.fillRect(0, 0, 128, 128);
+  hctx.strokeStyle = '#10b981'; hctx.lineWidth = 9;
+  hctx.beginPath(); hctx.arc(64, 64, 50, 0, Math.PI * 2); hctx.stroke();
+  hctx.strokeStyle = '#38bdf8'; hctx.lineWidth = 4;
+  hctx.setLineDash([10, 8]);
+  hctx.beginPath(); hctx.arc(64, 64, 38, 0, Math.PI * 2); hctx.stroke();
+  hctx.setLineDash([]);
+  hctx.fillStyle = '#6ee7b7'; hctx.font = '900 54px Arial, sans-serif';
+  hctx.textAlign = 'center'; hctx.textBaseline = 'middle';
+  hctx.fillText('H', 64, 68);
+  r3d.helipadTex = new THREE.CanvasTexture(hp);
 }
 
 // صندوق مستدير الحواف بسيط (fallback آمن على BoxGeometry إذا تعذر RoundedBox)
@@ -469,6 +543,7 @@ function rebuild3DBoard(grid) {
   if (r3d.lastLayoutKey !== layoutKey) {
     r3d.lastLayoutKey = layoutKey;
     r3d.prevBridgeAngles = {};
+    r3d.prevElevHeights = {};
     if (r3d.cam.preset === 'top') {
       r3d.cam.targetRadius = maxDim * 1.48 + 1.2;
     } else {
@@ -910,6 +985,147 @@ function build3DTile(r, c, t, x, z, activeTick, isEd, th) {
     bootGrp.position.y = 0.36;
     cellGroup.add(bootGrp);
     r3d.animatedItems.push({ kind: 'floatSpin', mesh: bootGrp, baseY: 0.36, phase: 0.3 });
+  } else if (t === 18 || t === 19) {
+    // مكعب مصعد متحرك يصعد وينزل بسطح معدني مخطط مميز جداً
+    ensureSpecial3DTextures();
+    const isHigh = isElevatorHigh(t, activeTick);
+    const targetTopY = isHigh ? 0.78 : 0.0;
+    const key = `${r},${c}`;
+    const prevTopY = r3d.prevElevHeights[key] !== undefined ? r3d.prevElevHeights[key] : targetTopY;
+    r3d.prevElevHeights[key] = targetTopY;
+
+    // فتحة المصعد السفلية
+    const shaft = new THREE.Mesh(
+      new THREE.BoxGeometry(0.94, 0.08, 0.94),
+      new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.85 })
+    );
+    shaft.position.y = -0.14;
+    cellGroup.add(shaft);
+
+    // عمود هيدروليكي متمدد
+    const piston = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.18, 0.22, 0.9, 12),
+      new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.35, metalness: 0.75 })
+    );
+    piston.position.y = prevTopY * 0.5 - 0.1;
+    cellGroup.add(piston);
+
+    // المنصة المتحركة المميزة السطح
+    const liftGrp = new THREE.Group();
+    liftGrp.position.y = prevTopY;
+    const sideMat = new THREE.MeshStandardMaterial({
+      color: isHigh ? 0xd97706 : 0x0f766e,
+      roughness: 0.35,
+      metalness: 0.55,
+    });
+    const topMat = new THREE.MeshStandardMaterial({
+      map: isHigh ? r3d.elevatorTexHigh : r3d.elevatorTexLow,
+      emissive: isHigh ? 0xf59e0b : 0x14b8a6,
+      emissiveIntensity: 0.22,
+      roughness: 0.28,
+      metalness: 0.35,
+    });
+    const deck = new THREE.Mesh(
+      new THREE.BoxGeometry(0.92, 0.18, 0.92),
+      [sideMat, sideMat, topMat, sideMat, sideMat, sideMat]
+    );
+    deck.position.y = -0.09;
+    deck.castShadow = true;
+    deck.receiveShadow = true;
+    liftGrp.add(deck);
+
+    // 4 مصابيح زاوية مضيئة توضح حالة المصعد
+    const ledMat = new THREE.MeshBasicMaterial({ color: isHigh ? 0xfef08a : 0x5eead4 });
+    [[-0.38, -0.38], [0.38, -0.38], [-0.38, 0.38], [0.38, 0.38]].forEach(([lx, lz]) => {
+      const led = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.05, 0.08), ledMat);
+      led.position.set(lx, 0.025, lz);
+      liftGrp.add(led);
+    });
+    cellGroup.add(liftGrp);
+    r3d.animatedItems.push({ kind: 'elevator', mesh: liftGrp, piston, targetY: targetTopY });
+  } else if (t === 20) {
+    // منصة علوية ثابتة (طابق ثانٍ y = 0.78)
+    const pillar = new THREE.Mesh(
+      new THREE.BoxGeometry(0.56, 0.78, 0.56),
+      new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.75, metalness: 0.25 })
+    );
+    pillar.position.y = 0.31;
+    pillar.castShadow = true;
+    pillar.receiveShadow = true;
+    cellGroup.add(pillar);
+
+    const slab = new THREE.Mesh(
+      new THREE.BoxGeometry(0.94, 0.16, 0.94),
+      new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.45, metalness: 0.35 })
+    );
+    slab.position.y = 0.7;
+    slab.castShadow = true;
+    slab.receiveShadow = true;
+    cellGroup.add(slab);
+
+    const trim = new THREE.Mesh(
+      new THREE.BoxGeometry(0.96, 0.05, 0.96),
+      new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xd97706, emissiveIntensity: 0.35, roughness: 0.3 })
+    );
+    trim.position.y = 0.77;
+    cellGroup.add(trim);
+  } else if (t === 21) {
+    // محرك نفاث مجسّم 🚀
+    addRoadBase(0xfff7ed, 0.4, 0.15);
+    const pad = new THREE.Mesh(
+      new THREE.TorusGeometry(0.32, 0.04, 10, 24),
+      new THREE.MeshBasicMaterial({ color: 0xf97316 })
+    );
+    pad.rotation.x = Math.PI / 2;
+    pad.position.y = 0.03;
+    cellGroup.add(pad);
+
+    const jetGrp = new THREE.Group();
+    const hullMat = new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xea580c, emissiveIntensity: 0.35, roughness: 0.25, metalness: 0.55 });
+    const noseMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.2, metalness: 0.65 });
+    const finMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.3, metalness: 0.5 });
+    [-0.12, 0.12].forEach((ox) => {
+      const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.095, 0.36, 12), hullMat);
+      tank.position.x = ox;
+      tank.castShadow = true;
+      const nose = new THREE.Mesh(new THREE.ConeGeometry(0.088, 0.14, 12), noseMat);
+      nose.position.set(ox, 0.25, 0);
+      const glow = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.16, 10), new THREE.MeshBasicMaterial({ color: 0x67e8f9 }));
+      glow.rotation.x = Math.PI;
+      glow.position.set(ox, -0.24, 0);
+      jetGrp.add(tank, nose, glow);
+    });
+    const wing = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.08, 0.06), finMat);
+    wing.position.y = -0.02;
+    jetGrp.add(wing);
+    jetGrp.position.y = 0.48;
+    cellGroup.add(jetGrp);
+    r3d.animatedItems.push({ kind: 'floatSpin', mesh: jetGrp, baseY: 0.48, phase: r + c });
+  } else if (t === 22) {
+    // منصة الهبوط المميزة (Helipad H) 🛬
+    ensureSpecial3DTextures();
+    addRoadBase(0x0f172a, 0.4, 0.2);
+    const padTop = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.88, 0.88),
+      new THREE.MeshStandardMaterial({
+        map: r3d.helipadTex,
+        emissive: 0x10b981,
+        emissiveIntensity: 0.35,
+        roughness: 0.25,
+      })
+    );
+    padTop.rotation.x = -Math.PI / 2;
+    padTop.position.y = 0.015;
+    cellGroup.add(padTop);
+
+    const hRing = new THREE.Mesh(
+      new THREE.TorusGeometry(0.41, 0.032, 10, 32),
+      new THREE.MeshBasicMaterial({ color: 0x34d399, transparent: true, opacity: 0.9 })
+    );
+    hRing.rotation.x = Math.PI / 2;
+    hRing.position.y = 0.04;
+    cellGroup.add(hRing);
+    r3d.animatedItems.push({ kind: 'flag', mesh: hRing, ring: hRing, phase: 0 });
   } else {
     addRoadBase();
   }
@@ -958,6 +1174,9 @@ function trigger3DEffect(kind, r, c) {
     gem: [0x22d3ee, 0x67e8f9, 0xffffff],
     key: [0xfacc15, 0xfde047, 0xf59e0b],
     boots: [0x10b981, 0x34d399, 0xfacc15, 0xffffff],
+    jetpack: [0xf97316, 0x38bdf8, 0xfacc15, 0xffffff],
+    takeoff: [0xf97316, 0xfef08a, 0x38bdf8],
+    land: [0x10b981, 0x6ee7b7, 0x38bdf8],
     portal: [0x818cf8, 0xe879f9, 0x38bdf8],
     switch: [0xa855f7, 0x22c55e, 0xffffff],
     win: [0xfacc15, 0x10b981, 0x38bdf8, 0xf43f5e, 0xa855f7],
@@ -967,8 +1186,8 @@ function trigger3DEffect(kind, r, c) {
   const colors = palette[kind];
   if (!colors) return;
 
-  const isBigPop = kind === 'win' || kind === 'boots' || kind === 'key' || kind === 'gem';
-  const count = kind === 'win' ? 36 : (kind === 'boots' ? 28 : (kind === 'jump' ? 10 : 18));
+  const isBigPop = kind === 'win' || kind === 'boots' || kind === 'key' || kind === 'gem' || kind === 'jetpack' || kind === 'takeoff' || kind === 'land';
+  const count = kind === 'win' ? 36 : (kind === 'boots' || kind === 'jetpack' || kind === 'takeoff' ? 28 : (kind === 'jump' ? 10 : 18));
   for (let i = 0; i < count; i++) {
     const col = colors[i % colors.length];
     const geo = new THREE.OctahedronGeometry(isBigPop ? 0.085 : 0.06, 0);
@@ -988,7 +1207,7 @@ function trigger3DEffect(kind, r, c) {
       scale: 1,
     });
   }
-  if (kind === 'boots' || kind === 'key' || kind === 'gem') {
+  if (kind === 'boots' || kind === 'key' || kind === 'gem' || kind === 'jetpack' || kind === 'takeoff' || kind === 'land') {
     const ringGeo = new THREE.TorusGeometry(0.28, 0.05, 8, 28);
     const ringMat = new THREE.MeshBasicMaterial({ color: colors[0], transparent: true, opacity: 0.95 });
     const ring = new THREE.Mesh(ringGeo, ringMat);
@@ -1076,15 +1295,31 @@ function start3DLoop() {
     );
     r3d.camera.lookAt(c.lookAt.x, c.lookAt.y, c.lookAt.z);
 
-    // سلاسة حركة الروبوت وقفزه ودورانه
-    let robotY = 0;
+    // سلاسة حركة الروبوت وقفزه ودورانه وارتفاعه (مصعد + طيران)
+    const isEd = currentMode === 'editor';
+    const baseElevY = (!isEd && typeof getRobotElevation === 'function')
+      ? (getRobotElevation(tickCount) * 0.78)
+      : (isEd && editorGrid && editorGrid[editorRobot.r] && editorGrid[editorRobot.r][editorRobot.c] === 20 ? 0.78 : 0);
+    const flyTargetY = (!isEd && robot.flying) ? 1.32 : baseElevY;
+    r3d.robotY += (flyTargetY - r3d.robotY) * Math.min(1, dt * 10);
+
+    if (r3d.robotJetFlames) {
+      const flyingNow = !isEd && !!robot.flying;
+      r3d.robotJetFlames.visible = flyingNow;
+      if (flyingNow) {
+        const flick = 0.85 + Math.sin(r3d.clock * 28) * 0.22;
+        r3d.robotJetFlames.scale.set(1, flick, 1);
+      }
+    }
+
+    let robotY = r3d.robotY;
     if (r3d.robotGroup && r3d.robotInner) {
       if (r3d.jumpAnim.active) {
         r3d.jumpAnim.t += dt;
         const p = Math.min(1, r3d.jumpAnim.t / r3d.jumpAnim.duration);
         r3d.robotPos.x = r3d.jumpAnim.startX + (r3d.jumpAnim.endX - r3d.jumpAnim.startX) * p;
         r3d.robotPos.z = r3d.jumpAnim.startZ + (r3d.jumpAnim.endZ - r3d.jumpAnim.startZ) * p;
-        const arcY = Math.sin(p * Math.PI) * 0.95;
+        const arcY = r3d.robotY + Math.sin(p * Math.PI) * 0.95;
         robotY = arcY;
         r3d.robotGroup.position.set(r3d.robotPos.x, arcY, r3d.robotPos.z);
         r3d.robotInner.scale.set(1 - Math.sin(p * Math.PI) * 0.08, 1 + Math.sin(p * Math.PI) * 0.14, 1 - Math.sin(p * Math.PI) * 0.08);
@@ -1097,15 +1332,15 @@ function start3DLoop() {
         const lerp = Math.min(1, dt * 11);
         r3d.robotPos.x += (r3d.robotTarget.x - r3d.robotPos.x) * lerp;
         r3d.robotPos.z += (r3d.robotTarget.z - r3d.robotPos.z) * lerp;
-        const bob = Math.sin(r3d.clock * 4.2) * 0.025;
-        robotY = bob;
+        const bob = Math.sin(r3d.clock * 4.2) * ((!isEd && robot.flying) ? 0.06 : 0.025);
+        robotY = r3d.robotY + bob;
         let squash = 0;
         if (r3d.bounceAnim > 0) {
           r3d.bounceAnim = Math.max(0, r3d.bounceAnim - dt * 4.5);
           squash = Math.sin(r3d.bounceAnim * Math.PI) * 0.12;
         }
         r3d.robotInner.scale.set(1 + squash * 0.5, 1 - squash * 0.4, 1 + squash * 0.5);
-        r3d.robotGroup.position.set(r3d.robotPos.x, bob, r3d.robotPos.z);
+        r3d.robotGroup.position.set(r3d.robotPos.x, robotY, r3d.robotPos.z);
       }
 
       r3d.robotRotY += (r3d.robotTargetRotY - r3d.robotRotY) * Math.min(1, dt * 12);
@@ -1154,6 +1389,12 @@ function start3DLoop() {
         item.mesh.rotation.y += dt * 0.9;
       } else if (item.kind === 'bridge') {
         item.mesh.rotation.y += (item.targetRotY - item.mesh.rotation.y) * Math.min(1, dt * 10);
+      } else if (item.kind === 'elevator') {
+        item.mesh.position.y += (item.targetY - item.mesh.position.y) * Math.min(1, dt * 9);
+        if (item.piston) {
+          item.piston.position.y = item.mesh.position.y * 0.5 - 0.1;
+          item.piston.scale.y = Math.max(0.15, (item.mesh.position.y + 0.15) / 0.9);
+        }
       } else if (item.kind === 'pulse') {
         item.mesh.material.emissiveIntensity = 1.6 + Math.sin(r3d.clock * 8 + item.phase) * 0.8;
       }
@@ -1394,6 +1635,8 @@ function getRobotFrontSensorLabel() {
     9: 'pov_portal', 10: 'pov_ice', 11: 'pov_cracked',
     12: 'pov_bridge', 13: 'pov_bridge', 14: 'pov_spinner',
     15: 'pov_ilaser', 16: 'pov_ilaser', 17: 'pov_boots',
+    18: 'pov_elevator', 19: 'pov_elevator', 20: 'pov_high_deck',
+    21: 'pov_jetpack', 22: 'pov_landing',
   };
   const seen = t(tileKeys[tc] || 'pov_road');
   return `${dLbl} • ${t('pov_ahead')}: ${seen}`;
