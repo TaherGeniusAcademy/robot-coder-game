@@ -13,6 +13,8 @@ const WORLDS = [
   { id: 9, name: 'العالم 9: المصاعد والمنصات المرتفعة', color: 'from-teal-600 to-amber-600', icon: '🛗' },
   { id: 10, name: 'العالم 10: التحليق والمحرك النفاث', color: 'from-sky-600 to-indigo-700', icon: '🚀' },
   { id: 11, name: 'العالم 11: السلاح ومواجهة الروبوتات', color: 'from-rose-600 to-purple-800', icon: '🔫' },
+  { id: 12, name: 'العالم 12: ساحة التكتيك والمزج العظيم', color: 'from-indigo-700 to-rose-600', icon: '⚔️' },
+  { id: 13, name: 'العالم 13: ذروة الأساطير وعصير البرمجة', color: 'from-amber-500 via-rose-600 to-violet-900', icon: '👑' },
 ];
 
 const BADGES_DEF = [
@@ -31,6 +33,8 @@ const BADGES_DEF = [
   { id: 'elevator_master', icon: '🛗', title: 'مهندس المصاعد', desc: 'أكمل جميع مراحل العالم التاسع (41–50).' },
   { id: 'sky_pilot', icon: '🚀', title: 'قبطان السماء', desc: 'أكمل جميع مراحل العالم العاشر (51–60).' },
   { id: 'blaster_master', icon: '🎯', title: 'قناص الروبوتات', desc: 'أكمل جميع مراحل العالم الحادي عشر (61–70).' },
+  { id: 'tactic_master', icon: '⚔️', title: 'قائد التكتيك', desc: 'أكمل جميع مراحل العالم الثاني عشر (71–80).' },
+  { id: 'legend_master', icon: '👑', title: 'أسطورة الأكاديمية', desc: 'أكمل جميع مراحل العالم الثالث عشر (81–90).' },
 ];
 
 const PALETTE_GROUPS = [
@@ -161,6 +165,7 @@ function getProgressiveHints(level) {
     else if (level.world === 9) tx2 = t('hint_t2_elev');
     else if (level.world === 10) tx2 = t('hint_t2_fly');
     else if (level.world === 11) tx2 = t('hint_t2_weapon');
+    else if (level.world === 12 || level.world === 13) tx2 = t('hint_t2_master');
     const tx3 = getLevelText(level).hint || t('map_blocks_par', { par: level.par });
     return [
       { label: t('hint_label_1'), text: tx1 },
