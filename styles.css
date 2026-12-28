@@ -460,7 +460,7 @@ html[data-theme="ocean"] .bg-white\/95 {
   border-color: #7dd3fc !important;
 }
 
-/* وضع ملء الشاشة التفاعلي القابل للتعديل (مع نافذة لعب قابلة للتحريك وتغيير الحجم) */
+/* وضع ملء الشاشة المتجاوب النظيف (سطح المكتب مقسوم + الهاتف بتبويبات واضحة) */
 #exec-fs-board-slot #board-container {
   max-width: 100%;
   max-height: 100%;
@@ -468,70 +468,35 @@ html[data-theme="ocean"] .bg-white\/95 {
   height: auto;
   aspect-ratio: 1 / 1;
 }
-.exec-fs-board-win.is-floating {
-  position: fixed !important;
-  z-index: 52;
-  border-color: rgba(129, 140, 248, 0.85) !important;
-  box-shadow: 0 22px 48px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(99, 102, 241, 0.45);
-  max-width: calc(100vw - 16px) !important;
-  max-height: calc(100vh - 16px) !important;
+#exec-fs-camera-slot #view-camera-toolbar {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
-.exec-fs-board-win.is-floating #exec-fs-board-slot #board-container {
-  max-width: 100%;
-  max-height: 100%;
+#exec-fs-camera-slot #view-camera-toolbar::-webkit-scrollbar {
+  display: none;
 }
-.exec-fs-drag-bar {
-  cursor: grab;
-  touch-action: none;
-}
-.exec-fs-drag-bar:active,
-.exec-fs-board-win.is-interacting .exec-fs-drag-bar {
-  cursor: grabbing;
-}
-.exec-fs-resize-grip {
-  position: absolute;
-  bottom: 0;
-  right: 0;
-  width: 24px;
-  height: 24px;
-  cursor: nwse-resize;
-  touch-action: none;
-  z-index: 15;
-  background:
-    linear-gradient(135deg, transparent 48%, rgba(148, 163, 184, 0.85) 48%, rgba(148, 163, 184, 0.85) 56%, transparent 56%),
-    linear-gradient(135deg, transparent 68%, rgba(129, 140, 248, 0.95) 68%, rgba(129, 140, 248, 0.95) 76%, transparent 76%);
-  border-bottom-right-radius: 1rem;
-  opacity: 0.9;
-  transition: opacity 0.15s ease, transform 0.15s ease;
-}
-.exec-fs-resize-grip:hover {
-  opacity: 1;
-  transform: scale(1.08);
-}
-html[dir="rtl"] .exec-fs-resize-grip {
-  right: auto;
-  left: 0;
-  cursor: nesw-resize;
-  border-bottom-right-radius: 0;
-  border-bottom-left-radius: 1rem;
-  background:
-    linear-gradient(225deg, transparent 48%, rgba(148, 163, 184, 0.85) 48%, rgba(148, 163, 184, 0.85) 56%, transparent 56%),
-    linear-gradient(225deg, transparent 68%, rgba(129, 140, 248, 0.95) 68%, rgba(129, 140, 248, 0.95) 76%, transparent 76%);
+#exec-fs-camera-slot #btn-float-board {
+  display: none;
 }
 #exec-fs-palette-slot #palette-panel,
 #exec-fs-workspace-slot #workspace-panel {
   height: 100%;
-  max-height: 76vh;
+  max-height: 100%;
   display: flex !important;
   flex-direction: column;
 }
 #exec-fs-palette-slot #palette-container {
-  max-height: 66vh !important;
+  max-height: none !important;
   flex: 1;
+  min-height: 0;
+  overflow-y: auto;
 }
 #exec-fs-workspace-slot #workspace-list {
-  max-height: 50vh !important;
+  max-height: none !important;
   flex: 1;
+  min-height: 180px;
+  overflow-y: auto;
 }
 .exec-fs-block.executing {
   outline: 3px solid #facc15;
