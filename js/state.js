@@ -22,7 +22,7 @@ let viewMode3D = safeGetStorage('robot_coder_v4_view3d', true);
 const optimalOpsCache = {};
 
 let gridState = [];
-let robot = { r: 0, c: 0, dir: 0, visualAngle: 0 };
+let robot = { r: 0, c: 0, dir: 0, visualAngle: 0, flying: false };
 let pathTrail = []; // أثر خطوات الروبوت أثناء التشغيل
 let collectedGems = 0;
 let totalGems = 0;
@@ -30,6 +30,8 @@ let lasersOff = false;
 let hasKey = false;
 let levelHasJumpBoots = false;
 let jumpUnlocked = true;
+let levelHasJetpack = false;
+let jetpackUnlocked = false;
 let stepCount = 0;
 let checkCount = 0;
 let opsCount = 0;
