@@ -6,6 +6,8 @@
 const floatBoardState = {
   floating: false,
   pipWindow: null,
+  pipRunBtn: null,
+  pipResizeObserver: null,
   homeParent: null,
   placeholder: null,
   boardEl: null,
@@ -53,18 +55,22 @@ function syncFloatBoardToggleUI() {
 
 function syncFloatingBoardRunBtn() {
   const btn = document.getElementById('btn-float-run');
-  if (!btn) return;
-  btn.textContent = isRunning ? '⏹' : '▶';
-  btn.title = isRunning ? t('btn_stop') : t('btn_run');
-  btn.classList.toggle('bg-rose-600', isRunning);
-  btn.classList.toggle('hover:bg-rose-500', isRunning);
-  btn.classList.toggle('bg-emerald-600', !isRunning);
-  btn.classList.toggle('hover:bg-emerald-500', !isRunning);
+  if (btn) {
+    btn.textContent = isRunning ? '⏹' : '▶';
+    btn.title = isRunning ? t('btn_stop') : t('btn_run');
+    btn.classList.toggle('bg-rose-600', isRunning);
+    btn.classList.toggle('hover:bg-rose-500', isRunning);
+    btn.classList.toggle('bg-emerald-600', !isRunning);
+    btn.classList.toggle('hover:bg-emerald-500', !isRunning);
+  }
+  if (floatBoardState.pipRunBtn) {
+    floatBoardState.pipRunBtn.textContent = isRunning ? `⏹ ${t('btn_stop')}` : `▶ ${t('btn_run')}`;
+    floatBoardState.pipRunBtn.style.background = isRunning ? '#e11d48' : '#059669';
+  }
 }
 
-function resizeLiveBoardCanvas(explicitSide = null) {
-  if (floatBoardState.rafId) return;
-  floatBoardState.rafId = requestAnimationFrame(() => {
+function resizeLiveBoardCanvas(explicitSide = null, forceNow = false) {
+  const doResize = () => {
     floatBoardState.rafId = null;
     const board = floatBoardState.boardEl || document.getElementById('board-container');
     const wrap3d = floatBoardState.wrap3dEl || document.getElementById('board-3d-wrap');
@@ -72,25 +78,47 @@ function resizeLiveBoardCanvas(explicitSide = null) {
       board.style.width = `${explicitSide}px`;
       board.style.height = `${explicitSide}px`;
       board.style.maxWidth = `${explicitSide}px`;
+      board.style.maxHeight = `${explicitSide}px`;
+    }
+    if (wrap3d && floatBoardState.pipWindow) {
+      wrap3d.style.position = 'absolute';
+      wrap3d.style.inset = '0';
+      wrap3d.style.width = '100%';
+      wrap3d.style.height = '100%';
     }
     const grid = currentMode === 'editor' ? editorGrid : gridState;
     if (grid && grid.length > 0 && typeof positionRobotSprite === 'function') {
       positionRobotSprite(grid.length, grid[0].length);
     }
-    // في حالة وجود اللوحة داخل نافذة Document PiP نحدّث Renderer مباشرة عبر المرجع المحفوظ
+    // في حالة وجود اللوحة داخل نافذة Document PiP نحدّث Renderer مباشرة مع updateStyle = true
     if (floatBoardState.pipWindow && wrap3d && typeof r3d !== 'undefined' && r3d.available && r3d.renderer && r3d.camera) {
-      const w = Math.max(150, explicitSide || wrap3d.clientWidth || 260);
-      const h = Math.max(150, explicitSide || wrap3d.clientHeight || 260);
+      const w = Math.max(150, Math.floor(explicitSide || wrap3d.clientWidth || board.clientWidth || 280));
+      const h = Math.max(150, Math.floor(explicitSide || wrap3d.clientHeight || board.clientHeight || 280));
       r3d.canvasW = w;
       r3d.canvasH = h;
       r3d.camera.aspect = w / h;
       r3d.camera.updateProjectionMatrix();
-      r3d.renderer.setSize(w, h);
+      r3d.renderer.setSize(w, h, true);
+      if (r3d.renderer.domElement) {
+        r3d.renderer.domElement.style.width = '100%';
+        r3d.renderer.domElement.style.height = '100%';
+      }
       r3d.shadowDirty = true;
     } else if (typeof resize3DRenderer === 'function') {
       resize3DRenderer();
     }
-  });
+  };
+
+  if (forceNow) {
+    if (floatBoardState.rafId) {
+      cancelAnimationFrame(floatBoardState.rafId);
+      floatBoardState.rafId = null;
+    }
+    doResize();
+    return;
+  }
+  if (floatBoardState.rafId) cancelAnimationFrame(floatBoardState.rafId);
+  floatBoardState.rafId = requestAnimationFrame(doResize);
 }
 
 function positionFloatingShellDefault() {
@@ -245,10 +273,22 @@ function closeFloatingMiniBoard() {
     board.style.width = '';
     board.style.height = '';
     board.style.maxWidth = '';
+    board.style.maxHeight = '';
+    if (floatBoardState.wrap3dEl) {
+      floatBoardState.wrap3dEl.style.position = '';
+      floatBoardState.wrap3dEl.style.inset = '';
+      floatBoardState.wrap3dEl.style.width = '';
+      floatBoardState.wrap3dEl.style.height = '';
+    }
     if (floatBoardState.homeParent && floatBoardState.placeholder && floatBoardState.placeholder.parentNode === floatBoardState.homeParent) {
       floatBoardState.homeParent.insertBefore(board, floatBoardState.placeholder);
       floatBoardState.placeholder.remove();
     }
+  }
+  floatBoardState.pipRunBtn = null;
+  if (floatBoardState.pipResizeObserver) {
+    try { floatBoardState.pipResizeObserver.disconnect(); } catch (_) {}
+    floatBoardState.pipResizeObserver = null;
   }
   if (shell) shell.classList.add('hidden');
   floatBoardState.floating = false;
@@ -285,7 +325,7 @@ async function openDocumentPipBoard() {
     const pipWin = await window.documentPictureInPicture.requestWindow({ width: pipW, height: pipH });
     floatBoardState.pipWindow = pipWin;
 
-    // نسخ الأنماط اللازمة إلى نافذة PiP مع احترام وضع العرض
+    // نسخ جميع ملفات CSS ووسوم <style> (بما فيها Tailwind المولّد أثناء التشغيل!)
     const doc = pipWin.document;
     doc.title = 'Robot Coder — Live Board';
     const htmlTheme = document.documentElement.getAttribute('data-theme');
@@ -300,13 +340,24 @@ async function openDocumentPipBoard() {
         doc.head.appendChild(clone);
       } catch (_) {}
     });
+    Array.from(document.querySelectorAll('style')).forEach((st) => {
+      try {
+        const clone = doc.createElement('style');
+        clone.textContent = st.textContent;
+        doc.head.appendChild(clone);
+      } catch (_) {}
+    });
     const inlineStyle = doc.createElement('style');
     inlineStyle.textContent = `
-      html, body { margin: 0; padding: 6px; background: #0f172a; color: #f8fafc; height: 100%; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; box-sizing: border-box; font-family: system-ui, sans-serif; }
-      .pip-bar { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 11px; font-weight: 800; }
-      .pip-btn { border: 0; border-radius: 8px; padding: 4px 10px; font-weight: 800; cursor: pointer; color: #fff; background: #4f46e5; }
+      html, body { margin: 0; padding: 8px; background: #0f172a; color: #f8fafc; width: 100%; height: 100%; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 8px; box-sizing: border-box; font-family: 'Cairo', system-ui, sans-serif; }
+      .hidden { display: none !important; }
+      .pip-bar { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 11px; font-weight: 800; flex-shrink: 0; }
+      .pip-btn { border: 0; border-radius: 9px; padding: 5px 12px; font-size: 12px; font-weight: 800; cursor: pointer; color: #fff; background: #4f46e5; white-space: nowrap; }
       .pip-btn.run { background: #059669; }
-      #board-container { margin: 0 auto !important; }
+      .pip-stage { flex: 1; min-height: 0; width: 100%; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+      #board-container { position: relative !important; margin: 0 auto !important; overflow: hidden !important; flex-shrink: 0; border-radius: 16px !important; box-sizing: border-box !important; }
+      #board-3d-wrap { position: absolute !important; inset: 0 !important; width: 100% !important; height: 100% !important; }
+      #board-3d-wrap canvas { display: block !important; width: 100% !important; height: 100% !important; }
     `;
     doc.head.appendChild(inlineStyle);
 
@@ -315,10 +366,10 @@ async function openDocumentPipBoard() {
     const runB = doc.createElement('button');
     runB.className = 'pip-btn run';
     runB.textContent = isRunning ? `⏹ ${t('btn_stop')}` : `▶ ${t('btn_run')}`;
-    runB.onclick = () => {
-      runProgram();
-      setTimeout(() => { runB.textContent = isRunning ? `⏹ ${t('btn_stop')}` : `▶ ${t('btn_run')}`; }, 40);
-    };
+    runB.style.background = isRunning ? '#e11d48' : '#059669';
+    runB.onclick = () => runProgram();
+    floatBoardState.pipRunBtn = runB;
+
     const backB = doc.createElement('button');
     backB.className = 'pip-btn';
     backB.textContent = `↩ ${t('float_restore_btn')}`;
@@ -327,27 +378,53 @@ async function openDocumentPipBoard() {
     bar.appendChild(backB);
     doc.body.appendChild(bar);
 
+    const stage = doc.createElement('div');
+    stage.className = 'pip-stage';
+    doc.body.appendChild(stage);
+
     // نقل اللوحة الحية مباشرة (بدون إنشاء سياق WebGL ثانٍ)
-    doc.body.appendChild(board);
+    stage.appendChild(board);
     const shell = document.getElementById('floating-board-shell');
     if (shell) shell.classList.add('hidden');
 
     const fitPip = () => {
-      const side = Math.max(160, Math.min(pipWin.innerWidth - 16, pipWin.innerHeight - 52));
-      resizeLiveBoardCanvas(side);
+      const availW = Math.max(160, stage.clientWidth || (pipWin.innerWidth - 16));
+      const availH = Math.max(160, stage.clientHeight || (pipWin.innerHeight - 58));
+      const side = Math.floor(Math.min(availW, availH) - 2);
+      resizeLiveBoardCanvas(side, true);
     };
     fitPip();
-    setTimeout(fitPip, 140);
+    requestAnimationFrame(fitPip);
+    setTimeout(fitPip, 120);
+    setTimeout(fitPip, 320);
     pipWin.addEventListener('resize', fitPip);
+    if (typeof pipWin.ResizeObserver === 'function') {
+      try {
+        floatBoardState.pipResizeObserver = new pipWin.ResizeObserver(fitPip);
+        floatBoardState.pipResizeObserver.observe(stage);
+      } catch (_) {}
+    }
 
     pipWin.addEventListener('pagehide', () => {
+      floatBoardState.pipRunBtn = null;
+      if (floatBoardState.pipResizeObserver) {
+        try { floatBoardState.pipResizeObserver.disconnect(); } catch (_) {}
+        floatBoardState.pipResizeObserver = null;
+      }
+      if (floatBoardState.wrap3dEl) {
+        floatBoardState.wrap3dEl.style.position = '';
+        floatBoardState.wrap3dEl.style.inset = '';
+        floatBoardState.wrap3dEl.style.width = '';
+        floatBoardState.wrap3dEl.style.height = '';
+      }
       const host = document.getElementById('floating-board-host');
       if (floatBoardState.pipWindow === pipWin) floatBoardState.pipWindow = null;
       if (floatBoardState.floating && host && board) {
         host.appendChild(board);
+        board.style.maxHeight = '';
         if (shell) shell.classList.remove('hidden');
         positionFloatingShellDefault();
-        resizeLiveBoardCanvas(getFloatBoardSize() - 12);
+        resizeLiveBoardCanvas(getFloatBoardSize() - 12, true);
       } else {
         closeFloatingMiniBoard();
       }
