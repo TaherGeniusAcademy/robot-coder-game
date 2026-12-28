@@ -15,7 +15,7 @@
   <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/bold/style.css" />
   <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css" />
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
-  <link rel="stylesheet" href="styles.css?v=37" />
+  <link rel="stylesheet" href="styles.css?v=38" />
 </head>
 <body class="pb-16 sm:pb-12">
   <canvas id="confetti-canvas" class="fixed inset-0 pointer-events-none z-[80]"></canvas>
@@ -295,11 +295,14 @@
           <!-- إطار كاميرا الروبوت بملء الشاشة (POV Visor HUD) -->
           <div id="robot-pov-hud" class="hidden absolute inset-0 z-20 pointer-events-none flex flex-col justify-between p-2.5">
             <div class="flex items-center justify-between gap-2">
-              <span class="px-2 py-0.5 rounded-full bg-slate-950/75 border border-cyan-400/70 text-cyan-300 text-[10px] font-black tracking-wide inline-flex items-center gap-1">
-                <i class="ph-fill ph-video-camera text-emerald-400"></i>
-                <span data-i18n="cam_pov_badge">ROBOT EYE</span>
-              </span>
-              <span id="robot-pov-status" class="px-2.5 py-0.5 rounded-full bg-slate-950/80 border border-white/25 text-white text-[10px] font-extrabold truncate max-w-[70%]"></span>
+              <div class="flex items-center gap-1.5">
+                <span class="px-2 py-0.5 rounded-full bg-slate-950/75 border border-cyan-400/70 text-cyan-300 text-[10px] font-black tracking-wide inline-flex items-center gap-1">
+                  <i class="ph-fill ph-video-camera text-emerald-400"></i>
+                  <span data-i18n="cam_pov_badge">ROBOT EYE</span>
+                </span>
+                <button type="button" onclick="resetPovLook(true)" title="Recenter POV (Double-click)" aria-label="Recenter POV" class="pointer-events-auto w-6 h-6 rounded-full bg-slate-950/80 hover:bg-cyan-600/90 border border-cyan-400/70 text-cyan-200 hover:text-white text-xs font-black transition flex items-center justify-center shadow">↺</button>
+              </div>
+              <span id="robot-pov-status" class="px-2.5 py-0.5 rounded-full bg-slate-950/80 border border-white/25 text-white text-[10px] font-extrabold truncate max-w-[65%]"></span>
             </div>
             <div class="self-center w-6 h-6 rounded-full border-2 border-cyan-300/65 flex items-center justify-center">
               <span class="w-1.5 h-1.5 rounded-full bg-cyan-300"></span>
@@ -1456,25 +1459,25 @@
   <!-- محرك Three.js للعرض ثلاثي الأبعاد الاحترافي (مع بديل CSS 3D تلقائي عند عدم توفر الإنترنت) -->
   <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
   <!-- الوحدات البرمجية بالترتيب (تعمل مباشرة عبر file:// أو HTTP/HTTPS) -->
-  <script src="js/utils.js?v=37"></script>
-  <script src="js/levels.js?v=37"></script>
-  <script src="js/data.js?v=37"></script>
-  <script src="js/state.js?v=37"></script>
-  <script src="js/shop.js?v=37"></script>
-  <script src="js/i18n.js?v=37"></script>
-  <script src="js/i18n_langs.js?v=37"></script>
-  <script src="js/i18n_de.js?v=37"></script>
-  <script src="js/menu.js?v=37"></script>
-  <script src="js/fullscreen.js?v=37"></script>
-  <script src="js/floating-board.js?v=37"></script>
-  <script src="js/firebase-sync.js?v=37"></script>
-  <script src="js/account.js?v=37"></script>
-  <script src="js/social.js?v=37"></script>
-  <script src="js/renderer3d.js?v=37"></script>
-  <script src="js/engine.js?v=37"></script>
-  <script src="js/workspace.js?v=37"></script>
-  <script src="js/modals.js?v=37"></script>
-  <script src="js/editor.js?v=37"></script>
-  <script src="js/main.js?v=37"></script>
+  <script src="js/utils.js?v=38"></script>
+  <script src="js/levels.js?v=38"></script>
+  <script src="js/data.js?v=38"></script>
+  <script src="js/state.js?v=38"></script>
+  <script src="js/shop.js?v=38"></script>
+  <script src="js/i18n.js?v=38"></script>
+  <script src="js/i18n_langs.js?v=38"></script>
+  <script src="js/i18n_de.js?v=38"></script>
+  <script src="js/menu.js?v=38"></script>
+  <script src="js/fullscreen.js?v=38"></script>
+  <script src="js/floating-board.js?v=38"></script>
+  <script src="js/firebase-sync.js?v=38"></script>
+  <script src="js/account.js?v=38"></script>
+  <script src="js/social.js?v=38"></script>
+  <script src="js/renderer3d.js?v=38"></script>
+  <script src="js/engine.js?v=38"></script>
+  <script src="js/workspace.js?v=38"></script>
+  <script src="js/modals.js?v=38"></script>
+  <script src="js/editor.js?v=38"></script>
+  <script src="js/main.js?v=38"></script>
 </body>
 </html>
