@@ -494,6 +494,9 @@ const I18N_UI = {
     fs_tab_edit: '🛠️ تعديل اللبنات',
     tt_duplicate: 'نسخ اللبنة (مع ما بداخلها)',
     msg_duplicated: '✅ تم نسخ اللبنة',
+    tbot_export_enc_ok: '🔐 تم تشفير وحفظ التقدم{extra} بنجاح في الملف: {file}',
+    tbot_tampered_err: '🚫 تم رفض الملف! ملف .TBOT غير مشفّر أو تالف أو تم التلاعب بمحتواه.',
+    tbot_rejected_count: 'تم رفض {n} ملف(ات) غير أصلية أو معدّلة',
     dev_fb: 'زيارة صفحة Facebook',
   },
 
@@ -985,6 +988,9 @@ const I18N_UI = {
     fs_tab_edit: '🛠️ Modifier les blocs',
     tt_duplicate: 'Dupliquer le bloc',
     msg_duplicated: '✅ Bloc dupliqué',
+    tbot_export_enc_ok: '🔐 Sauvegarde chiffrée{extra} créée : {file}',
+    tbot_tampered_err: '🚫 Fichier refusé ! Ce fichier .TBOT est non chiffré, corrompu ou modifié.',
+    tbot_rejected_count: '{n} fichier(s) modifié(s) ou invalide(s) refusé(s)',
     dev_fb: 'Visiter la page Facebook',
   },
 
@@ -1476,6 +1482,9 @@ const I18N_UI = {
     fs_tab_edit: '🛠️ Edit Blocks',
     tt_duplicate: 'Duplicate block',
     msg_duplicated: '✅ Block duplicated',
+    tbot_export_enc_ok: '🔐 Encrypted save created{extra}: {file}',
+    tbot_tampered_err: '🚫 File rejected! This .TBOT file is unencrypted, corrupted, or tampered with.',
+    tbot_rejected_count: '{n} tampered or invalid file(s) rejected',
     dev_fb: 'Visit Facebook Page',
   },
 };
