@@ -38,21 +38,28 @@ function renderPalette() {
   if (!container) return;
   container.innerHTML = '';
 
-  const currentWorld = (!isCustomLevelActive && activeLevelData) ? activeLevelData.world : 8;
+  const currentWorld = (!isCustomLevelActive && activeLevelData) ? activeLevelData.world : 10;
   const toggleBtn = document.getElementById('btn-toggle-palette-mode');
   if (toggleBtn) {
-    toggleBtn.textContent = unlockAllBlocks ? t('palette_all_shown') : t('palette_world', { w: currentWorld });
+    toggleBtn.textContent = (typeof learningModeActive !== 'undefined' && learningModeActive)
+      ? t('learn_badge_short')
+      : (unlockAllBlocks ? t('palette_all_shown') : t('palette_world', { w: currentWorld }));
     toggleBtn.title = unlockAllBlocks
       ? 'انقر لإظهار لبنات العالم الحالي فقط'
       : 'انقر لإظهار جميع اللبنات';
   }
 
   let hiddenCount = 0;
+  const isLearning = typeof learningModeActive !== 'undefined' && learningModeActive && !isCustomLevelActive;
 
   PALETTE_GROUPS.forEach((group, gIdx) => {
-    const visibleBlocks = (unlockAllBlocks || isCustomLevelActive)
-      ? group.blocks
-      : group.blocks.filter((b) => (b.minWorld || 1) <= currentWorld);
+    const visibleBlocks = group.blocks.filter((b) => {
+      if (isLearning && typeof isBlockAllowedInLearningMode === 'function') {
+        return isBlockAllowedInLearningMode(b.type);
+      }
+      if (unlockAllBlocks || isCustomLevelActive) return true;
+      return (b.minWorld || 1) <= currentWorld;
+    });
 
     hiddenCount += group.blocks.length - visibleBlocks.length;
     if (visibleBlocks.length === 0) return;
@@ -97,7 +104,7 @@ function renderPalette() {
     container.appendChild(sec);
   });
 
-  if (!unlockAllBlocks && !isCustomLevelActive && hiddenCount > 0) {
+  if (!isLearning && !unlockAllBlocks && !isCustomLevelActive && hiddenCount > 0) {
     const note = document.createElement('button');
     note.className = 'w-full py-2 px-2.5 rounded-xl bg-slate-100 hover:bg-indigo-50 text-slate-600 hover:text-indigo-700 border border-dashed border-slate-300 text-[11px] font-extrabold transition';
     note.textContent = t('palette_locked_note', { n: hiddenCount });
