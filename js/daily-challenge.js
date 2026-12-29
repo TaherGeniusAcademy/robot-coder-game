@@ -32,14 +32,14 @@ function getDailyChallengeLevel(dateStr = getTodayDateStr()) {
     mechanics: {
       gems: true,
       pits: true,
-      swLaser: true,
+      switchLaser: true,
       keyDoor: false,
       portals: false,
       ice: true,
       cracked: false,
       spinner: false,
       jetpack: false,
-      drone: false,
+      timed: false,
     },
   });
   lvl.id = `daily_${dateStr}`;
