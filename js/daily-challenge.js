@@ -56,6 +56,64 @@ function dailyChallengeCompletedToday() {
 }
 
 let dailyToastTimer = null;
+let _dailyCloudSyncPromise = null;
+let _dailyCloudSyncedFor = ''; // `${uid}:${dateStr}`
+
+function applyCloudDailyRecord(dateStr, d) {
+  if (!d || typeof d !== 'object') return null;
+  const st = loadDailyState();
+  const prev = st.completedDates && st.completedDates[dateStr];
+  const stars = Math.max(1, Number(d.stars) || 0);
+  const blocks = Number(d.blocks) || 0;
+  const ops = Number(d.ops) || 0;
+  if (!prev || stars > prev.stars || (stars === prev.stars && blocks > 0 && (prev.blocks === 0 || blocks < prev.blocks))) {
+    if (!st.completedDates) st.completedDates = {};
+    st.completedDates[dateStr] = {
+      stars,
+      blocks,
+      ops,
+      at: new Date().toISOString(),
+    };
+  }
+  const cloudStreak = Number(d.streak) || 1;
+  if ((Number(st.streak) || 0) < cloudStreak) st.streak = cloudStreak;
+  if (!st.lastDate || st.lastDate < dateStr) st.lastDate = dateStr;
+  saveDailyState(st);
+  if (dateStr === getTodayDateStr()) {
+    dismissDailyChallengeToast(false);
+  }
+  return st.completedDates[dateStr];
+}
+
+async function syncDailyCompletionFromCloud(dateStr = getTodayDateStr()) {
+  const uid = (typeof fbUser !== 'undefined' && fbUser && fbUser.uid) ? fbUser.uid : '';
+  if (!uid || !(typeof fbDb !== 'undefined' && fbDb && typeof fbEnabled !== 'undefined' && fbEnabled)) {
+    return { synced: false, completed: dailyChallengeCompletedToday() };
+  }
+  const key = `${uid}:${dateStr}`;
+  if (_dailyCloudSyncedFor === key && dailyChallengeCompletedToday()) {
+    return { synced: true, completed: true };
+  }
+  if (_dailyCloudSyncPromise) return _dailyCloudSyncPromise;
+
+  _dailyCloudSyncPromise = (async () => {
+    try {
+      const doc = await fbDb.collection('daily_challenges').doc(dateStr).collection('scores').doc(uid).get();
+      _dailyCloudSyncedFor = key;
+      if (doc && doc.exists) {
+        const rec = applyCloudDailyRecord(dateStr, doc.data());
+        return { synced: true, completed: true, rec };
+      }
+      return { synced: true, completed: dailyChallengeCompletedToday() };
+    } catch (_) {
+      return { synced: false, completed: dailyChallengeCompletedToday() };
+    } finally {
+      _dailyCloudSyncPromise = null;
+    }
+  })();
+  return _dailyCloudSyncPromise;
+}
+window.syncDailyCompletionFromCloud = syncDailyCompletionFromCloud;
 
 function getDailyToastDismissKey() {
   return `robot_coder_daily_toast_dismissed_${getTodayDateStr()}`;
@@ -128,8 +186,16 @@ function maybeShowDailyChallengeToast(delayMs = 1200) {
   try {
     if (window.sessionStorage && window.sessionStorage.getItem(getDailyToastDismissKey()) === '1') return;
   } catch (_) {}
-  dailyToastTimer = setTimeout(() => {
+  dailyToastTimer = setTimeout(async () => {
     dailyToastTimer = null;
+    // نتحقق أولاً من Firestore حتى لا يظهر الإشعار للاعب أنجز تحدّي اليوم من جهاز آخر أو بعد إعادة التحميل
+    if (typeof fbUser !== 'undefined' && fbUser && fbUser.uid) {
+      await syncDailyCompletionFromCloud();
+    }
+    if (dailyChallengeCompletedToday()) {
+      dismissDailyChallengeToast(false);
+      return;
+    }
     showDailyChallengeToast();
   }, Math.max(0, Number(delayMs) || 0));
 }
@@ -242,18 +308,9 @@ function ensureDailyChallengeModal() {
   document.body.appendChild(div);
 }
 
-async function renderDailyChallengeModal() {
-  const today = getTodayDateStr();
-  const st = loadDailyState();
-  const rec = st.completedDates[today];
-  const dateEl = document.getElementById('daily-date-lbl');
-  if (dateEl) dateEl.textContent = today;
-  const body = document.getElementById('daily-modal-body');
-  if (!body) return;
-
-  const titleEl = document.getElementById('daily-modal-title');
-  if (titleEl) titleEl.textContent = t('daily_title');
-  body.innerHTML = `
+function buildDailyModalSummaryHtml(st, rec) {
+  return `
+    ${rec ? `<div class="px-3 py-2 rounded-2xl bg-emerald-50 border border-emerald-300 text-emerald-900 font-black text-center text-xs">${t('daily_completed_badge')}</div>` : ''}
     <div class="grid grid-cols-2 gap-2 text-center">
       <div class="p-3 rounded-2xl bg-orange-50 border border-orange-200">
         <div class="text-2xl font-black text-orange-600">🔥 ${st.streak || 0}</div>
@@ -264,13 +321,41 @@ async function renderDailyChallengeModal() {
         <div class="text-[10px] font-extrabold text-emerald-900">${rec ? `🧩 ${rec.blocks} • ⚡ ${rec.ops}` : t('daily_not_played')}</div>
       </div>
     </div>
-    <button type="button" onclick="startDailyChallenge()" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-black shadow transition">▶️ ${rec ? t('daily_replay_btn') : t('daily_play_btn')}</button>
+    <button type="button" onclick="startDailyChallenge()" class="w-full py-2.5 rounded-xl ${rec ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-indigo-600 hover:bg-indigo-700'} text-white text-sm font-black shadow transition">${rec ? `🔄 ${t('daily_improve_btn')}` : `▶️ ${t('daily_play_btn')}`}</button>
     <button type="button" onclick="shareDailyResult()" class="w-full py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-black transition">📋 ${t('daily_share_btn')}</button>
+  `;
+}
+
+async function renderDailyChallengeModal() {
+  const today = getTodayDateStr();
+  let st = loadDailyState();
+  let rec = st.completedDates && st.completedDates[today];
+  const dateEl = document.getElementById('daily-date-lbl');
+  if (dateEl) dateEl.textContent = today;
+  const body = document.getElementById('daily-modal-body');
+  if (!body) return;
+
+  const titleEl = document.getElementById('daily-modal-title');
+  if (titleEl) titleEl.textContent = t('daily_title');
+  body.innerHTML = `
+    <div id="daily-modal-summary">${buildDailyModalSummaryHtml(st, rec)}</div>
     <div id="daily-leaderboard" class="space-y-1.5 pt-2 border-t border-slate-100">
       <div class="text-[11px] font-black text-slate-600">🏆 ${t('daily_top_scores')}</div>
       <div class="text-[11px] text-slate-400 font-bold">${t('daily_loading')}</div>
     </div>
   `;
+
+  // مزامنة حالة إكمال اللاعب مباشرةً من Firestore (مصدر الحقيقة الوحيد للحسابات السحابية)
+  const curUid = (typeof fbUser !== 'undefined' && fbUser && fbUser.uid) ? fbUser.uid : '';
+  if (curUid) {
+    const syncRes = await syncDailyCompletionFromCloud(today);
+    if (syncRes && syncRes.completed) {
+      st = loadDailyState();
+      rec = st.completedDates && st.completedDates[today];
+      const sumEl = document.getElementById('daily-modal-summary');
+      if (sumEl) sumEl.innerHTML = buildDailyModalSummaryHtml(st, rec);
+    }
+  }
 
   const lb = document.getElementById('daily-leaderboard');
   if (typeof fbDb !== 'undefined' && fbDb && typeof fbEnabled !== 'undefined' && fbEnabled) {
@@ -281,11 +366,23 @@ async function renderDailyChallengeModal() {
       } else {
         const rows = [];
         let rank = 1;
+        let foundSelf = false;
         snap.forEach((doc) => {
           const d = doc.data();
+          if (curUid && doc.id === curUid) {
+            foundSelf = true;
+            applyCloudDailyRecord(today, d);
+          }
+          const isMe = Boolean(curUid && doc.id === curUid);
           const av = typeof buildAvatarImgHtml === 'function' ? buildAvatarImgHtml(d.avatar, d.name, 'w-5 h-5') : '';
-          rows.push(`<div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-slate-50 border border-slate-200"><div class="flex items-center gap-1.5 min-w-0"><span class="font-black text-indigo-700">#${rank++}</span>${av}<span class="font-extrabold truncate">${escapeHtml(d.name || 'Coder')}</span></div><span class="font-mono text-[10px] font-black text-slate-700 shrink-0">🧩${d.blocks} ⚡${d.ops}</span></div>`);
+          rows.push(`<div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl border ${isMe ? 'bg-emerald-50 border-emerald-300' : 'bg-slate-50 border-slate-200'}"><div class="flex items-center gap-1.5 min-w-0"><span class="font-black text-indigo-700">#${rank++}</span>${av}<span class="font-extrabold truncate">${escapeHtml(d.name || 'Coder')}</span></div><span class="font-mono text-[10px] font-black text-slate-700 shrink-0">🧩${d.blocks} ⚡${d.ops}</span></div>`);
         });
+        if (foundSelf) {
+          st = loadDailyState();
+          rec = st.completedDates && st.completedDates[today];
+          const sumEl = document.getElementById('daily-modal-summary');
+          if (sumEl) sumEl.innerHTML = buildDailyModalSummaryHtml(st, rec);
+        }
         lb.innerHTML = `<div class="text-[11px] font-black text-slate-600">🏆 ${t('daily_top_scores')}</div>${rows.join('')}`;
       }
     } catch (_) {

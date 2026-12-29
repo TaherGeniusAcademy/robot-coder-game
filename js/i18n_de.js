@@ -120,6 +120,7 @@ I18N_UI.de = Object.assign({}, I18N_UI.en, {
   studio_p_classic: 'Klassik', studio_p_claws: 'Klauen', studio_p_blaster: 'Blaster', studio_p_wings: 'Flügel', studio_p_shields: 'Schilde',
   studio_p_feet: 'Füße', studio_p_thrusters: 'Hover', studio_p_treads: 'Ketten', studio_p_wheels: 'Räder',
   daily_day_streak: 'Tage-Serie', daily_not_played: 'Noch nicht gespielt', daily_play_btn: 'Tages-Challenge spielen', daily_replay_btn: 'Nochmal spielen',
+  daily_completed_badge: '✅ Tages-Challenge abgeschlossen!', daily_improve_btn: 'Ergebnis verbessern (optional)',
   daily_share_btn: 'Ergebnis teilen (ohne Spoiler)', daily_top_scores: 'Globale Top-Scores', daily_loading: 'Laden...',
   daily_first_clear: 'Sei der Erste, der die heutige Challenge löst!', daily_offline_local: 'Offline — nur lokale Serie.', daily_offline_fb: 'Offline — Firebase für Bestenliste verbinden.', daily_copied: '✅ Tagesergebnis kopiert!',
   class_sub: 'Live-Klassenräume & Aufgabenpakete', class_tab_join: '🎒 Schüler', class_tab_teacher: '👩‍🏫 Lehrer', class_tab_dash: '📊 Dashboard',
