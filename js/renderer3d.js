@@ -891,6 +891,7 @@ function build3DRobot() {
   r3d.robotBlasterMesh = blasterGrp;
   if (typeof buildRobotIdleProps === 'function') buildRobotIdleProps(THREE, inner, g);
   r3d.rootGroup.add(g);
+  if (typeof ensureRobotFxPool === 'function') ensureRobotFxPool();
 }
 
 // --- خامات إجرائية مميزة للمصاعد ومنصة الهبوط وظل التلامس الأرضي (تعمل بدون إنترنت) ---
@@ -2455,14 +2456,19 @@ function start3DLoop() {
       r3d.robotRotY = dampVal(r3d.robotRotY, r3d.robotTargetRotY, rotLambda, dt);
       r3d.robotInner.rotation.y = r3d.robotRotY;
 
-      // حركات الخمول العشوائية الـ 14 (تُلغى فوراً لحظة بدء التشغيل!)
-      const canPlayIdle = !isEd && !isRunning && !r3d.jumpAnim.active && !robot.flying && r3d.cam.preset !== 'pov';
+      // انفجار الفشل أو حركات الظهور الـ 3 (emerge_ground / drop_sky / wind_assemble)
+      const fxRes = (typeof updateRobotFx === 'function')
+        ? updateRobotFx(dt, r3d.robotY)
+        : { active: false, oy: 0 };
+
+      // حركات الخمول العشوائية الـ 14 (تُلغى فوراً لحظة بدء التشغيل أو أثناء الانفجار/الظهور!)
+      const canPlayIdle = !fxRes.active && !isEd && !isRunning && !r3d.jumpAnim.active && !robot.flying && r3d.cam.preset !== 'pov';
       const idleOff = (typeof updateRobotIdleAnim === 'function')
         ? updateRobotIdleAnim(dt, robotY, canPlayIdle)
         : { ox: 0, oy: 0, oz: 0 };
-      robotY += idleOff.oy;
-      r3d._idleOffX = idleOff.ox;
-      r3d._idleOffZ = idleOff.oz;
+      robotY += fxRes.active ? (fxRes.oy || 0) : idleOff.oy;
+      r3d._idleOffX = fxRes.active ? 0 : idleOff.ox;
+      r3d._idleOffZ = fxRes.active ? 0 : idleOff.oz;
 
       if (r3d.robotAntennaTip) {
         r3d.robotAntennaTip.material.emissiveIntensity = 1.0 + Math.sin(r3d.clock * 6) * 0.5;
