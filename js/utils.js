@@ -263,6 +263,7 @@ function applyDisplayTheme(themeId, save = true) {
   if (typeof resize3DRenderer === 'function' && viewMode3D && typeof r3d !== 'undefined' && r3d.available) {
     resize3DRenderer();
   }
+  if (typeof renderAlgoModeViews === 'function') renderAlgoModeViews();
 }
 
 function renderThemeSwitcherUI() {

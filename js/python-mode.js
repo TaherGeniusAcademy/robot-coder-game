@@ -189,29 +189,39 @@ function parsePythonToBlocksSafe(srcText) {
 }
 
 function setWorkspaceInputMode(mode) {
-  const next = mode === 'python' ? 'python' : 'blocks';
-  if (next === 'blocks' && workspaceInputMode === 'python') {
+  const next = mode === 'python' ? 'python' : (mode === 'algo' ? 'algo' : 'blocks');
+  if (next !== 'python' && workspaceInputMode === 'python') {
     const ok = applyEditablePythonToBlocks();
     if (!ok) return;
   }
   workspaceInputMode = next;
   ensurePythonModePanel();
+  if (typeof ensureAlgoModePanel === 'function') ensureAlgoModePanel();
 
   const bBtn = document.getElementById('ws-mode-blocks-btn');
   const pBtn = document.getElementById('ws-mode-python-btn');
+  const aBtn = document.getElementById('ws-mode-algo-btn');
   const wsList = document.getElementById('workspace-list');
   const pyBox = document.getElementById('interactive-python-wrap');
+  const algoBox = document.getElementById('algo-mode-wrap');
 
-  if (bBtn) bBtn.className = next === 'blocks' ? 'px-2.5 py-1 rounded-lg text-[11px] font-black bg-indigo-600 text-white shadow-sm' : 'px-2.5 py-1 rounded-lg text-[11px] font-black text-slate-600 hover:text-slate-900';
-  if (pBtn) pBtn.className = next === 'python' ? 'px-2.5 py-1 rounded-lg text-[11px] font-black bg-emerald-600 text-white shadow-sm' : 'px-2.5 py-1 rounded-lg text-[11px] font-black text-slate-600 hover:text-slate-900';
-  if (wsList) wsList.classList.toggle('hidden', next === 'python');
+  const idleCls = 'px-2 py-1 rounded-md text-[10px] font-black text-slate-600 hover:text-slate-900 transition';
+  if (bBtn) bBtn.className = next === 'blocks' ? 'px-2 py-1 rounded-md text-[10px] font-black bg-indigo-600 text-white shadow-sm transition' : idleCls;
+  if (pBtn) pBtn.className = next === 'python' ? 'px-2 py-1 rounded-md text-[10px] font-black bg-emerald-600 text-white shadow-sm transition' : idleCls;
+  if (aBtn) aBtn.className = next === 'algo' ? 'px-2 py-1 rounded-md text-[10px] font-black bg-amber-500 text-white shadow-sm transition' : idleCls;
+
+  if (wsList) wsList.classList.toggle('hidden', next !== 'blocks');
   if (pyBox) pyBox.classList.toggle('hidden', next !== 'python');
+  if (algoBox) algoBox.classList.toggle('hidden', next !== 'algo');
 
   if (next === 'python') {
     const ta = document.getElementById('interactive-python-editor');
     if (ta) ta.value = buildFullEditablePython();
     const err = document.getElementById('interactive-python-err');
     if (err) err.classList.add('hidden');
+  } else if (next === 'algo') {
+    if (typeof renderAlgoModeViews === 'function') renderAlgoModeViews();
+    if (typeof resetAlgoFlowchartView === 'function') requestAnimationFrame(resetAlgoFlowchartView);
   } else if (typeof renderWorkspace === 'function') {
     renderWorkspace();
   }

@@ -577,6 +577,11 @@ const I18N_UI = {
     bonus_coop1_t: '🤖🤖 تعاون التوأم #1: افتح البوابة', bonus_coop1_d: 'برمج الروبوت A والروبوت B معاً! B يضغط الزر ليعبر A للعلم!',
     bonus_coop2_t: '🤖🤖 تعاون التوأم #2: سباق المرآة', bonus_coop2_d: 'روبوتان في ممرين متوازيين — نسّق الجواهر والزر وتوقيت الليزر!',
     py_sync_btn: '✅ مزامنة Python ← لبنات', py_synced_toast: '🐍 تم تحديث اللبنات من Python!', py_err_line: 'السطر', py_err_else: "'else:' بدون 'if' مطابق", py_err_unknown: 'أمر غير معروف', py_err_syntax: 'خطأ في الصياغة',
+    ws_mode_blocks_t: 'لبنات مرئية (Scratch)', ws_mode_python_t: 'وضع Python التفاعلي', ws_mode_algo_t: 'خوارزمية / مخطط انسيابي (AlgoBox)',
+    algo_sub_pseudo: '📝 خوارزمية', algo_sub_flow: '🔀 مخطط انسيابي',
+    algo_copy_btn: '📋 نسخ الخوارزمية', algo_export_svg: '🖨️ SVG', algo_export_png: '🖼️ PNG',
+    algo_pan_tip: '💡 اسحب للتحريك أو استخدم أزرار التكبير',
+    algo_copied_toast: '✅ تم نسخ الخوارزمية!', algo_svg_saved: '🖨️ تم تنزيل ملف SVG!', algo_png_saved: '🖼️ تم تنزيل صورة PNG!',
     daily_btn: 'التحدّي اليومي',
     daily_title: '🔥 التحدّي اليومي العالمي',
     comm_btn: 'المجتمع',
@@ -1237,6 +1242,11 @@ const I18N_UI = {
     bonus_coop1_t: '🤖🤖 Duo Co-op #1 : Ouvre la Porte', bonus_coop1_d: 'Programmez Bot A et Bot B ensemble ! B active le bouton pour A !',
     bonus_coop2_t: '🤖🤖 Duo Co-op #2 : Course Miroir', bonus_coop2_d: 'Deux robots en parallèle — coordonnez gemmes, bouton et laser !',
     py_sync_btn: '✅ Synchroniser Python → Blocs', py_synced_toast: '🐍 Python synchronisé !', py_err_line: 'Ligne', py_err_else: "'else:' sans 'if'", py_err_unknown: 'Commande inconnue', py_err_syntax: 'Erreur de syntaxe',
+    ws_mode_blocks_t: 'Blocs visuels (Scratch)', ws_mode_python_t: 'Mode Python interactif', ws_mode_algo_t: 'Algorithme / Organigramme (AlgoBox)',
+    algo_sub_pseudo: '📝 Algorithme', algo_sub_flow: '🔀 Organigramme',
+    algo_copy_btn: '📋 Copier', algo_export_svg: '🖨️ SVG', algo_export_png: '🖼️ PNG',
+    algo_pan_tip: '💡 Glisser pour déplacer ou zoomer',
+    algo_copied_toast: '✅ Algorithme copié !', algo_svg_saved: '🖨️ Fichier SVG exporté !', algo_png_saved: '🖼️ Image PNG exportée !',
     daily_btn: 'Défi du jour',
     daily_title: '🔥 Défi Mondial Quotidien',
     comm_btn: 'Communauté',
@@ -1897,6 +1907,11 @@ const I18N_UI = {
     bonus_coop1_t: '🤖🤖 Twin-Bot Co-op #1: Hold the Gate', bonus_coop1_d: 'Program Bot A (🔵) & Bot B (🟠) together! Bot B hits the switch while Bot A crosses to the goal!',
     bonus_coop2_t: '🤖🤖 Twin-Bot Co-op #2: Mirror Rush', bonus_coop2_d: 'Both bots race on parallel corridors — coordinate gems, switch, and laser gate timing!',
     py_sync_btn: '✅ Sync Python → Blocks', py_synced_toast: '🐍 Python synced!', py_err_line: 'Line', py_err_else: "'else:' without matching 'if'", py_err_unknown: 'Unknown command', py_err_syntax: 'Syntax error',
+    ws_mode_blocks_t: 'Visual Blocks (Scratch)', ws_mode_python_t: 'Interactive Python Mode', ws_mode_algo_t: 'Algorithm / Flowchart (AlgoBox)',
+    algo_sub_pseudo: '📝 Pseudocode', algo_sub_flow: '🔀 Flowchart',
+    algo_copy_btn: '📋 Copy', algo_export_svg: '🖨️ SVG', algo_export_png: '🖼️ PNG',
+    algo_pan_tip: '💡 Drag to pan or use zoom buttons',
+    algo_copied_toast: '✅ Algorithm copied!', algo_svg_saved: '🖨️ SVG flowchart exported!', algo_png_saved: '🖼️ PNG flowchart exported!',
     daily_btn: 'Daily Challenge',
     daily_title: '🔥 Global Daily Challenge',
     comm_btn: 'Community',
@@ -2620,5 +2635,6 @@ function setLanguage(lang) {
   if (typeof refreshRobotStudioTranslations === 'function') refreshRobotStudioTranslations();
   if (typeof refreshSwUpdateBannerTranslations === 'function') refreshSwUpdateBannerTranslations();
   if (typeof refreshDailyToastTranslations === 'function') refreshDailyToastTranslations();
+  if (typeof refreshAlgoModeTranslations === 'function') refreshAlgoModeTranslations();
   playSound('click');
 }

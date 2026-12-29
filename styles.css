@@ -916,3 +916,84 @@ body.auth-gate-active #welcome-screen {
   display: block !important;
   min-height: 100dvh;
 }
+
+/* ================================================================
+ * وضع الخوارزمية والمخطط الانسيابي (AlgoBox / LARP & ISO Flowchart)
+ * متوافق مع الثيمات الستة (light, dark, cyber, nature, sunset, ocean)
+ * ================================================================ */
+.algo-mode-shell {
+  background-color: #ffffff;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+.algo-subtab-bar {
+  background-color: #f1f5f9;
+  border: 1px solid #e2e8f0;
+}
+.algo-action-btn {
+  background-color: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  color: #1e293b;
+}
+.algo-action-btn:hover {
+  background-color: #e2e8f0;
+}
+.algo-pseudo-box {
+  background-color: #0f172a;
+  border-color: #334155;
+  color: #e2e8f0;
+}
+.algo-hdr  { color: #c084fc; font-weight: 900; }
+.algo-name { color: #fde68a; font-weight: 800; }
+.algo-kw   { color: #38bdf8; font-weight: 900; }
+.algo-proc { color: #f472b6; font-weight: 900; }
+.algo-fn   { color: #6ee7b7; font-weight: 700; }
+.algo-call { color: #f9a8d4; font-weight: 800; }
+.algo-cmt  { color: #94a3b8; font-style: italic; }
+
+.algo-line-active {
+  background: linear-gradient(90deg, rgba(245, 158, 11, 0.35), rgba(251, 191, 36, 0.16)) !important;
+  outline: 1.5px solid #fbbf24;
+  color: #fffbeb !important;
+  box-shadow: 0 0 12px rgba(245, 158, 11, 0.35);
+}
+.algo-fc-viewport {
+  background-color: #f8fafc;
+  border-color: #cbd5e1;
+}
+.algo-fc-node rect,
+.algo-fc-node polygon {
+  transition: stroke 0.15s ease, filter 0.15s ease;
+}
+.algo-fc-node.algo-fc-active rect,
+.algo-fc-node.algo-fc-active polygon {
+  stroke: #f59e0b !important;
+  stroke-width: 3.6 !important;
+  filter: drop-shadow(0 0 8px rgba(245, 158, 11, 0.9));
+}
+
+html[data-theme="dark"] .algo-mode-shell { background-color: #0f172a; border-color: #334155; color: #f1f5f9; }
+html[data-theme="dark"] .algo-subtab-bar,
+html[data-theme="dark"] .algo-action-btn { background-color: #1e293b; border-color: #475569; color: #e2e8f0; }
+html[data-theme="dark"] .algo-fc-viewport { background-color: #0b1120; border-color: #334155; }
+
+html[data-theme="cyber"] .algo-mode-shell { background-color: #050b18; border-color: #22d3ee; color: #ecfeff; }
+html[data-theme="cyber"] .algo-subtab-bar,
+html[data-theme="cyber"] .algo-action-btn { background-color: #083344; border-color: #06b6d4; color: #a5f3fc; }
+html[data-theme="cyber"] .algo-pseudo-box { background-color: #020617; border-color: #0891b2; }
+html[data-theme="cyber"] .algo-fc-viewport { background-color: #030712; border-color: #0891b2; }
+
+html[data-theme="nature"] .algo-mode-shell { background-color: #f0fdf4; border-color: #86efac; color: #064e3b; }
+html[data-theme="nature"] .algo-subtab-bar,
+html[data-theme="nature"] .algo-action-btn { background-color: #dcfce7; border-color: #4ade80; color: #065f46; }
+html[data-theme="nature"] .algo-fc-viewport { background-color: #ecfdf5; border-color: #6ee7b7; }
+
+html[data-theme="sunset"] .algo-mode-shell { background-color: #fff7ed; border-color: #fdba74; color: #7c2d12; }
+html[data-theme="sunset"] .algo-subtab-bar,
+html[data-theme="sunset"] .algo-action-btn { background-color: #ffedd5; border-color: #fb923c; color: #9a3412; }
+html[data-theme="sunset"] .algo-fc-viewport { background-color: #fff7ed; border-color: #fdba74; }
+
+html[data-theme="ocean"] .algo-mode-shell { background-color: #f0f9ff; border-color: #7dd3fc; color: #0c4a6e; }
+html[data-theme="ocean"] .algo-subtab-bar,
+html[data-theme="ocean"] .algo-action-btn { background-color: #e0f2fe; border-color: #38bdf8; color: #0369a1; }
+html[data-theme="ocean"] .algo-fc-viewport { background-color: #f0f9ff; border-color: #7dd3fc; }

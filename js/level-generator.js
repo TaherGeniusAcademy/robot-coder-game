@@ -954,13 +954,22 @@
         const pyErr = document.getElementById('interactive-python-err');
         if (pyErr) pyErr.classList.add('hidden');
         const wsMode = typeof workspaceInputMode !== 'undefined' ? workspaceInputMode : globalScope.workspaceInputMode;
-        if (wsMode === 'python') {
+        if (wsMode === 'python' || wsMode === 'algo') {
           if (typeof workspaceInputMode !== 'undefined') workspaceInputMode = 'blocks';
           else globalScope.workspaceInputMode = 'blocks';
           const wsList = document.getElementById('workspace-list');
           const pyBox = document.getElementById('interactive-python-wrap');
+          const algoBox = document.getElementById('algo-mode-wrap');
           if (wsList) wsList.classList.remove('hidden');
           if (pyBox) pyBox.classList.add('hidden');
+          if (algoBox) algoBox.classList.add('hidden');
+          const bBtn = document.getElementById('ws-mode-blocks-btn');
+          const pBtn = document.getElementById('ws-mode-python-btn');
+          const aBtn = document.getElementById('ws-mode-algo-btn');
+          const idleCls = 'px-2 py-1 rounded-md text-[10px] font-black text-slate-600 hover:text-slate-900 transition';
+          if (bBtn) bBtn.className = 'px-2 py-1 rounded-md text-[10px] font-black bg-indigo-600 text-white shadow-sm transition';
+          if (pBtn) pBtn.className = idleCls;
+          if (aBtn) aBtn.className = idleCls;
         }
       }
       if (typeof globalScope.renderWorkspace === 'function') globalScope.renderWorkspace();

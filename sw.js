@@ -1,4 +1,4 @@
-const CACHE_NAME = 'robot-coder-v59';
+const CACHE_NAME = 'robot-coder-v60';
 const APP_ASSETS = [
   './',
   './index.html',
@@ -16,6 +16,7 @@ const APP_ASSETS = [
   './js/community-hub.js',
   './js/ghost-replay.js',
   './js/python-mode.js',
+  './js/algo-mode.js',
   './js/classroom-mode.js',
   './js/bonus-coop.js',
   './js/game-juice.js',
