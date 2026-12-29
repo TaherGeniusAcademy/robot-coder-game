@@ -186,6 +186,10 @@ function getActiveTheme() {
 }
 
 function getRobotCosmeticColorHex() {
+  if (typeof getCustomRobotHexColor === 'function') {
+    const customHex = getCustomRobotHexColor(null);
+    if (customHex !== null && customHex !== undefined) return customHex;
+  }
   const cid = (typeof equippedCosmetics !== 'undefined' && equippedCosmetics && equippedCosmetics.color) || 'indigo';
   if (typeof SHOP_CATALOG !== 'undefined' && Array.isArray(SHOP_CATALOG.colors)) {
     const found = SHOP_CATALOG.colors.find((c) => c.id === cid);
@@ -2512,6 +2516,10 @@ function start3DLoop() {
     if (r3d.skyParticles) {
       r3d.skyParticles.rotation.y += dt * 0.04;
     }
+
+    // تحديث روبوت الشبح الشفاف وكاميرا النصر السينمائية
+    if (typeof updateGhost3D === 'function') updateGhost3D(dt);
+    if (typeof updateVictoryOrbit3D === 'function') updateVictoryOrbit3D(dt);
 
     // حساب موقع واتجاه عين الروبوت (Robot First-Person Camera)
     const fx = Math.cos(r3d.robotRotY);
