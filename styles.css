@@ -894,3 +894,25 @@ html[data-theme="ocean"] .tour-offer-banner { background: #f0f9ff; color: #0c4a6
 html[data-theme="ocean"] .tour-desc { color: #0369a1; }
 html[data-theme="ocean"] .tour-dot.active { background: #0284c7; }
 html[data-theme="ocean"] .tour-btn-pri { background: #0284c7; border-color: #0369a1; }
+
+/* بوابة الدخول المستقلة: تخفي واجهة اللعب بصرياً دون حذفها (يحافظ على SEO ومنع أي وميض عند التحميل) */
+body.auth-gate-active {
+  overflow: hidden !important;
+  padding-bottom: 0 !important;
+}
+body.auth-gate-active > header,
+body.auth-gate-active > main,
+body.auth-gate-active > footer,
+body.auth-gate-active > section,
+body.auth-gate-active > #guest-warning-banner,
+body.auth-gate-active > #floating-board-shell,
+body.auth-gate-active > #tour-offer-banner,
+body.auth-gate-active > #exec-fullscreen-overlay,
+body.auth-gate-active > #game-menu-drawer,
+body.auth-gate-active > #game-menu-backdrop {
+  display: none !important;
+}
+body.auth-gate-active #welcome-screen {
+  display: block !important;
+  min-height: 100dvh;
+}
