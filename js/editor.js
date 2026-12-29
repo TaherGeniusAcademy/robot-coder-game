@@ -22,6 +22,8 @@ function setMode(mode) {
   if (mode === 'editor') {
     document.getElementById('level-bar').classList.add('hidden');
     document.getElementById('editor-bar').classList.remove('hidden');
+    const playBar = document.getElementById('play-controls-bar');
+    if (playBar) playBar.classList.add('hidden');
     document.getElementById('btn-mode-editor').className = 'px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg text-[11px] sm:text-sm font-bold transition bg-white text-purple-700 shadow-sm';
     document.getElementById('btn-mode-play').className = 'px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg text-[11px] sm:text-sm font-bold transition text-slate-600';
     hideFeedback();
@@ -31,6 +33,8 @@ function setMode(mode) {
   } else {
     document.getElementById('editor-bar').classList.add('hidden');
     document.getElementById('level-bar').classList.remove('hidden');
+    const playBar = document.getElementById('play-controls-bar');
+    if (playBar) playBar.classList.remove('hidden');
     document.getElementById('btn-mode-play').className = 'px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg text-[11px] sm:text-sm font-bold transition bg-white text-indigo-700 shadow-sm';
     document.getElementById('btn-mode-editor').className = 'px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg text-[11px] sm:text-sm font-bold transition text-slate-600';
     if (isCustomLevelActive) resetBoardState();
@@ -724,6 +728,8 @@ function playCustomLevel(customObj = null) {
   else if (typeof usedSolutionViewer !== 'undefined') usedSolutionViewer = false;
   document.getElementById('editor-bar').classList.add('hidden');
   document.getElementById('level-bar').classList.remove('hidden');
+  const playBar = document.getElementById('play-controls-bar');
+  if (playBar) playBar.classList.remove('hidden');
   document.getElementById('custom-level-indicator').classList.remove('hidden');
   document.getElementById('custom-level-indicator').classList.add('flex');
   document.getElementById('btn-mode-play').className = 'px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg text-[11px] sm:text-sm font-bold transition bg-white text-indigo-700 shadow-sm';
