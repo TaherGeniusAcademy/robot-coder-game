@@ -543,6 +543,7 @@ function snapshotCurrentPlayerData() {
     collectedBoardCoinsMap: JSON.parse(JSON.stringify(collectedBoardCoinsMap || {})),
     ownedItems: Array.isArray(ownedItems) ? [...ownedItems] : ['model:classic','model:cube','model:round','model:rover','color:indigo','acc:none','acc:antenna','style:auto'],
     equippedCosmetics: { ...(equippedCosmetics || { model: 'classic', color: 'indigo', accessory: 'none', style: 'auto' }) },
+    customRobot: typeof customRobotConfig !== 'undefined' ? { ...customRobotConfig } : null,
     lastLevelIndex: isCustomLevelActive ? (Number(lastSavedLevelIndex) || 0) : Math.max(0, Math.min(LEVELS.length - 1, Number(currentLevelIndex) || 0)),
     unlockAllBlocks: !!unlockAllBlocks,
     lastSavedAt: new Date().toISOString(),
@@ -567,6 +568,9 @@ function applyPlayerDataToGlobals(data) {
   equippedCosmetics = (src.equippedCosmetics && typeof src.equippedCosmetics === 'object')
     ? { model: 'classic', color: 'indigo', accessory: 'none', style: 'auto', ...src.equippedCosmetics }
     : { model: 'classic', color: 'indigo', accessory: 'none', style: 'auto' };
+  if (src.customRobot && typeof customRobotConfig !== 'undefined' && typeof normalizeCustomRobot === 'function') {
+    customRobotConfig = normalizeCustomRobot(src.customRobot);
+  }
   lastSavedLevelIndex = Math.max(0, Math.min(LEVELS.length - 1, Number(src.lastLevelIndex) || 0));
   unlockAllBlocks = src.unlockAllBlocks !== undefined ? !!src.unlockAllBlocks : true;
   lastAutoSaveTime = src.lastSavedAt || null;
