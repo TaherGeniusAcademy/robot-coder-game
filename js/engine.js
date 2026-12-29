@@ -218,6 +218,7 @@ function resetBoardState() {
   if (bubble) bubble.classList.add('hidden');
   hideFeedback();
   if (typeof r3d !== 'undefined') r3d.robotHasSnap = false;
+  if (typeof applyCustomRobotTo2D === 'function') applyCustomRobotTo2D();
   renderGrid();
   updateStatusHUD();
   highlightExecutingBlock(null);
