@@ -738,6 +738,7 @@ function closeWelcomeScreen() {
   document.body.style.overflow = '';
   const screen = document.getElementById('welcome-screen');
   if (screen) screen.classList.add('hidden');
+  if (typeof maybeShowDailyChallengeToast === 'function') maybeShowDailyChallengeToast(1200);
   try {
     if (typeof setSessionCookie === 'function') {
       setSessionCookie(WELCOME_SHOWN_SESSION_KEY, '1');
