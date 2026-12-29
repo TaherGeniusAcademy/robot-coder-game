@@ -12,7 +12,8 @@ function loadLevel(index, options = {}) {
   currentLevelIndex = Math.max(0, Math.min(index, LEVELS.length - 1));
   lastSavedLevelIndex = currentLevelIndex;
   isCustomLevelActive = false;
-  if (typeof usedSolutionViewer !== 'undefined') usedSolutionViewer = false;
+  if (typeof resetSolutionViewedState === 'function') resetSolutionViewedState();
+  else if (typeof usedSolutionViewer !== 'undefined') usedSolutionViewer = false;
   activeLevelData = LEVELS[currentLevelIndex];
   if (activeLevelData && activeLevelData.solutionAssisted) activeLevelData.solutionAssisted = false;
 
@@ -810,8 +811,8 @@ function tryCollectBoardCoin(r, c) {
   playSound('coin');
   if (typeof trigger3DEffect === 'function') trigger3DEffect('coin', r, c);
   const isAssistedCoin = Boolean(
-    (typeof usedSolutionViewer !== 'undefined' && usedSolutionViewer) ||
-    (activeLevelData && activeLevelData.solutionAssisted)
+    (typeof solutionViewedForLevel !== 'undefined' && solutionViewedForLevel && typeof isCurrentProgramInViewedSolutions === 'function' && isCurrentProgramInViewedSolutions()) ||
+    (typeof usedSolutionViewer !== 'undefined' && usedSolutionViewer && !(typeof solutionViewedForLevel !== 'undefined' && solutionViewedForLevel))
   );
   if (!isCustomLevelActive && !isAssistedCoin && activeLevelData) {
     if (!collectedBoardCoinsMap || typeof collectedBoardCoinsMap !== 'object') collectedBoardCoinsMap = {};
