@@ -148,6 +148,7 @@
     win_stat_detail: '实际操作：<span class="font-black text-slate-800">{steps}</span> 移动/转向 + <span class="font-black text-amber-700">{checks}</span> 条件检测 = <span class="font-black text-indigo-700">{ops}</span> 次',
     win_stat_rule: '双重挑战（3星）：最短代码（≤ {par} 块）<strong>或</strong>最快执行（≤ {opt} 次）',
     win_autosaved: '💾 已自动保存{who} — 也可在顶部导出 .TBOT 备份。',
+    win_assisted_notice: 'ℹ️ 当前为演示解答（仅限学习观看）— 不会奖励星星、金币或成就。',
 
     map_title: '🗺️ 十三大世界地图（90关）',
     map_sub: '所有关卡均已解锁可自由挑战 — 收集 270 颗星星！',
@@ -791,6 +792,7 @@
     win_stat_detail: '内訳：<span class="font-black text-slate-800">{steps}</span> 移動/回転 + <span class="font-black text-amber-700">{checks}</span> 判定 = <span class="font-black text-indigo-700">{ops}</span> 回',
     win_stat_rule: 'ダブル挑戦（星3）：最短コード（≤ {par}）<strong>または</strong>最速実行（≤ {opt}）',
     win_autosaved: '💾 自動保存されました{who} — .TBOT でバックアップも可能です。',
+    win_assisted_notice: 'ℹ️ 解答表示モード（学習専用）— スター・コイン・実績は付与されません。',
 
     map_title: '🗺️ 10のワールドマップ（全90ステージ）',
     map_sub: '全ステージ挑戦可能 — 270個の星を集めよう！',
@@ -1433,6 +1435,7 @@
     win_stat_detail: 'Gerçek işlem: <span class="font-black text-slate-800">{steps}</span> hareket/dönüş + <span class="font-black text-amber-700">{checks}</span> kontrol = <span class="font-black text-indigo-700">{ops}</span> işlem',
     win_stat_rule: 'Çifte meydan okuma (3 yıldız): en kısa kod (≤ {par} blok) <strong>VEYA</strong> en hızlı çalışma (≤ {opt} işlem)',
     win_autosaved: '💾 Otomatik kaydedildi{who} — .TBOT dosyası da indirebilirsin.',
+    win_assisted_notice: 'ℹ️ Gösterilen çözüm çalıştırıldı (yalnızca öğrenme amaçlı) — yıldız, jeton veya başarı verilmedi.',
 
     map_title: '🗺️ On Üç Dünya Haritası (90 Bölüm)',
     map_sub: 'Tüm bölümler açık — 270 yıldızı topla!',
