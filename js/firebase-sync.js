@@ -104,6 +104,8 @@ function initFirebaseSync() {
       const nextUid = user ? user.uid : null;
       fbUser = user || null;
       if (fbUser) {
+        if (typeof isTempGuestSession !== 'undefined') isTempGuestSession = false;
+        if (typeof updateGuestWarningBanner === 'function') updateGuestWarningBanner();
         // تثبيت جلسة Cookie فوراً لتفادي ظهور نافذة الدخول/الحساب عند تحديث الصفحة
         if (typeof setSessionCookie === 'function') {
           setSessionCookie('rc_active_session', 'cloud');
