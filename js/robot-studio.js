@@ -196,11 +196,22 @@ function getCustomRobotDataUrl(cfg = customRobotConfig) {
 
 function openRobotStudioModal() {
   ensureRobotStudioModal();
+  refreshRobotStudioTranslations();
   studioDraftConfig = normalizeCustomRobot(customRobotConfig);
   renderRobotStudioUI();
   const modal = document.getElementById('robot-studio-modal');
   if (modal) modal.classList.remove('hidden');
   playSound('click');
+}
+
+function refreshRobotStudioTranslations() {
+  const m = document.getElementById('robot-studio-modal');
+  if (!m) return;
+  [['studio-lbl-title','studio_title'],['studio-lbl-sub','studio_sub'],['studio-lbl-use','studio_use_ingame'],['studio-btn-rand','studio_random'],['studio-btn-reset','studio_reset'],['studio-btn-save','studio_save']].forEach(([id,k]) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = t(k);
+  });
+  if (!m.classList.contains('hidden')) renderRobotStudioUI();
 }
 
 function closeRobotStudioModal() {
@@ -217,8 +228,8 @@ function ensureRobotStudioModal() {
     <div class="bg-white rounded-3xl max-w-3xl w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden border border-slate-200">
       <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between gap-2 bg-gradient-to-l from-indigo-50 to-purple-50 shrink-0">
         <div>
-          <h3 class="text-base sm:text-lg font-black text-slate-900" data-i18n="studio_title">🎨 استوديو الروبوت والأفاتار</h3>
-          <p class="text-[11px] font-bold text-slate-500" data-i18n="studio_sub">صمّم روبوتك المخصّص واستخدمه كصورة حساب وداخل اللعبة!</p>
+          <h3 id="studio-lbl-title" class="text-base sm:text-lg font-black text-slate-900" data-i18n="studio_title">${t('studio_title')}</h3>
+          <p id="studio-lbl-sub" class="text-[11px] font-bold text-slate-500" data-i18n="studio_sub">${t('studio_sub')}</p>
         </div>
         <button type="button" onclick="closeRobotStudioModal()" class="w-9 h-9 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 font-black text-slate-700">✕</button>
       </div>
@@ -226,14 +237,14 @@ function ensureRobotStudioModal() {
         <div class="md:col-span-5 flex flex-col items-center gap-3">
           <div id="studio-preview-stage" class="w-48 h-48 sm:w-56 sm:h-56 rounded-3xl bg-slate-900 border-4 border-indigo-200 shadow-xl flex items-center justify-center p-2"></div>
           <label class="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-indigo-50 border border-indigo-200 text-xs font-extrabold text-indigo-900 cursor-pointer">
-            <span data-i18n="studio_use_ingame">🤖 استخدام روبوتي داخل اللعبة (3D/2D)</span>
+            <span id="studio-lbl-use" data-i18n="studio_use_ingame">${t('studio_use_ingame')}</span>
             <input id="studio-use-ingame-chk" type="checkbox" class="w-4 h-4 accent-indigo-600" onchange="studioDraftConfig.enabledInGame = this.checked; studioDraftConfig.useInGame = this.checked;" />
           </label>
           <div class="grid grid-cols-2 gap-2 w-full">
-            <button type="button" onclick="randomizeRobotStudio()" class="py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-xs font-black transition" data-i18n="studio_random">🎲 عشوائي</button>
-            <button type="button" onclick="resetRobotStudio()" class="py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-xs font-black transition" data-i18n="studio_reset">🔄 افتراضي</button>
+            <button id="studio-btn-rand" type="button" onclick="randomizeRobotStudio()" class="py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-xs font-black transition" data-i18n="studio_random">${t('studio_random')}</button>
+            <button id="studio-btn-reset" type="button" onclick="resetRobotStudio()" class="py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-xs font-black transition" data-i18n="studio_reset">${t('studio_reset')}</button>
           </div>
-          <button type="button" onclick="saveRobotStudio()" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-black shadow transition" data-i18n="studio_save">💾 حفظ واستخدام كصورة حساب</button>
+          <button id="studio-btn-save" type="button" onclick="saveRobotStudio()" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-black shadow transition" data-i18n="studio_save">${t('studio_save')}</button>
         </div>
         <div id="studio-controls" class="md:col-span-7 space-y-3 text-xs"></div>
       </div>
@@ -287,20 +298,24 @@ function renderRobotStudioUI() {
 
   const ctrl = document.getElementById('studio-controls');
   if (!ctrl) return;
-  const catTitles = { head: 'Head', eyes: 'Eyes', body: 'Torso', antenna: 'Antenna', arms: 'Arms', legs: 'Legs' };
+  const catTitles = {
+    head: t('studio_cat_head'), eyes: t('studio_cat_eyes'), body: t('studio_cat_body'),
+    antenna: t('studio_cat_antenna'), arms: t('studio_cat_arms'), legs: t('studio_cat_legs'),
+  };
   const partsHtml = Object.entries(STUDIO_PARTS).map(([cat, list]) => {
     const btns = list.map((it) => {
       const act = studioDraftConfig[cat] === it.id;
-      return `<button type="button" onclick="setStudioPart('${cat}','${it.id}')" class="px-2 py-1.5 rounded-xl border text-[11px] font-extrabold transition ${act ? 'bg-indigo-600 text-white border-indigo-700 shadow-sm' : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'}">${it.label}</button>`;
+      const pLbl = t(`studio_p_${it.id}`);
+      return `<button type="button" onclick="setStudioPart('${cat}','${it.id}')" class="px-2 py-1.5 rounded-xl border text-[11px] font-extrabold transition ${act ? 'bg-indigo-600 text-white border-indigo-700 shadow-sm' : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'}">${pLbl !== `studio_p_${it.id}` ? pLbl : it.label}</button>`;
     }).join('');
     return `<div class="space-y-1"><div class="text-[11px] font-black text-slate-600">${catTitles[cat]}</div><div class="grid grid-cols-3 sm:grid-cols-6 gap-1">${btns}</div></div>`;
   }).join('');
 
   const colorRows = [
-    ['primary', 'Primary'],
-    ['secondary', 'Secondary'],
-    ['accent', 'Glow / Eyes'],
-    ['bgAura', 'Aura BG'],
+    ['primary', t('studio_col_primary')],
+    ['secondary', t('studio_col_secondary')],
+    ['accent', t('studio_col_accent')],
+    ['bgAura', t('studio_col_bg')],
   ].map(([key, lbl]) => {
     const swatches = STUDIO_SWATCHES.map((hex) => `<button type="button" onclick="setStudioColor('${key}','${hex}')" class="w-6 h-6 rounded-full border-2 ${studioDraftConfig[key] === hex ? 'border-slate-900 scale-110' : 'border-white shadow-sm'}" style="background:${hex}" aria-label="${hex}"></button>`).join('');
     return `<div class="flex items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5">
