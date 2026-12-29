@@ -108,19 +108,90 @@ function setupKeyboardShortcuts() {
   });
 }
 
+let pendingSwRegistration = null;
+let userRequestedSwUpdate = false;
+let swUpdateDismissedThisSession = false;
+
+function getSwText(key, fallback) {
+  return (typeof t === 'function' ? t(key) : '') || fallback;
+}
+
+function showSwUpdateBanner(reg) {
+  if (swUpdateDismissedThisSession || typeof document === 'undefined') return;
+  if (reg) pendingSwRegistration = reg;
+  let banner = document.getElementById('sw-update-banner');
+  if (!banner) {
+    banner = document.createElement('div');
+    banner.id = 'sw-update-banner';
+    banner.className = 'fixed bottom-4 left-1/2 -translate-x-1/2 z-[90] w-[calc(100%-24px)] max-w-md rounded-2xl bg-slate-900/95 text-white border border-indigo-400/60 shadow-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2.5 backdrop-blur-md';
+    banner.innerHTML = `
+      <span id="sw-update-msg" class="text-xs sm:text-sm font-extrabold leading-snug"></span>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="sw-update-now-btn" type="button" class="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black transition shadow-sm"></button>
+        <button id="sw-update-later-btn" type="button" class="px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-extrabold border border-white/20 transition"></button>
+      </div>
+    `;
+    document.body.appendChild(banner);
+    document.getElementById('sw-update-now-btn').onclick = applySwUpdateNow;
+    document.getElementById('sw-update-later-btn').onclick = dismissSwUpdateBanner;
+  }
+  refreshSwUpdateBannerTranslations();
+  banner.classList.remove('hidden');
+}
+
+function refreshSwUpdateBannerTranslations() {
+  if (typeof document === 'undefined') return;
+  const msg = document.getElementById('sw-update-msg');
+  if (msg) msg.textContent = getSwText('sw_update_msg', '🚀 A new game update is available');
+  const nowBtn = document.getElementById('sw-update-now-btn');
+  if (nowBtn) nowBtn.textContent = getSwText('sw_update_now', 'Update Now');
+  const laterBtn = document.getElementById('sw-update-later-btn');
+  if (laterBtn) laterBtn.textContent = getSwText('sw_update_later', 'Later');
+}
+
+function dismissSwUpdateBanner() {
+  swUpdateDismissedThisSession = true;
+  const banner = document.getElementById('sw-update-banner');
+  if (banner) banner.classList.add('hidden');
+}
+
+function applySwUpdateNow() {
+  userRequestedSwUpdate = true;
+  try { if (typeof flushAutoSave === 'function') flushAutoSave(); } catch (_) {}
+  const waiting = pendingSwRegistration && pendingSwRegistration.waiting;
+  if (waiting) {
+    try { waiting.postMessage({ type: 'SKIP_WAITING' }); } catch (_) { window.location.reload(); }
+  } else {
+    window.location.reload();
+  }
+}
+
 function registerServiceWorker() {
   try {
     if ('serviceWorker' in navigator && (location.protocol === 'http:' || location.protocol === 'https:')) {
-      const hadController = !!navigator.serviceWorker.controller;
       let swRefreshing = false;
       navigator.serviceWorker.addEventListener('controllerchange', () => {
-        if (!hadController || swRefreshing) return;
+        // ممنوع إعادة تحميل الصفحة تلقائياً أثناء اللعب — فقط بعد ضغط اللاعب على «تحديث الآن»!
+        if (!userRequestedSwUpdate || swRefreshing) return;
         swRefreshing = true;
         window.location.reload();
       });
       navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
         .then((reg) => {
-          if (reg && typeof reg.update === 'function') reg.update().catch(() => {});
+          if (!reg) return;
+          if (reg.waiting && navigator.serviceWorker.controller) {
+            showSwUpdateBanner(reg);
+          }
+          reg.addEventListener('updatefound', () => {
+            const installing = reg.installing;
+            if (!installing) return;
+            installing.addEventListener('statechange', () => {
+              if (installing.state === 'installed' && navigator.serviceWorker.controller) {
+                showSwUpdateBanner(reg);
+              }
+            });
+          });
+          if (typeof reg.update === 'function') reg.update().catch(() => {});
         })
         .catch(() => {});
     }
