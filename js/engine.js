@@ -12,6 +12,7 @@ function loadLevel(index, options = {}) {
   currentLevelIndex = Math.max(0, Math.min(index, LEVELS.length - 1));
   lastSavedLevelIndex = currentLevelIndex;
   isCustomLevelActive = false;
+  if (typeof cancelRobotExplosionRespawn === 'function') cancelRobotExplosionRespawn();
   if (typeof resetSolutionViewedState === 'function') resetSolutionViewedState();
   else if (typeof usedSolutionViewer !== 'undefined') usedSolutionViewer = false;
   activeLevelData = LEVELS[currentLevelIndex];
@@ -1323,6 +1324,7 @@ function stopExecution() {
 function stopAndReset() {
   stopExecution();
   resetBoardState();
+  if (typeof triggerRandomRobotRespawn === 'function') triggerRandomRobotRespawn();
   playSound('click');
 }
 
@@ -1331,6 +1333,7 @@ async function runProgram() {
     stopExecution();
     return;
   }
+  if (typeof cancelRobotExplosionRespawn === 'function') cancelRobotExplosionRespawn();
   if (typeof workspaceInputMode !== 'undefined' && workspaceInputMode === 'python' && typeof applyEditablePythonToBlocks === 'function') {
     if (!applyEditablePythonToBlocks()) return;
   }
@@ -1365,6 +1368,7 @@ async function runProgram() {
 
       if (res.status === 'error') {
         if (typeof triggerVisualDebugPulse === 'function') triggerVisualDebugPulse(robot.r, robot.c, res.message);
+        if (typeof triggerRobotExplosion === 'function') triggerRobotExplosion();
         showFeedback(res.message, 'error');
         playSound('error');
         stopExecution();
@@ -1410,6 +1414,7 @@ function stepProgram() {
     return;
   }
 
+  if (typeof cancelRobotExplosionRespawn === 'function') cancelRobotExplosionRespawn();
   if (!stepGenerator) {
     resetBoardState();
     stepGenerator = buildExecutionGenerator(mainBlocks);
@@ -1436,6 +1441,7 @@ function stepProgram() {
   try {
     const res = executeSingleBlock(item.block);
     if (res.status === 'error') {
+      if (typeof triggerRobotExplosion === 'function') triggerRobotExplosion();
       showFeedback(res.message, 'error');
       playSound('error');
       stepGenerator = null;
