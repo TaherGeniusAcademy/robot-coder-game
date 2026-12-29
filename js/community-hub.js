@@ -5,6 +5,10 @@
  *****************************************************************/
 const COMMUNITY_LOCAL_LIKES_KEY = 'robot_coder_v46_comm_likes';
 const COMMUNITY_ROBOT_LIKES_KEY = 'robot_coder_v61_comm_robot_likes';
+const MAX_COMMUNITY_LEVELS_PER_USER = 10;
+const MAX_COMMUNITY_ROBOTS_PER_USER = 10;
+let myPublishedLevelsCount = null;
+let myPublishedRobotsCount = null;
 let communityHubSection = 'levels'; // 'levels' | 'robots'
 let communityFilter = 'newest'; // 'newest' | 'liked' | 'hard'
 let communityRobotsFilter = 'newest'; // 'newest' | 'liked'
@@ -69,13 +73,26 @@ async function publishEditorLevelToCommunity() {
   }
 
   const authorName = studentName || (typeof fbUser !== 'undefined' && fbUser && fbUser.displayName) || activeUsername || 'Coder';
+  const curUid = (typeof fbUser !== 'undefined' && fbUser && fbUser.uid) ? fbUser.uid : '';
+  if (curUid) {
+    try {
+      const existingCount = await fetchUserPublishedCount('community_levels', curUid);
+      myPublishedLevelsCount = existingCount;
+      updateCommunityQuotaBadgesUI();
+      if (existingCount >= MAX_COMMUNITY_LEVELS_PER_USER) {
+        showToast(t('comm_limit_levels'), 3800);
+        playSound('error');
+        return;
+      }
+    } catch (_) {}
+  }
   const tags = detectMechanicsTags(candidate.grid);
   try {
     await fbDb.collection('community_levels').add({
       title,
       authorName,
       authorAvatar: playerAvatar || '',
-      authorUid: (typeof fbUser !== 'undefined' && fbUser) ? fbUser.uid : '',
+      authorUid: curUid,
       gridJson: JSON.stringify(candidate.grid),
       start: candidate.start,
       par: Math.max(2, solBundle.par || 4),
@@ -86,6 +103,8 @@ async function publishEditorLevelToCommunity() {
       clears: 0,
       createdAt: firebase.firestore.FieldValue.serverTimestamp(),
     });
+    if (typeof myPublishedLevelsCount === 'number') myPublishedLevelsCount += 1;
+    updateCommunityQuotaBadgesUI();
     showToast(t('comm_pub_ok') || '🌐 Published to Community Hub!', 2600);
     playSound('win');
   } catch (err) {
@@ -150,14 +169,16 @@ function ensureCommunityHubModal() {
         <button id="comm-sec-levels" type="button" onclick="switchCommunitySection('levels')" class="flex-1 py-2 rounded-xl text-xs font-black bg-indigo-600 text-white shadow-sm transition">${t('comm_sec_levels')}</button>
         <button id="comm-sec-robots" type="button" onclick="switchCommunitySection('robots')" class="flex-1 py-2 rounded-xl text-xs font-black text-slate-600 hover:bg-slate-100 transition">${t('comm_sec_robots')}</button>
       </div>
-      <div id="comm-levels-filters" class="px-4 py-2 bg-slate-50/70 border-b border-slate-200 flex items-center gap-1.5 shrink-0">
+      <div id="comm-levels-filters" class="px-4 py-2 bg-slate-50/70 border-b border-slate-200 flex flex-wrap items-center gap-1.5 shrink-0">
         <button id="comm-tab-newest" type="button" onclick="loadAndRenderCommunityLevels('newest')" class="px-3 py-1.5 rounded-xl text-[11px] font-black bg-white border border-slate-200 hover:bg-indigo-50" data-i18n="comm_newest">${t('comm_newest')}</button>
         <button id="comm-tab-liked" type="button" onclick="loadAndRenderCommunityLevels('liked')" class="px-3 py-1.5 rounded-xl text-[11px] font-black bg-white border border-slate-200 hover:bg-rose-50" data-i18n="comm_liked">${t('comm_liked')}</button>
         <button id="comm-tab-hard" type="button" onclick="loadAndRenderCommunityLevels('hard')" class="px-3 py-1.5 rounded-xl text-[11px] font-black bg-white border border-slate-200 hover:bg-amber-50" data-i18n="comm_hard">${t('comm_hard')}</button>
+        <span id="comm-levels-quota-badge" class="hidden ms-auto px-2.5 py-1 rounded-full text-[10px] font-black border bg-indigo-50 text-indigo-800 border-indigo-200"></span>
       </div>
-      <div id="comm-robots-filters" class="hidden px-4 py-2 bg-slate-50/70 border-b border-slate-200 flex items-center gap-1.5 shrink-0">
+      <div id="comm-robots-filters" class="hidden px-4 py-2 bg-slate-50/70 border-b border-slate-200 flex flex-wrap items-center gap-1.5 shrink-0">
         <button id="comm-rtab-newest" type="button" onclick="loadAndRenderCommunityRobots('newest')" class="px-3 py-1.5 rounded-xl text-[11px] font-black bg-white border border-slate-200 hover:bg-purple-50">${t('comm_newest')}</button>
         <button id="comm-rtab-liked" type="button" onclick="loadAndRenderCommunityRobots('liked')" class="px-3 py-1.5 rounded-xl text-[11px] font-black bg-white border border-slate-200 hover:bg-rose-50">${t('comm_liked')}</button>
+        <span id="comm-robots-quota-badge" class="hidden ms-auto px-2.5 py-1 rounded-full text-[10px] font-black border bg-purple-50 text-purple-800 border-purple-200"></span>
       </div>
       <div id="community-levels-list" class="p-4 overflow-y-auto space-y-2.5 text-xs custom-scroll flex-1"></div>
       <div id="community-robots-list" class="hidden p-4 overflow-y-auto custom-scroll flex-1"></div>
@@ -177,6 +198,37 @@ function refreshCommunityHubTranslations() {
   set('comm-tab-hard', 'comm_hard');
   set('comm-rtab-newest', 'comm_newest');
   set('comm-rtab-liked', 'comm_liked');
+  updateCommunityQuotaBadgesUI();
+}
+
+async function fetchUserPublishedCount(collectionName, uid) {
+  if (!(typeof fbDb !== 'undefined' && fbDb && typeof fbEnabled !== 'undefined' && fbEnabled) || !uid) return 0;
+  const snap = await fbDb.collection(collectionName).where('authorUid', '==', uid).get();
+  return snap ? snap.size : 0;
+}
+
+function updateCommunityQuotaBadgesUI() {
+  const curUid = (typeof fbUser !== 'undefined' && fbUser && fbUser.uid) ? fbUser.uid : '';
+  const lvlBadge = document.getElementById('comm-levels-quota-badge');
+  if (lvlBadge) {
+    if (curUid && typeof myPublishedLevelsCount === 'number') {
+      const full = myPublishedLevelsCount >= MAX_COMMUNITY_LEVELS_PER_USER;
+      lvlBadge.textContent = t('comm_my_levels_count', { n: myPublishedLevelsCount, max: MAX_COMMUNITY_LEVELS_PER_USER });
+      lvlBadge.className = `ms-auto px-2.5 py-1 rounded-full text-[10px] font-black border ${full ? 'bg-rose-50 text-rose-700 border-rose-300' : 'bg-indigo-50 text-indigo-800 border-indigo-200'}`;
+    } else {
+      lvlBadge.classList.add('hidden');
+    }
+  }
+  const botBadge = document.getElementById('comm-robots-quota-badge');
+  if (botBadge) {
+    if (curUid && typeof myPublishedRobotsCount === 'number') {
+      const full = myPublishedRobotsCount >= MAX_COMMUNITY_ROBOTS_PER_USER;
+      botBadge.textContent = t('comm_my_robots_count', { n: myPublishedRobotsCount, max: MAX_COMMUNITY_ROBOTS_PER_USER });
+      botBadge.className = `ms-auto px-2.5 py-1 rounded-full text-[10px] font-black border ${full ? 'bg-rose-50 text-rose-700 border-rose-300' : 'bg-purple-50 text-purple-800 border-purple-200'}`;
+    } else {
+      botBadge.classList.add('hidden');
+    }
+  }
 }
 
 function highlightCommunityFilterTab(filter) {
@@ -217,6 +269,12 @@ async function loadAndRenderCommunityLevels(filter = 'newest') {
       communityCache.sort((a, b) => ((a.clears || 0) / Math.max(1, a.plays || 1)) - ((b.clears || 0) / Math.max(1, b.plays || 1)));
     }
     renderCommunityListCards();
+    const curUid = (typeof fbUser !== 'undefined' && fbUser && fbUser.uid) ? fbUser.uid : '';
+    if (curUid) {
+      fetchUserPublishedCount('community_levels', curUid)
+        .then((cnt) => { myPublishedLevelsCount = cnt; updateCommunityQuotaBadgesUI(); })
+        .catch(() => {});
+    }
   } catch (err) {
     list.innerHTML = `<div class="p-6 text-center text-rose-600 font-bold">${t('comm_err_load')}</div>`;
   }
@@ -288,6 +346,8 @@ async function deleteCommunityLevel(idx) {
       delete likedMap[lvl.id];
       safeSetStorage(COMMUNITY_LOCAL_LIKES_KEY, likedMap);
     }
+    if (typeof myPublishedLevelsCount === 'number') myPublishedLevelsCount = Math.max(0, myPublishedLevelsCount - 1);
+    updateCommunityQuotaBadgesUI();
     renderCommunityListCards();
     showToast(t('comm_delete_ok'), 2600);
     if (typeof playSound === 'function') playSound('click');
@@ -362,6 +422,16 @@ async function shareCustomRobotToCommunity(robotId) {
     if (typeof playSound === 'function') playSound('error');
     return;
   }
+  try {
+    const existingCount = await fetchUserPublishedCount('community_robots', curUid);
+    myPublishedRobotsCount = existingCount;
+    updateCommunityQuotaBadgesUI();
+    if (existingCount >= MAX_COMMUNITY_ROBOTS_PER_USER) {
+      showToast(t('comm_limit_robots'), 3800);
+      if (typeof playSound === 'function') playSound('error');
+      return;
+    }
+  } catch (_) {}
   const authorName = studentName || (fbUser && fbUser.displayName) || activeUsername || 'Coder';
   const avatarUrl = item.avatarDataUrl || (typeof getCustomRobotDataUrl === 'function' ? getCustomRobotDataUrl(item.config) : '');
   try {
@@ -375,6 +445,8 @@ async function shareCustomRobotToCommunity(robotId) {
       likes: 0,
       createdAt: firebase.firestore.FieldValue.serverTimestamp(),
     });
+    if (typeof myPublishedRobotsCount === 'number') myPublishedRobotsCount += 1;
+    updateCommunityQuotaBadgesUI();
     showToast(t('comm_robot_shared_ok'), 2600);
     if (typeof playSound === 'function') playSound('win');
   } catch (err) {
@@ -412,6 +484,12 @@ async function loadAndRenderCommunityRobots(filter = 'newest') {
       communityRobotsCache.push({ id: doc.id, ...doc.data() });
     });
     renderCommunityRobotsGrid();
+    const curUid = (typeof fbUser !== 'undefined' && fbUser && fbUser.uid) ? fbUser.uid : '';
+    if (curUid) {
+      fetchUserPublishedCount('community_robots', curUid)
+        .then((cnt) => { myPublishedRobotsCount = cnt; updateCommunityQuotaBadgesUI(); })
+        .catch(() => {});
+    }
   } catch (err) {
     list.innerHTML = `<div class="p-6 text-center text-rose-600 font-bold text-xs">${t('comm_err_load')}</div>`;
   }
@@ -485,6 +563,8 @@ async function deleteCommunityRobot(idx) {
   try {
     await fbDb.collection('community_robots').doc(bot.id).delete();
     communityRobotsCache.splice(idx, 1);
+    if (typeof myPublishedRobotsCount === 'number') myPublishedRobotsCount = Math.max(0, myPublishedRobotsCount - 1);
+    updateCommunityQuotaBadgesUI();
     renderCommunityRobotsGrid();
     showToast(t('comm_robot_del_ok'), 2500);
     if (typeof playSound === 'function') playSound('click');
