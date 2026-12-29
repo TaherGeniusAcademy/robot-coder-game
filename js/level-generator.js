@@ -980,9 +980,34 @@
     });
   }
 
-  function loadSolutionIntoWorkspace(solution) {
+  function loadSolutionIntoWorkspace(solution, targetLevel = null) {
     if (!solution || !Array.isArray(solution.mainBlocks)) return false;
     try {
+      if (targetLevel && Array.isArray(targetLevel.grid) && targetLevel.grid.length && typeof globalScope.playCustomLevel === 'function') {
+        const gCopy = targetLevel.grid.map((r) => r.slice());
+        const sCopy = { ...(targetLevel.start || { r: 0, c: 0, dir: 0 }) };
+        if (typeof editorSize !== 'undefined') editorSize = gCopy.length;
+        else globalScope.editorSize = gCopy.length;
+        if (typeof editorGrid !== 'undefined') editorGrid = gCopy.map((r) => r.slice());
+        else globalScope.editorGrid = gCopy.map((r) => r.slice());
+        if (typeof editorRobot !== 'undefined') editorRobot = { ...sCopy };
+        else globalScope.editorRobot = { ...sCopy };
+        globalScope.playCustomLevel({
+          grid: gCopy,
+          start: sCopy,
+          title: targetLevel.title || 'Editor Level',
+          par: targetLevel.par,
+          optOps: targetLevel.optOps,
+        });
+        const curActive = typeof activeLevelData !== 'undefined' ? activeLevelData : globalScope.activeLevelData;
+        if (curActive) {
+          curActive.grid = gCopy.map((r) => r.slice());
+          curActive.start = { ...sCopy };
+          if (targetLevel.par) curActive.par = targetLevel.par;
+          if (targetLevel.optOps) curActive.optOps = targetLevel.optOps;
+          if (targetLevel.verifiedSolutions) curActive.verifiedSolutions = targetLevel.verifiedSolutions;
+        }
+      }
       clearCodingWorkspaceForNewLevel();
       const freshMain = assignFreshBlockIds(solution.mainBlocks);
       const freshF1 = assignFreshBlockIds(solution.f1Blocks || []);
@@ -995,6 +1020,8 @@
       if (typeof globalScope.resetBoardState === 'function') globalScope.resetBoardState();
       if (typeof globalScope.renderWorkspace === 'function') globalScope.renderWorkspace();
       if (typeof globalScope.renderLivePython === 'function') globalScope.renderLivePython();
+      if (typeof globalScope.renderGrid === 'function') globalScope.renderGrid();
+      if (typeof globalScope.sync3DBoard === 'function') globalScope.sync3DBoard(true);
       return true;
     } catch (err) { console.error('loadSolutionIntoWorkspace error:', err); return false; }
   }
@@ -1336,9 +1363,9 @@
     return sol.title || sol.kind || 'Solution';
   }
 
-  function openSolutionsViewerModal() {
+  function openSolutionsViewerModal(forceFromEditor = false) {
     if (typeof document === 'undefined') return;
-    const isEd = (typeof currentMode !== 'undefined' ? currentMode : globalScope.currentMode) === 'editor';
+    const isEd = forceFromEditor === true || (typeof currentMode !== 'undefined' ? currentMode : globalScope.currentMode) === 'editor';
     const edGrid = typeof editorGrid !== 'undefined' ? editorGrid : globalScope.editorGrid;
     const edBot = typeof editorRobot !== 'undefined' ? editorRobot : globalScope.editorRobot;
     const curLvl = typeof activeLevelData !== 'undefined' ? activeLevelData : globalScope.activeLevelData;
@@ -1385,7 +1412,17 @@
     }
 
     lastViewedSolutions = bundle.solutions;
-    lastViewedSolutionsSource = isEd ? { fromEditor: true, level: lvl, par: bundle.par, optOps: bundle.optOps } : { fromEditor: false, level: lvl };
+    lastViewedSolutionsSource = {
+      openedFromEditor: isEd,
+      targetLevel: {
+        grid: lvl.grid.map((r) => r.slice()),
+        start: { ...(lvl.start || { r: 0, c: 0, dir: 0 }) },
+        title: lvl.title || 'Editor Level',
+        par: bundle.par,
+        optOps: bundle.optOps,
+        verifiedSolutions: bundle.solutions,
+      },
+    };
     const btnLbl = isEd
       ? genT('sol_load_test_btn', '📥 Load & Test Solution')
       : genT('sol_load_btn', '📥 Load into Workspace');
@@ -1431,26 +1468,17 @@
   function loadVerifiedSolutionByIndex(idx) {
     const sol = lastViewedSolutions[idx];
     if (!sol) return;
-    if (lastViewedSolutionsSource && lastViewedSolutionsSource.fromEditor && lastViewedSolutionsSource.level && typeof globalScope.playCustomLevel === 'function') {
-      const srcLvl = lastViewedSolutionsSource.level;
-      globalScope.playCustomLevel({
-        grid: srcLvl.grid.map((r) => r.slice()),
-        start: { ...srcLvl.start },
-        title: srcLvl.title || 'Editor Level',
-        par: lastViewedSolutionsSource.par,
-        optOps: lastViewedSolutionsSource.optOps,
-      });
-      const curActive = typeof activeLevelData !== 'undefined' ? activeLevelData : globalScope.activeLevelData;
-      if (curActive) {
-        curActive.verifiedSolutions = lastViewedSolutions;
-        if (lastViewedSolutionsSource.par) curActive.par = lastViewedSolutionsSource.par;
-        if (lastViewedSolutionsSource.optOps) curActive.optOps = lastViewedSolutionsSource.optOps;
-      }
-    }
-    if (loadSolutionIntoWorkspace(sol)) {
+    const curMode = typeof currentMode !== 'undefined' ? currentMode : globalScope.currentMode;
+    const openedFromEditor = !!(lastViewedSolutionsSource && lastViewedSolutionsSource.openedFromEditor) || curMode === 'editor';
+    const edGrid = typeof editorGrid !== 'undefined' ? editorGrid : globalScope.editorGrid;
+    const edBot = typeof editorRobot !== 'undefined' ? editorRobot : globalScope.editorRobot;
+    const targetLevel = openedFromEditor
+      ? ((lastViewedSolutionsSource && lastViewedSolutionsSource.targetLevel) || (Array.isArray(edGrid) && edGrid.length ? { grid: edGrid.map((r) => r.slice()), start: { ...(edBot || { r: 0, c: 0, dir: 0 }) }, title: 'Editor Level', verifiedSolutions: lastViewedSolutions } : null))
+      : null;
+
+    if (loadSolutionIntoWorkspace(sol, targetLevel)) {
       const modal = document.getElementById('solutions-viewer-modal');
       if (modal) modal.classList.add('hidden');
-      if (typeof globalScope.sync3DBoard === 'function') globalScope.sync3DBoard(true);
       if (typeof globalScope.showToast === 'function') globalScope.showToast(genT('sol_loaded_toast', '✅ Loaded into workspace — press Run!'), 2400);
       if (typeof globalScope.playSound === 'function') globalScope.playSound('gem');
     }
