@@ -759,9 +759,65 @@ function shouldShowWelcomeOnStart() {
   }
 }
 
+let welcomeStorageMode = 'cloud'; // 'cloud' | 'local'
+let localRegPinEnabled = false;
+
+function switchWelcomeStorageMode(mode) {
+  welcomeStorageMode = mode === 'local' ? 'local' : 'cloud';
+  const cBtn = document.getElementById('wmode-cloud');
+  const lBtn = document.getElementById('wmode-local');
+  const cPanel = document.getElementById('welcome-cloud-panel');
+  const lPanel = document.getElementById('welcome-local-panel');
+  const statusEl = document.getElementById('welcome-status-msg');
+  if (statusEl) statusEl.classList.add('hidden');
+
+  if (cBtn) {
+    cBtn.className = welcomeStorageMode === 'cloud'
+      ? 'py-2 px-2 rounded-xl text-[11px] sm:text-xs font-black bg-sky-600 text-white shadow-sm transition truncate'
+      : 'py-2 px-2 rounded-xl text-[11px] sm:text-xs font-black text-slate-600 hover:text-slate-900 transition truncate';
+  }
+  if (lBtn) {
+    lBtn.className = welcomeStorageMode === 'local'
+      ? 'py-2 px-2 rounded-xl text-[11px] sm:text-xs font-black bg-indigo-600 text-white shadow-sm transition truncate'
+      : 'py-2 px-2 rounded-xl text-[11px] sm:text-xs font-black text-slate-600 hover:text-slate-900 transition truncate';
+  }
+  if (cPanel) cPanel.classList.toggle('hidden', welcomeStorageMode !== 'cloud');
+  if (lPanel) lPanel.classList.toggle('hidden', welcomeStorageMode !== 'local');
+  if (welcomeStorageMode === 'local') {
+    renderWelcomeAccountsList();
+  }
+}
+
+function toggleLocalRegPin(forceState = null) {
+  localRegPinEnabled = forceState !== null ? !!forceState : !localRegPinEnabled;
+  const wrap = document.getElementById('w-reg-pin-fields');
+  const btn = document.getElementById('btn-toggle-reg-pin');
+  const p1 = document.getElementById('w-reg-pass');
+  const p2 = document.getElementById('w-reg-conf');
+  if (wrap) wrap.classList.toggle('hidden', !localRegPinEnabled);
+  if (p1) { p1.required = localRegPinEnabled; if (!localRegPinEnabled) p1.value = ''; }
+  if (p2) { p2.required = localRegPinEnabled; if (!localRegPinEnabled) p2.value = ''; }
+  if (btn) btn.textContent = localRegPinEnabled ? t('local_pin_toggle_remove') : t('local_pin_toggle_add');
+}
+
+function syncWelcomeLoginPasswordUI(usernameStr) {
+  const key = normalizeUsername(String(usernameStr || '').trim());
+  const acct = key ? loadAccountsMap()[key] : null;
+  const noPin = !!(acct && (acct.noPassword || !acct.passwordHash));
+  const passWrap = document.getElementById('w-login-pass-wrap');
+  const passInp = document.getElementById('w-login-pass');
+  const hintEl = document.getElementById('w-login-nopin-hint');
+  if (passWrap) passWrap.classList.toggle('hidden', noPin);
+  if (passInp) passInp.required = !noPin;
+  if (hintEl) hintEl.classList.toggle('hidden', !noPin);
+}
+
 function switchWelcomeAuthTab(tab) {
   lastWelcomeTab = tab;
   const activeBox = document.getElementById('welcome-active-box');
+  const switcher = document.getElementById('welcome-storage-switcher');
+  const cPanel = document.getElementById('welcome-cloud-panel');
+  const lPanel = document.getElementById('welcome-local-panel');
   const formsWrap = document.getElementById('welcome-forms-wrap');
   const loginForm = document.getElementById('welcome-login-form');
   const regForm = document.getElementById('welcome-reg-form');
@@ -778,7 +834,9 @@ function switchWelcomeAuthTab(tab) {
       ? (studentName || (fbUser && (fbUser.displayName || fbUser.email)) || 'Cloud Player')
       : (localAcct.displayName || localAcct.username);
     if (activeBox) activeBox.classList.remove('hidden');
-    if (formsWrap) formsWrap.classList.add('hidden');
+    if (switcher) switcher.classList.add('hidden');
+    if (cPanel) cPanel.classList.add('hidden');
+    if (lPanel) lPanel.classList.add('hidden');
     const nameEl = document.getElementById('welcome-active-name');
     if (nameEl) nameEl.textContent = label;
     const avEl = document.getElementById('welcome-active-avatar');
@@ -796,7 +854,10 @@ function switchWelcomeAuthTab(tab) {
   }
 
   if (activeBox) activeBox.classList.add('hidden');
+  if (switcher) switcher.classList.remove('hidden');
   if (formsWrap) formsWrap.classList.remove('hidden');
+  switchWelcomeStorageMode(welcomeStorageMode);
+
   const isLogin = tab === 'login';
   if (tabL) tabL.className = isLogin
     ? 'flex-1 py-2 rounded-xl text-xs font-black bg-white text-indigo-700 shadow-sm transition'
@@ -807,6 +868,7 @@ function switchWelcomeAuthTab(tab) {
   if (loginForm) loginForm.classList.toggle('hidden', !isLogin);
   if (regForm) regForm.classList.toggle('hidden', isLogin);
   renderWelcomeAccountsList();
+  if (!isLogin) toggleLocalRegPin(false);
 }
 
 async function handleWelcomeSignOut() {
@@ -842,21 +904,41 @@ function renderWelcomeAccountsList() {
     const data = a.data || {};
     const stars = Object.values(data.progress || {}).reduce((s, v) => s + (Number(v) || 0), 0);
     const done = Object.values(data.progress || {}).filter((v) => v > 0).length;
+    const isNoPin = !!(a.noPassword || !a.passwordHash);
+    const wrapChip = document.createElement('div');
+    wrapChip.className = 'inline-flex items-center rounded-xl bg-indigo-50 border border-indigo-200 overflow-hidden';
+
     const chip = document.createElement('button');
     chip.type = 'button';
-    chip.className = 'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-900 border border-indigo-200 text-[11px] font-extrabold transition';
+    chip.className = 'inline-flex items-center gap-1.5 px-2.5 py-1.5 hover:bg-indigo-100 text-indigo-900 text-[11px] font-extrabold transition';
     const avHtml = typeof buildAvatarImgHtml === 'function'
       ? buildAvatarImgHtml(a.avatar, a.displayName || a.username, 'w-6 h-6')
       : `<span class="w-5 h-5 rounded-full bg-indigo-600 text-white text-[10px] inline-flex items-center justify-center font-black">${escapeHtml((a.displayName || a.username || '?')[0])}</span>`;
-    chip.innerHTML = `${avHtml}<span>${escapeHtml(a.displayName || a.username)}</span><span class="text-[10px] text-amber-600 inline-flex items-center gap-0.5"><i class="ph-fill ph-star text-amber-500"></i>${stars}</span><span class="text-[10px] text-slate-500">(${done}/${LEVELS.length})</span>`;
+    chip.innerHTML = `${avHtml}<span>${escapeHtml(a.displayName || a.username)}</span>${isNoPin ? '<span class="text-[10px]" title="No PIN">🔓</span>' : ''}<span class="text-[10px] text-amber-600 inline-flex items-center gap-0.5"><i class="ph-fill ph-star text-amber-500"></i>${stars}</span><span class="text-[10px] text-slate-500">(${done}/${LEVELS.length})</span>`;
     chip.onclick = () => {
       switchWelcomeAuthTab('login');
       const uInp = document.getElementById('w-login-user');
       const pInp = document.getElementById('w-login-pass');
       if (uInp) uInp.value = a.username;
-      if (pInp) pInp.focus();
+      syncWelcomeLoginPasswordUI(a.username);
+      if (!isNoPin && pInp) pInp.focus();
     };
-    list.appendChild(chip);
+
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.title = t('del_acc_btn');
+    delBtn.className = 'px-1.5 py-1.5 text-[11px] text-rose-500 hover:text-rose-700 hover:bg-rose-100 border-s border-indigo-200 transition';
+    delBtn.textContent = '🗑️';
+    delBtn.onclick = (e) => {
+      e.stopPropagation();
+      if (typeof openDeleteAccountModal === 'function') {
+        openDeleteAccountModal('local', a.username);
+      }
+    };
+
+    wrapChip.appendChild(chip);
+    wrapChip.appendChild(delBtn);
+    list.appendChild(wrapChip);
   });
 }
 
@@ -872,12 +954,17 @@ async function handleWelcomeLoginSubmit(event) {
     playSound('error');
     return;
   }
-  const hash = await hashPassword(pass, acct.salt || '');
-  if (hash !== acct.passwordHash) {
-    showWelcomeStatus('❌ ' + (currentLang === 'ar' ? 'كلمة السر غير صحيحة.' : 'Incorrect password.'), 'error');
-    playSound('error');
-    return;
+  const isNoPin = !!(acct.noPassword || !acct.passwordHash);
+  if (!isNoPin) {
+    const hash = await hashPassword(pass, acct.salt || '');
+    if (hash !== acct.passwordHash) {
+      showWelcomeStatus('❌ ' + (currentLang === 'ar' ? 'كلمة السر غير صحيحة.' : 'Incorrect password.'), 'error');
+      playSound('error');
+      return;
+    }
   }
+  if (typeof isTempGuestSession !== 'undefined') isTempGuestSession = false;
+  if (typeof updateGuestWarningBanner === 'function') updateGuestWarningBanner();
   flushAutoSave();
   if (typeof isCloudSignedIn === 'function' && isCloudSignedIn()) {
     try { await firebaseSignOut(); } catch (e) {}
@@ -903,13 +990,19 @@ async function handleWelcomeRegisterSubmit(event) {
   const rawUser = (document.getElementById('w-reg-user').value || '').trim();
   const pass = String(document.getElementById('w-reg-pass').value || '');
   const conf = String(document.getElementById('w-reg-conf').value || '');
-  if (rawUser.length < 2 || pass.length < 4) {
-    showWelcomeStatus('⚠️ ' + (currentLang === 'ar' ? 'الاسم حرفان على الأقل وكلمة السر 4 أحرف.' : 'Name ≥ 2 chars & password ≥ 4 chars.'), 'warn');
+  if (rawUser.length < 2) {
+    showWelcomeStatus('⚠️ ' + (currentLang === 'ar' ? 'الاسم حرفان على الأقل.' : 'Name must be at least 2 characters.'), 'warn');
     return;
   }
-  if (pass !== conf) {
-    showWelcomeStatus('⚠️ ' + (currentLang === 'ar' ? 'كلمتا السر غير متطابقتين.' : 'Passwords do not match.'), 'error');
-    return;
+  if (localRegPinEnabled) {
+    if (pass.length < 4) {
+      showWelcomeStatus('⚠️ ' + (currentLang === 'ar' ? 'رمز الحماية 4 أحرف على الأقل.' : 'PIN/Password must be at least 4 characters.'), 'warn');
+      return;
+    }
+    if (pass !== conf) {
+      showWelcomeStatus('⚠️ ' + (currentLang === 'ar' ? 'كلمتا السر غير متطابقتين.' : 'Passwords do not match.'), 'error');
+      return;
+    }
   }
   const key = normalizeUsername(rawUser);
   const accounts = loadAccountsMap();
@@ -917,16 +1010,28 @@ async function handleWelcomeRegisterSubmit(event) {
     showWelcomeStatus('⚠️ ' + (currentLang === 'ar' ? 'الاسم مسجّل مسبقاً، اختر الدخول أو اسماً آخر.' : 'Username already exists.'), 'warn');
     return;
   }
+  if (typeof isTempGuestSession !== 'undefined') isTempGuestSession = false;
+  if (typeof updateGuestWarningBanner === 'function') updateGuestWarningBanner();
   flushAutoSave();
   if (typeof isCloudSignedIn === 'function' && isCloudSignedIn()) {
     try { await firebaseSignOut(); } catch (e) {}
   }
-  const salt = generateSaltHex(16);
-  const passwordHash = await hashPassword(pass, salt);
+  const salt = localRegPinEnabled ? generateSaltHex(16) : '';
+  const passwordHash = localRegPinEnabled ? await hashPassword(pass, salt) : '';
   const nowIso = new Date().toISOString();
   const initialData = createEmptyPlayerData();
   initialData.lastSavedAt = nowIso;
-  accounts[key] = { username: rawUser, displayName: rawUser, avatar: '', salt, passwordHash, createdAt: nowIso, lastLoginAt: nowIso, data: initialData };
+  accounts[key] = {
+    username: rawUser,
+    displayName: rawUser,
+    avatar: '',
+    noPassword: !localRegPinEnabled,
+    salt,
+    passwordHash,
+    createdAt: nowIso,
+    lastLoginAt: nowIso,
+    data: initialData,
+  };
   saveAccountsMap(accounts);
   isLoadingAccountOrLevel = true;
   activeUsername = key;
@@ -937,6 +1042,7 @@ async function handleWelcomeRegisterSubmit(event) {
   isLoadingAccountOrLevel = false;
   document.getElementById('w-reg-pass').value = '';
   document.getElementById('w-reg-conf').value = '';
+  toggleLocalRegPin(false);
   refreshAppAfterAccountChange(0, `🎉 ${rawUser}!`);
   closeWelcomeScreen();
   playSound('win');
