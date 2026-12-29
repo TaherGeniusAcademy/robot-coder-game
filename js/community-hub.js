@@ -294,6 +294,7 @@ function playCommunityLevel(idx) {
     optOps: lvl.optOps || 10,
   };
   setMode('play');
+  if (typeof resetSolutionViewedState === 'function') resetSolutionViewedState();
   if (typeof clearCodingWorkspaceForNewLevel === 'function') clearCodingWorkspaceForNewLevel();
   else { mainBlocks = []; f1Blocks = []; f2Blocks = []; renderWorkspace(); }
   resetBoardState();
