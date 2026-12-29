@@ -119,7 +119,7 @@ async function shareDailyResult() {
     try { await navigator.share({ title: 'Robot Coder Daily', text }); return; } catch (_) {}
   }
   const ok = typeof copyTextSafe === 'function' ? await copyTextSafe(text) : false;
-  showToast(ok ? '✅ Daily result copied!' : text.slice(0, 60), 2600);
+  showToast(ok ? t('daily_copied') : text.slice(0, 60), 2600);
   playSound('click');
 }
 
@@ -144,7 +144,7 @@ function ensureDailyChallengeModal() {
     <div class="bg-white rounded-3xl max-w-md w-full shadow-2xl overflow-hidden border border-slate-200">
       <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-gradient-to-l from-orange-50 to-amber-50">
         <div>
-          <h3 class="text-base sm:text-lg font-black text-slate-900" data-i18n="daily_title">🔥 التحدّي اليومي العالمي</h3>
+          <h3 id="daily-modal-title" class="text-base sm:text-lg font-black text-slate-900" data-i18n="daily_title">${t('daily_title')}</h3>
           <p id="daily-date-lbl" class="text-[11px] font-bold text-amber-700 font-mono"></p>
         </div>
         <button type="button" onclick="closeDailyChallengeModal()" class="w-8 h-8 rounded-xl bg-white border border-slate-200 font-black">✕</button>
@@ -164,22 +164,24 @@ async function renderDailyChallengeModal() {
   const body = document.getElementById('daily-modal-body');
   if (!body) return;
 
+  const titleEl = document.getElementById('daily-modal-title');
+  if (titleEl) titleEl.textContent = t('daily_title');
   body.innerHTML = `
     <div class="grid grid-cols-2 gap-2 text-center">
       <div class="p-3 rounded-2xl bg-orange-50 border border-orange-200">
         <div class="text-2xl font-black text-orange-600">🔥 ${st.streak || 0}</div>
-        <div class="text-[10px] font-extrabold text-orange-900">Day Streak</div>
+        <div class="text-[10px] font-extrabold text-orange-900">${t('daily_day_streak')}</div>
       </div>
       <div class="p-3 rounded-2xl bg-emerald-50 border border-emerald-200">
         <div class="text-2xl font-black text-emerald-700">${rec ? '⭐'.repeat(rec.stars) : '—'}</div>
-        <div class="text-[10px] font-extrabold text-emerald-900">${rec ? `🧩 ${rec.blocks} • ⚡ ${rec.ops}` : 'Not played yet'}</div>
+        <div class="text-[10px] font-extrabold text-emerald-900">${rec ? `🧩 ${rec.blocks} • ⚡ ${rec.ops}` : t('daily_not_played')}</div>
       </div>
     </div>
-    <button type="button" onclick="startDailyChallenge()" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-black shadow transition">▶️ ${rec ? 'Replay Today\'s Puzzle' : 'Play Daily Challenge'}</button>
-    <button type="button" onclick="shareDailyResult()" class="w-full py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-black transition">📋 Share Daily Result (Spoiler-Free)</button>
+    <button type="button" onclick="startDailyChallenge()" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-black shadow transition">▶️ ${rec ? t('daily_replay_btn') : t('daily_play_btn')}</button>
+    <button type="button" onclick="shareDailyResult()" class="w-full py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-black transition">📋 ${t('daily_share_btn')}</button>
     <div id="daily-leaderboard" class="space-y-1.5 pt-2 border-t border-slate-100">
-      <div class="text-[11px] font-black text-slate-600">🏆 Global Top Scores</div>
-      <div class="text-[11px] text-slate-400 font-bold">Loading...</div>
+      <div class="text-[11px] font-black text-slate-600">🏆 ${t('daily_top_scores')}</div>
+      <div class="text-[11px] text-slate-400 font-bold">${t('daily_loading')}</div>
     </div>
   `;
 
@@ -188,7 +190,7 @@ async function renderDailyChallengeModal() {
     try {
       const snap = await fbDb.collection('daily_challenges').doc(today).collection('scores').orderBy('ops', 'asc').limit(8).get();
       if (snap.empty) {
-        lb.innerHTML = `<div class="text-[11px] font-black text-slate-600">🏆 Global Top Scores</div><div class="text-[11px] text-slate-400 font-bold">Be the first to clear today's challenge!</div>`;
+        lb.innerHTML = `<div class="text-[11px] font-black text-slate-600">🏆 ${t('daily_top_scores')}</div><div class="text-[11px] text-slate-400 font-bold">${t('daily_first_clear')}</div>`;
       } else {
         const rows = [];
         let rank = 1;
@@ -197,12 +199,12 @@ async function renderDailyChallengeModal() {
           const av = typeof buildAvatarImgHtml === 'function' ? buildAvatarImgHtml(d.avatar, d.name, 'w-5 h-5') : '';
           rows.push(`<div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-slate-50 border border-slate-200"><div class="flex items-center gap-1.5 min-w-0"><span class="font-black text-indigo-700">#${rank++}</span>${av}<span class="font-extrabold truncate">${escapeHtml(d.name || 'Coder')}</span></div><span class="font-mono text-[10px] font-black text-slate-700 shrink-0">🧩${d.blocks} ⚡${d.ops}</span></div>`);
         });
-        lb.innerHTML = `<div class="text-[11px] font-black text-slate-600">🏆 Global Top Scores</div>${rows.join('')}`;
+        lb.innerHTML = `<div class="text-[11px] font-black text-slate-600">🏆 ${t('daily_top_scores')}</div>${rows.join('')}`;
       }
     } catch (_) {
-      lb.innerHTML = `<div class="text-[11px] font-black text-slate-600">🏆 Global Top Scores</div><div class="text-[11px] text-slate-400 font-bold">Offline — showing local streak only.</div>`;
+      lb.innerHTML = `<div class="text-[11px] font-black text-slate-600">🏆 ${t('daily_top_scores')}</div><div class="text-[11px] text-slate-400 font-bold">${t('daily_offline_local')}</div>`;
     }
   } else if (lb) {
-    lb.innerHTML = `<div class="text-[11px] font-black text-slate-600">🏆 Global Top Scores</div><div class="text-[11px] text-slate-400 font-bold">Offline — connect Firebase to see leaderboard.</div>`;
+    lb.innerHTML = `<div class="text-[11px] font-black text-slate-600">🏆 ${t('daily_top_scores')}</div><div class="text-[11px] text-slate-400 font-bold">${t('daily_offline_fb')}</div>`;
   }
 }
