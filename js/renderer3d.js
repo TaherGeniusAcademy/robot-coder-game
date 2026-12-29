@@ -2711,6 +2711,8 @@ function start3DLoop() {
         r3d.scene.fog = savedFog;
       }
     }
+    // نسخ الإطار المرسوم فوراً إلى نافذة Document PiP (Mirror Canvas) بدون أي شاشات سوداء أو فقدان WebGL!
+    if (typeof renderPipMirrorFrameNow === 'function') renderPipMirrorFrameNow();
   };
   r3d.animId = requestAnimationFrame(tick);
 }
