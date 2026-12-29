@@ -77,7 +77,7 @@
   <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css" />
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <meta name="google-site-verification" content="l6g_9hQH4zBJBvdZRJwbw-WvHDHel8wqNh0QQuNWmAM" />
-  <link rel="stylesheet" href="styles.css?v=58" />
+  <link rel="stylesheet" href="styles.css?v=59" />
 </head>
 <body class="auth-gate-active pb-16 sm:pb-12">
   <canvas id="confetti-canvas" class="fixed inset-0 pointer-events-none z-[80]"></canvas>
@@ -416,37 +416,39 @@
         <!-- شريط الرسائل والتنبيهات -->
         <div id="feedback-banner" class="hidden rounded-xl px-3 py-2 text-xs sm:text-sm font-extrabold border leading-relaxed"></div>
 
-        <!-- أزرار التشغيل والتحكم -->
-        <div class="grid grid-cols-12 gap-1.5 sm:gap-2">
-          <button id="btn-run" onclick="runProgram()" title="اختصار: Space" class="col-span-12 sm:col-span-5 py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-sm shadow-sm transition flex items-center justify-center gap-1.5">
-            <span>▶️</span>
-            <span>تشغيل البرنامج</span>
-          </button>
-          <button id="btn-step" data-i18n="btn_step" onclick="stepProgram()" title="اختصار: S" class="col-span-4 sm:col-span-2 py-2.5 px-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-extrabold text-xs shadow-sm transition">
-            ⏭️ خطوة
-          </button>
-          <button id="btn-reset" data-i18n="btn_reset" onclick="stopAndReset()" title="اختصار: R" class="col-span-4 sm:col-span-2 py-2.5 px-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-extrabold text-xs transition">
-            🔄 إعادة
-          </button>
-          <select id="speed-select" onchange="runSpeedMs = Number(this.value)" class="col-span-4 sm:col-span-3 py-2.5 px-2 rounded-xl bg-slate-100 border border-slate-200 text-xs font-extrabold text-slate-700">
-            <option value="520" data-i18n="speed_slow">🐢 بطيء</option>
-            <option value="320" data-i18n="speed_normal" selected>⚡ عادي</option>
-            <option value="150" data-i18n="speed_fast">🚀 سريع</option>
-          </select>
-        </div>
+        <!-- أزرار التشغيل والتحكم (خاصة بوضع اللعب — تُخفى تلقائياً في محرر المراحل) -->
+        <div id="play-controls-bar" class="space-y-2">
+          <div class="grid grid-cols-12 gap-1.5 sm:gap-2">
+            <button id="btn-run" onclick="runProgram()" title="اختصار: Space" class="col-span-12 sm:col-span-5 py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-sm shadow-sm transition flex items-center justify-center gap-1.5">
+              <span>▶️</span>
+              <span>تشغيل البرنامج</span>
+            </button>
+            <button id="btn-step" data-i18n="btn_step" onclick="stepProgram()" title="اختصار: S" class="col-span-4 sm:col-span-2 py-2.5 px-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-extrabold text-xs shadow-sm transition">
+              ⏭️ خطوة
+            </button>
+            <button id="btn-reset" data-i18n="btn_reset" onclick="stopAndReset()" title="اختصار: R" class="col-span-4 sm:col-span-2 py-2.5 px-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-extrabold text-xs transition">
+              🔄 إعادة
+            </button>
+            <select id="speed-select" onchange="runSpeedMs = Number(this.value)" class="col-span-4 sm:col-span-3 py-2.5 px-2 rounded-xl bg-slate-100 border border-slate-200 text-xs font-extrabold text-slate-700">
+              <option value="520" data-i18n="speed_slow">🐢 بطيء</option>
+              <option value="320" data-i18n="speed_normal" selected>⚡ عادي</option>
+              <option value="150" data-i18n="speed_fast">🚀 سريع</option>
+            </select>
+          </div>
 
-        <div class="flex items-center justify-end gap-2 pt-0.5">
-          <button id="btn-fullscreen-run" type="button" onclick="openExecFullscreen()" class="px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-[11px] font-extrabold transition inline-flex items-center gap-1.5 shadow-sm">
-            <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i>
-            <span data-i18n="fs_btn">ملء الشاشة</span>
-          </button>
-        </div>
+          <div class="flex items-center justify-end gap-2 pt-0.5">
+            <button id="btn-fullscreen-run" type="button" onclick="openExecFullscreen()" class="px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-[11px] font-extrabold transition inline-flex items-center gap-1.5 shadow-sm">
+              <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i>
+              <span data-i18n="fs_btn">ملء الشاشة</span>
+            </button>
+          </div>
 
-        <div class="hidden sm:flex items-center justify-center gap-3 text-[10px] font-bold text-slate-400">
-          <span><kbd class="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200">Space</kbd> <span data-i18n="kbd_run">تشغيل</span></span>
-          <span><kbd class="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200">S</kbd> <span data-i18n="kbd_step">خطوة</span></span>
-          <span><kbd class="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200">R</kbd> <span data-i18n="kbd_reset">إعادة</span></span>
-          <span><kbd class="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200">Ctrl+Z</kbd> <span data-i18n="kbd_undo">تراجع</span></span>
+          <div class="hidden sm:flex items-center justify-center gap-3 text-[10px] font-bold text-slate-400">
+            <span><kbd class="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200">Space</kbd> <span data-i18n="kbd_run">تشغيل</span></span>
+            <span><kbd class="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200">S</kbd> <span data-i18n="kbd_step">خطوة</span></span>
+            <span><kbd class="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200">R</kbd> <span data-i18n="kbd_reset">إعادة</span></span>
+            <span><kbd class="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200">Ctrl+Z</kbd> <span data-i18n="kbd_undo">تراجع</span></span>
+          </div>
         </div>
 
         <!-- عارض Python الحي (متزامن مع التشغيل) -->
@@ -1598,36 +1600,36 @@
   <!-- محرك Three.js للعرض ثلاثي الأبعاد الاحترافي (مع بديل CSS 3D تلقائي عند عدم توفر الإنترنت) -->
   <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
   <!-- الوحدات البرمجية بالترتيب (تعمل مباشرة عبر file:// أو HTTP/HTTPS) -->
-  <script src="js/utils.js?v=58"></script>
-  <script src="js/levels.js?v=58"></script>
-  <script src="js/data.js?v=58"></script>
-  <script src="js/state.js?v=58"></script>
-  <script src="js/shop.js?v=58"></script>
-  <script src="js/robot-studio.js?v=58"></script>
-  <script src="js/level-generator.js?v=58"></script>
-  <script src="js/daily-challenge.js?v=58"></script>
-  <script src="js/community-hub.js?v=58"></script>
-  <script src="js/ghost-replay.js?v=58"></script>
-  <script src="js/python-mode.js?v=58"></script>
-  <script src="js/classroom-mode.js?v=58"></script>
-  <script src="js/bonus-coop.js?v=58"></script>
-  <script src="js/game-juice.js?v=58"></script>
-  <script src="js/i18n.js?v=58"></script>
-  <script src="js/i18n_langs.js?v=58"></script>
-  <script src="js/i18n_de.js?v=58"></script>
-  <script src="js/menu.js?v=58"></script>
-  <script src="js/fullscreen.js?v=58"></script>
-  <script src="js/floating-board.js?v=58"></script>
-  <script src="js/tour.js?v=58"></script>
-  <script src="js/firebase-sync.js?v=58"></script>
-  <script src="js/account.js?v=58"></script>
-  <script src="js/social.js?v=58"></script>
-  <script src="js/robot-idle.js?v=58"></script>
-  <script src="js/renderer3d.js?v=58"></script>
-  <script src="js/engine.js?v=58"></script>
-  <script src="js/workspace.js?v=58"></script>
-  <script src="js/modals.js?v=58"></script>
-  <script src="js/editor.js?v=58"></script>
-  <script src="js/main.js?v=58"></script>
+  <script src="js/utils.js?v=59"></script>
+  <script src="js/levels.js?v=59"></script>
+  <script src="js/data.js?v=59"></script>
+  <script src="js/state.js?v=59"></script>
+  <script src="js/shop.js?v=59"></script>
+  <script src="js/robot-studio.js?v=59"></script>
+  <script src="js/level-generator.js?v=59"></script>
+  <script src="js/daily-challenge.js?v=59"></script>
+  <script src="js/community-hub.js?v=59"></script>
+  <script src="js/ghost-replay.js?v=59"></script>
+  <script src="js/python-mode.js?v=59"></script>
+  <script src="js/classroom-mode.js?v=59"></script>
+  <script src="js/bonus-coop.js?v=59"></script>
+  <script src="js/game-juice.js?v=59"></script>
+  <script src="js/i18n.js?v=59"></script>
+  <script src="js/i18n_langs.js?v=59"></script>
+  <script src="js/i18n_de.js?v=59"></script>
+  <script src="js/menu.js?v=59"></script>
+  <script src="js/fullscreen.js?v=59"></script>
+  <script src="js/floating-board.js?v=59"></script>
+  <script src="js/tour.js?v=59"></script>
+  <script src="js/firebase-sync.js?v=59"></script>
+  <script src="js/account.js?v=59"></script>
+  <script src="js/social.js?v=59"></script>
+  <script src="js/robot-idle.js?v=59"></script>
+  <script src="js/renderer3d.js?v=59"></script>
+  <script src="js/engine.js?v=59"></script>
+  <script src="js/workspace.js?v=59"></script>
+  <script src="js/modals.js?v=59"></script>
+  <script src="js/editor.js?v=59"></script>
+  <script src="js/main.js?v=59"></script>
 </body>
 </html>
