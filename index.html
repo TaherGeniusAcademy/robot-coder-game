@@ -77,7 +77,7 @@
   <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css" />
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <meta name="google-site-verification" content="l6g_9hQH4zBJBvdZRJwbw-WvHDHel8wqNh0QQuNWmAM" />
-  <link rel="stylesheet" href="styles.css?v=43" />
+  <link rel="stylesheet" href="styles.css?v=44" />
 </head>
 <body class="pb-16 sm:pb-12">
   <canvas id="confetti-canvas" class="fixed inset-0 pointer-events-none z-[80]"></canvas>
@@ -194,6 +194,12 @@
       </div>
     </div>
   </header>
+
+  <!-- شريط تنبيه دائم عند اللعب بوضع الضيف المؤقت -->
+  <div id="guest-warning-banner" class="hidden bg-amber-50 border-b border-amber-300 text-amber-950 px-3 py-1.5 text-[11px] sm:text-xs font-extrabold flex flex-wrap items-center justify-center gap-2 text-center">
+    <span data-i18n="guest_warn_msg">⚠️ تنبيه: أنت تلعب كضيف (Guest). سيتم حذف جميع النجوم والعملات والإنجازات بمجرد خروجك أو إغلاق الصفحة!</span>
+    <button type="button" onclick="openWelcomeScreen()" class="px-2.5 py-0.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[10px] font-black transition" data-i18n="header_login">تسجيل الدخول</button>
+  </div>
 
   <main class="max-w-7xl mx-auto px-2.5 sm:px-5 mt-3 sm:mt-4 space-y-3 sm:space-y-4">
     <!-- شريط معلومات المرحلة -->
@@ -1037,20 +1043,30 @@
             </div>
           </div>
 
-          <!-- حذف الحساب (للحساب المحلي فقط) -->
-          <div id="account-local-delete-wrap" class="pt-1 border-t border-slate-100">
-            <button data-i18n="acc_delete_link" type="button" onclick="toggleDeleteAccountConfirm(true)" class="text-[11px] font-extrabold text-rose-600 hover:text-rose-800 underline">
-              🗑️ حذف هذا الحساب من المتصفح
+          <!-- حذف الحساب (للحساب المحلي أو السحابي عبر نافذة تأكيد واضحة) -->
+          <div id="account-local-delete-wrap" class="pt-2 border-t border-slate-100">
+            <button type="button" onclick="openCurrentAccountDeleteModal()" class="w-full py-2 px-3 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-black transition inline-flex items-center justify-center gap-1.5">
+              <span data-i18n="del_acc_btn">🗑️ حذف الحساب نهائياً</span>
             </button>
-            <div id="account-delete-confirm-box" class="hidden mt-2 p-3 rounded-xl bg-rose-50 border border-rose-200 space-y-2">
-              <div data-i18n="acc_delete_warn" class="text-xs font-extrabold text-rose-900">هل أنت متأكد من حذف الحساب وجميع بياناته المحفوظة محلياً؟ يُنصح بتصدير ملف .TBOT أولاً.</div>
-              <div class="flex items-center gap-2">
-                <button data-i18n="acc_delete_yes" type="button" onclick="executeDeleteCurrentAccount()" class="flex-1 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-black">نعم، احذف الحساب</button>
-                <button data-i18n="acc_cancel" type="button" onclick="toggleDeleteAccountConfirm(false)" class="px-3 py-1.5 rounded-lg bg-slate-200 text-slate-700 text-xs font-extrabold">إلغاء</button>
-              </div>
-            </div>
           </div>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- نافذة التأكيد الإلزامية قبل حذف الحساب (محلي أو سحابي) -->
+  <div id="delete-account-modal" class="hidden fixed inset-0 z-[78] bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-5 sm:p-6 shadow-2xl border border-rose-200 space-y-4 text-center">
+      <div class="w-14 h-14 mx-auto rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center text-3xl">🗑️</div>
+      <h3 data-i18n="del_acc_modal_title" class="text-lg font-black text-slate-900">تأكيد حذف الحساب</h3>
+      <div id="delete-account-target-lbl" class="text-xs font-black text-indigo-700"></div>
+      <p data-i18n="del_acc_warn" class="text-xs font-extrabold text-rose-900 bg-rose-50 border border-rose-200 rounded-2xl p-3 leading-relaxed">
+        ⚠️ تحذير: حذف هذا الحساب سيؤدي إلى خسارة جميع المراحل والنجوم والعملات والأوسمة نهائياً ولا يمكن التراجع!
+      </p>
+      <div id="delete-account-status" class="hidden text-xs font-extrabold text-rose-700"></div>
+      <div class="flex items-center gap-2 pt-1">
+        <button type="button" onclick="closeDeleteAccountModal()" data-i18n="acc_cancel" class="flex-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-black transition">إلغاء</button>
+        <button id="btn-confirm-del-acc" type="button" onclick="confirmDeleteAccountAction()" data-i18n="del_acc_confirm_btn" class="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black shadow transition">نعم، احذف نهائياً</button>
       </div>
     </div>
   </div>
@@ -1146,56 +1162,72 @@
               </div>
             </div>
 
-            <!-- تسجيل الدخول السحابي عبر Firebase (Google + بريد إلكتروني) -->
-            <div class="fb-cloud-only hidden p-3 rounded-2xl bg-sky-50 border border-sky-200 space-y-2">
-              <div class="text-[11px] font-black text-sky-900 inline-flex items-center gap-1.5"><i data-lucide="cloud" class="w-4 h-4 text-sky-600"></i><span>Firebase Cloud Sync</span></div>
-              <button type="button" onclick="handleCloudGoogleLogin()" class="w-full py-2 px-3 rounded-xl bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 text-xs font-black shadow-sm inline-flex items-center justify-center gap-2 transition">
-                <i class="ph-bold ph-google-logo text-rose-500 text-base"></i>
-                <span>Google Sign-In</span>
-              </button>
-              <form onsubmit="event.preventDefault(); handleCloudEmailSubmit('login', 'w-cloud-email', 'w-cloud-pass', null, showWelcomeStatus)" class="space-y-1.5">
-                <input id="w-cloud-email" type="email" required placeholder="Email" class="w-full px-3 py-2 rounded-xl border border-sky-200 bg-white text-xs font-bold" />
-                <input id="w-cloud-pass" type="password" required minlength="6" placeholder="Password (6+)" class="w-full px-3 py-2 rounded-xl border border-sky-200 bg-white text-xs font-bold" />
-                <div class="grid grid-cols-2 gap-1.5">
-                  <button type="submit" class="py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-black">Sign In</button>
-                  <button type="button" onclick="handleCloudEmailSubmit('register', 'w-cloud-email', 'w-cloud-pass', null, showWelcomeStatus)" class="py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black">Sign Up</button>
+            <!-- مبدّل وضع الحفظ (وضع واحد فقط في كل مرة: سحابي أو محلي) -->
+            <div id="welcome-storage-switcher" class="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-slate-100 border border-slate-200">
+              <button id="wmode-cloud" data-i18n="mode_cloud_tab" type="button" onclick="switchWelcomeStorageMode('cloud')" class="py-2 px-2 rounded-xl text-[11px] sm:text-xs font-black bg-sky-600 text-white shadow-sm transition truncate">☁️ حساب سحابي (Cloud)</button>
+              <button id="wmode-local" data-i18n="mode_local_tab" type="button" onclick="switchWelcomeStorageMode('local')" class="py-2 px-2 rounded-xl text-[11px] sm:text-xs font-black text-slate-600 hover:text-slate-900 transition truncate">💻 حساب محلي (Local)</button>
+            </div>
+
+            <!-- لوحة الحساب السحابي فقط (Firebase) -->
+            <div id="welcome-cloud-panel" class="space-y-2.5">
+              <div class="fb-cloud-only hidden p-3.5 rounded-2xl bg-sky-50 border border-sky-200 space-y-2.5">
+                <div class="text-xs font-black text-sky-900 inline-flex items-center gap-1.5"><i data-lucide="cloud" class="w-4 h-4 text-sky-600"></i><span data-i18n="fb_cloud_title">حساب سحابي (Firebase)</span></div>
+                <button type="button" onclick="handleCloudGoogleLogin()" class="w-full py-2.5 px-3 rounded-xl bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 text-xs font-black shadow-sm inline-flex items-center justify-center gap-2 transition">
+                  <i class="ph-bold ph-google-logo text-rose-500 text-base"></i>
+                  <span data-i18n="fb_google_btn">تسجيل الدخول بحساب Google</span>
+                </button>
+                <form onsubmit="event.preventDefault(); handleCloudEmailSubmit('login', 'w-cloud-email', 'w-cloud-pass', null, showWelcomeStatus)" class="space-y-2">
+                  <input id="w-cloud-email" data-i18n-placeholder="fb_email_ph" type="email" required placeholder="البريد الإلكتروني" class="w-full px-3 py-2.5 rounded-xl border border-sky-200 bg-white text-xs font-bold" />
+                  <input id="w-cloud-pass" data-i18n-placeholder="fb_pass_ph" type="password" required minlength="6" placeholder="كلمة السر (6 أحرف أو أكثر)" class="w-full px-3 py-2.5 rounded-xl border border-sky-200 bg-white text-xs font-bold" />
+                  <div class="grid grid-cols-2 gap-1.5">
+                    <button type="submit" data-i18n="fb_signin_btn" class="py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-black transition">دخول سحابي</button>
+                    <button type="button" data-i18n="fb_signup_btn" onclick="handleCloudEmailSubmit('register', 'w-cloud-email', 'w-cloud-pass', null, showWelcomeStatus)" class="py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black transition">إنشاء حساب سحابي</button>
+                  </div>
+                </form>
+              </div>
+              <div class="fb-setup-banner flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-sky-50 border border-sky-200 text-[11px] font-bold text-sky-900">
+                <span class="inline-flex items-center gap-1.5"><i data-lucide="cloud-off" class="w-3.5 h-3.5 text-sky-600"></i><span data-i18n="fb_cloud_title">حساب سحابي (Firebase)</span></span>
+                <button type="button" onclick="closeWelcomeScreen(); openAccountModal(); toggleCloudConfigPanel();" class="text-sky-700 hover:text-sky-900 font-black underline">Setup</button>
+              </div>
+            </div>
+
+            <!-- لوحة الحساب المحلي فقط -->
+            <div id="welcome-local-panel" class="hidden space-y-3">
+              <div id="welcome-forms-wrap" class="space-y-3">
+                <div id="welcome-accounts-wrap" class="hidden space-y-1.5 bg-slate-50 border border-slate-200 rounded-2xl p-2.5">
+                  <div data-i18n="acc_saved_on_device" class="text-[11px] font-extrabold text-slate-600">حسابات مسجّلة على هذا الجهاز:</div>
+                  <div id="welcome-accounts-list" class="flex flex-wrap gap-1.5"></div>
                 </div>
-              </form>
-            </div>
 
-            <div class="fb-setup-banner flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-sky-50 border border-sky-200 text-[11px] font-bold text-sky-900">
-              <span class="inline-flex items-center gap-1.5"><i data-lucide="cloud-off" class="w-3.5 h-3.5 text-sky-600"></i><span>Firebase Cloud</span></span>
-              <button type="button" onclick="closeWelcomeScreen(); openAccountModal(); toggleCloudConfigPanel();" class="text-sky-700 hover:text-sky-900 font-black underline">Setup</button>
-            </div>
+                <div class="bg-slate-100 p-1 rounded-2xl flex items-center gap-1 border border-slate-200">
+                  <button id="wtab-login" data-i18n="acc_tab_login" type="button" onclick="switchWelcomeAuthTab('login')" class="flex-1 py-2 rounded-xl text-xs font-black bg-white text-indigo-700 shadow-sm transition">🔑 تسجيل الدخول</button>
+                  <button id="wtab-reg" data-i18n="acc_tab_reg" type="button" onclick="switchWelcomeAuthTab('register')" class="flex-1 py-2 rounded-xl text-xs font-black text-slate-600 hover:text-slate-900 transition">✨ مستخدم جديد</button>
+                </div>
 
-            <div id="welcome-forms-wrap" class="space-y-3">
-              <div id="welcome-accounts-wrap" class="hidden space-y-1.5 bg-slate-50 border border-slate-200 rounded-2xl p-2.5">
-                <div data-i18n="acc_saved_on_device" class="text-[11px] font-extrabold text-slate-600">حسابات مسجّلة على هذا الجهاز:</div>
-                <div id="welcome-accounts-list" class="flex flex-wrap gap-1.5"></div>
+                <form id="welcome-login-form" onsubmit="handleWelcomeLoginSubmit(event)" class="space-y-2.5">
+                  <input id="w-login-user" oninput="syncWelcomeLoginPasswordUI(this.value)" data-i18n-placeholder="ph_login_user" type="text" required autocomplete="username" placeholder="اسم المستخدم" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm font-bold focus:outline-none focus:ring-2 focus:ring-indigo-400" />
+                  <div id="w-login-pass-wrap">
+                    <input id="w-login-pass" data-i18n-placeholder="acc_password" type="password" autocomplete="current-password" placeholder="كلمة السر" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm font-bold focus:outline-none focus:ring-2 focus:ring-indigo-400" />
+                  </div>
+                  <div id="w-login-nopin-hint" data-i18n="local_no_pin_hint" class="hidden text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl px-2.5 py-1.5">هذا الحساب بدون رمز سر — اضغط دخول مباشرة!</div>
+                  <button data-i18n="acc_login_btn" type="submit" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-sm shadow transition">🚀 دخول إلى حسابي</button>
+                </form>
+
+                <form id="welcome-reg-form" onsubmit="handleWelcomeRegisterSubmit(event)" class="hidden space-y-2.5">
+                  <input id="w-reg-user" data-i18n-placeholder="ph_reg_user" type="text" required minlength="2" autocomplete="username" placeholder="اسم المستخدم الجديد" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm font-bold focus:outline-none focus:ring-2 focus:ring-emerald-400" />
+                  <button id="btn-toggle-reg-pin" type="button" onclick="toggleLocalRegPin()" data-i18n="local_pin_toggle_add" class="w-full py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-[11px] font-extrabold transition">🔒 إضافة رمز حماية (اختياري)</button>
+                  <div id="w-reg-pin-fields" class="hidden space-y-2">
+                    <input id="w-reg-pass" data-i18n-placeholder="ph_reg_pass" type="password" minlength="4" autocomplete="new-password" placeholder="كلمة السر" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm font-bold focus:outline-none focus:ring-2 focus:ring-emerald-400" />
+                    <input id="w-reg-conf" data-i18n-placeholder="ph_reg_confirm" type="password" minlength="4" autocomplete="new-password" placeholder="تأكيد كلمة السر" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm font-bold focus:outline-none focus:ring-2 focus:ring-emerald-400" />
+                  </div>
+                  <button data-i18n="acc_reg_btn" type="submit" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-sm shadow transition">✨ إنشاء الحساب وتفعيل الحفظ الآلي</button>
+                </form>
               </div>
-
-              <div class="bg-slate-100 p-1 rounded-2xl flex items-center gap-1 border border-slate-200">
-                <button id="wtab-login" data-i18n="acc_tab_login" type="button" onclick="switchWelcomeAuthTab('login')" class="flex-1 py-2 rounded-xl text-xs font-black bg-white text-indigo-700 shadow-sm transition">🔑 تسجيل الدخول</button>
-                <button id="wtab-reg" data-i18n="acc_tab_reg" type="button" onclick="switchWelcomeAuthTab('register')" class="flex-1 py-2 rounded-xl text-xs font-black text-slate-600 hover:text-slate-900 transition">✨ مستخدم جديد</button>
-              </div>
-
-              <form id="welcome-login-form" onsubmit="handleWelcomeLoginSubmit(event)" class="space-y-2.5">
-                <input id="w-login-user" data-i18n-placeholder="ph_login_user" type="text" required autocomplete="username" placeholder="اسم المستخدم" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm font-bold focus:outline-none focus:ring-2 focus:ring-indigo-400" />
-                <input id="w-login-pass" data-i18n-placeholder="acc_password" type="password" required autocomplete="current-password" placeholder="كلمة السر" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm font-bold focus:outline-none focus:ring-2 focus:ring-indigo-400" />
-                <button data-i18n="acc_login_btn" type="submit" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-sm shadow transition">🚀 دخول إلى حسابي</button>
-              </form>
-
-              <form id="welcome-reg-form" onsubmit="handleWelcomeRegisterSubmit(event)" class="hidden space-y-2.5">
-                <input id="w-reg-user" data-i18n-placeholder="ph_reg_user" type="text" required minlength="2" autocomplete="username" placeholder="اسم المستخدم الجديد" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm font-bold focus:outline-none focus:ring-2 focus:ring-emerald-400" />
-                <input id="w-reg-pass" data-i18n-placeholder="ph_reg_pass" type="password" required minlength="4" autocomplete="new-password" placeholder="كلمة السر" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm font-bold focus:outline-none focus:ring-2 focus:ring-emerald-400" />
-                <input id="w-reg-conf" data-i18n-placeholder="ph_reg_confirm" type="password" required minlength="4" autocomplete="new-password" placeholder="تأكيد كلمة السر" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm font-bold focus:outline-none focus:ring-2 focus:ring-emerald-400" />
-                <button data-i18n="acc_reg_btn" type="submit" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-sm shadow transition">✨ إنشاء الحساب وتفعيل الحفظ الآلي</button>
-              </form>
             </div>
           </div>
 
           <div class="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs">
-            <button data-i18n="acc_guest_btn" type="button" onclick="closeWelcomeScreen()" class="text-slate-600 hover:text-slate-900 font-extrabold underline">المتابعة كضيف مؤقتاً</button>
+            <button data-i18n="guest_btn_temp" type="button" onclick="enterTempGuestMode()" class="px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 font-extrabold transition">👤 دخول كضيف (مؤقت)</button>
             <button data-i18n="acc_import_tbot" type="button" onclick="closeWelcomeScreen(); openTbotModal();" class="text-emerald-700 hover:text-emerald-900 font-extrabold">💾 استيراد ملف .TBOT</button>
           </div>
         </div>
@@ -1531,26 +1563,27 @@
   <!-- محرك Three.js للعرض ثلاثي الأبعاد الاحترافي (مع بديل CSS 3D تلقائي عند عدم توفر الإنترنت) -->
   <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
   <!-- الوحدات البرمجية بالترتيب (تعمل مباشرة عبر file:// أو HTTP/HTTPS) -->
-  <script src="js/utils.js?v=43"></script>
-  <script src="js/levels.js?v=43"></script>
-  <script src="js/data.js?v=43"></script>
-  <script src="js/state.js?v=43"></script>
-  <script src="js/shop.js?v=43"></script>
-  <script src="js/i18n.js?v=43"></script>
-  <script src="js/i18n_langs.js?v=43"></script>
-  <script src="js/i18n_de.js?v=43"></script>
-  <script src="js/menu.js?v=43"></script>
-  <script src="js/fullscreen.js?v=43"></script>
-  <script src="js/floating-board.js?v=43"></script>
-  <script src="js/tour.js?v=43"></script>
-  <script src="js/firebase-sync.js?v=43"></script>
-  <script src="js/account.js?v=43"></script>
-  <script src="js/social.js?v=43"></script>
-  <script src="js/renderer3d.js?v=43"></script>
-  <script src="js/engine.js?v=43"></script>
-  <script src="js/workspace.js?v=43"></script>
-  <script src="js/modals.js?v=43"></script>
-  <script src="js/editor.js?v=43"></script>
-  <script src="js/main.js?v=43"></script>
+  <script src="js/utils.js?v=44"></script>
+  <script src="js/levels.js?v=44"></script>
+  <script src="js/data.js?v=44"></script>
+  <script src="js/state.js?v=44"></script>
+  <script src="js/shop.js?v=44"></script>
+  <script src="js/i18n.js?v=44"></script>
+  <script src="js/i18n_langs.js?v=44"></script>
+  <script src="js/i18n_de.js?v=44"></script>
+  <script src="js/menu.js?v=44"></script>
+  <script src="js/fullscreen.js?v=44"></script>
+  <script src="js/floating-board.js?v=44"></script>
+  <script src="js/tour.js?v=44"></script>
+  <script src="js/firebase-sync.js?v=44"></script>
+  <script src="js/account.js?v=44"></script>
+  <script src="js/social.js?v=44"></script>
+  <script src="js/robot-idle.js?v=44"></script>
+  <script src="js/renderer3d.js?v=44"></script>
+  <script src="js/engine.js?v=44"></script>
+  <script src="js/workspace.js?v=44"></script>
+  <script src="js/modals.js?v=44"></script>
+  <script src="js/editor.js?v=44"></script>
+  <script src="js/main.js?v=44"></script>
 </body>
 </html>
