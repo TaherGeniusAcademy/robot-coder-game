@@ -158,6 +158,10 @@ const I18N_UI = {
     sw_update_msg: '🚀 يتوفر تحديث جديد للعبة',
     sw_update_now: 'تحديث الآن',
     sw_update_later: 'لاحقاً',
+    sw_updating: '⏳ جاري التحديث...',
+    daily_toast_msg: '🔥 تحدي اليوم العالمي جاهز! هل يمكنك حلّه؟',
+    daily_toast_play: 'العب الآن',
+    daily_toast_later: 'لاحقاً',
 
     map_title: '🗺️ خريطة العوالم العشرة (90 مرحلة)',
     map_sub: 'جميع المراحل مفتوحة للتجربة مباشرة — اجمع 270 نجمة!',
@@ -814,6 +818,10 @@ const I18N_UI = {
     sw_update_msg: '🚀 Une nouvelle mise à jour est disponible',
     sw_update_now: 'Mettre à jour',
     sw_update_later: 'Plus tard',
+    sw_updating: '⏳ Mise à jour...',
+    daily_toast_msg: '🔥 Le défi quotidien est prêt ! Prêt à le relever ?',
+    daily_toast_play: 'Jouer',
+    daily_toast_later: 'Plus tard',
 
     map_title: '🗺️ Carte des 13 mondes (90 niveaux)',
     map_sub: 'Tous les niveaux sont accessibles librement — récolte 270 étoiles !',
@@ -1470,6 +1478,10 @@ const I18N_UI = {
     sw_update_msg: '🚀 A new game update is available',
     sw_update_now: 'Update Now',
     sw_update_later: 'Later',
+    sw_updating: '⏳ Updating...',
+    daily_toast_msg: '🔥 Today\'s Daily Challenge is ready! Can you beat it?',
+    daily_toast_play: 'Play Now',
+    daily_toast_later: 'Later',
 
     map_title: '🗺️ Ten Worlds Map (90 Levels)',
     map_sub: 'All levels are unlocked to try right away — collect 270 stars!',
@@ -2607,5 +2619,6 @@ function setLanguage(lang) {
   if (typeof refreshClassroomTranslations === 'function') refreshClassroomTranslations();
   if (typeof refreshRobotStudioTranslations === 'function') refreshRobotStudioTranslations();
   if (typeof refreshSwUpdateBannerTranslations === 'function') refreshSwUpdateBannerTranslations();
+  if (typeof refreshDailyToastTranslations === 'function') refreshDailyToastTranslations();
   playSound('click');
 }
