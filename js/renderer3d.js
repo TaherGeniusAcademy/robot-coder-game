@@ -787,6 +787,7 @@ function build3DRobot() {
   r3d.robotThruster = thruster;
   r3d.robotJetFlames = flameGrp;
   r3d.robotBlasterMesh = blasterGrp;
+  if (typeof buildRobotIdleProps === 'function') buildRobotIdleProps(THREE, inner, g);
   r3d.rootGroup.add(g);
 }
 
@@ -2352,6 +2353,15 @@ function start3DLoop() {
       r3d.robotRotY = dampVal(r3d.robotRotY, r3d.robotTargetRotY, rotLambda, dt);
       r3d.robotInner.rotation.y = r3d.robotRotY;
 
+      // حركات الخمول العشوائية الـ 14 (تُلغى فوراً لحظة بدء التشغيل!)
+      const canPlayIdle = !isEd && !isRunning && !r3d.jumpAnim.active && !robot.flying && r3d.cam.preset !== 'pov';
+      const idleOff = (typeof updateRobotIdleAnim === 'function')
+        ? updateRobotIdleAnim(dt, robotY, canPlayIdle)
+        : { ox: 0, oy: 0, oz: 0 };
+      robotY += idleOff.oy;
+      r3d._idleOffX = idleOff.ox;
+      r3d._idleOffZ = idleOff.oz;
+
       if (r3d.robotAntennaTip) {
         r3d.robotAntennaTip.material.emissiveIntensity = 1.0 + Math.sin(r3d.clock * 6) * 0.5;
       }
@@ -2381,7 +2391,7 @@ function start3DLoop() {
       if (showShadow) {
         const groundY = Math.max(0, baseElevY);
         const hAbove = Math.max(0, robotY - groundY);
-        r3d.robotContactShadow.position.set(r3d.robotPos.x, groundY + 0.025, r3d.robotPos.z);
+        r3d.robotContactShadow.position.set(r3d.robotPos.x + (r3d._idleOffX || 0), groundY + 0.025, r3d.robotPos.z + (r3d._idleOffZ || 0));
         const sScale = Math.min(1.95, 1.0 + hAbove * 0.58);
         r3d.robotContactShadow.scale.set(sScale, 1, sScale);
         r3d.robotContactShadow.material.opacity = Math.max(0.14, 0.56 - hAbove * 0.28);
