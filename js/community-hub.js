@@ -4,8 +4,12 @@
  * وتصفّح المراحل بالأحدث أو الأكثر إعجاباً أو الأصعب مع ترجمة كاملة لجميع اللغات الـ 7.
  *****************************************************************/
 const COMMUNITY_LOCAL_LIKES_KEY = 'robot_coder_v46_comm_likes';
+const COMMUNITY_ROBOT_LIKES_KEY = 'robot_coder_v61_comm_robot_likes';
+let communityHubSection = 'levels'; // 'levels' | 'robots'
 let communityFilter = 'newest'; // 'newest' | 'liked' | 'hard'
+let communityRobotsFilter = 'newest'; // 'newest' | 'liked'
 let communityCache = [];
+let communityRobotsCache = [];
 
 function detectMechanicsTags(grid) {
   const s = new Set();
@@ -90,12 +94,37 @@ async function publishEditorLevelToCommunity() {
   }
 }
 
-function openCommunityHubModal() {
+function openCommunityHubModal(section = null) {
   ensureCommunityHubModal();
+  if (section === 'robots' || section === 'levels') communityHubSection = section;
   refreshCommunityHubTranslations();
   document.getElementById('community-hub-modal').classList.remove('hidden');
-  loadAndRenderCommunityLevels(communityFilter);
+  switchCommunitySection(communityHubSection);
   playSound('click');
+}
+
+function switchCommunitySection(sec) {
+  communityHubSection = sec === 'robots' ? 'robots' : 'levels';
+  const lvlTab = document.getElementById('comm-sec-levels');
+  const botTab = document.getElementById('comm-sec-robots');
+  const lvlFilters = document.getElementById('comm-levels-filters');
+  const botFilters = document.getElementById('comm-robots-filters');
+  const lvlList = document.getElementById('community-levels-list');
+  const botList = document.getElementById('community-robots-list');
+
+  if (lvlTab) lvlTab.className = communityHubSection === 'levels' ? 'flex-1 py-2 rounded-xl text-xs font-black bg-indigo-600 text-white shadow-sm transition' : 'flex-1 py-2 rounded-xl text-xs font-black text-slate-600 hover:bg-slate-100 transition';
+  if (botTab) botTab.className = communityHubSection === 'robots' ? 'flex-1 py-2 rounded-xl text-xs font-black bg-purple-600 text-white shadow-sm transition' : 'flex-1 py-2 rounded-xl text-xs font-black text-slate-600 hover:bg-slate-100 transition';
+
+  if (lvlFilters) lvlFilters.classList.toggle('hidden', communityHubSection !== 'levels');
+  if (botFilters) botFilters.classList.toggle('hidden', communityHubSection !== 'robots');
+  if (lvlList) lvlList.classList.toggle('hidden', communityHubSection !== 'levels');
+  if (botList) botList.classList.toggle('hidden', communityHubSection !== 'robots');
+
+  if (communityHubSection === 'robots') {
+    loadAndRenderCommunityRobots(communityRobotsFilter);
+  } else {
+    loadAndRenderCommunityLevels(communityFilter);
+  }
 }
 
 function closeCommunityHubModal() {
@@ -117,28 +146,37 @@ function ensureCommunityHubModal() {
         </div>
         <button type="button" onclick="closeCommunityHubModal()" class="w-8 h-8 rounded-xl bg-white border border-slate-200 font-black">✕</button>
       </div>
-      <div class="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center gap-1.5 shrink-0">
+      <div class="px-4 pt-2.5 pb-1.5 bg-slate-50 border-b border-slate-200 flex items-center gap-1.5 shrink-0">
+        <button id="comm-sec-levels" type="button" onclick="switchCommunitySection('levels')" class="flex-1 py-2 rounded-xl text-xs font-black bg-indigo-600 text-white shadow-sm transition">${t('comm_sec_levels')}</button>
+        <button id="comm-sec-robots" type="button" onclick="switchCommunitySection('robots')" class="flex-1 py-2 rounded-xl text-xs font-black text-slate-600 hover:bg-slate-100 transition">${t('comm_sec_robots')}</button>
+      </div>
+      <div id="comm-levels-filters" class="px-4 py-2 bg-slate-50/70 border-b border-slate-200 flex items-center gap-1.5 shrink-0">
         <button id="comm-tab-newest" type="button" onclick="loadAndRenderCommunityLevels('newest')" class="px-3 py-1.5 rounded-xl text-[11px] font-black bg-white border border-slate-200 hover:bg-indigo-50" data-i18n="comm_newest">${t('comm_newest')}</button>
         <button id="comm-tab-liked" type="button" onclick="loadAndRenderCommunityLevels('liked')" class="px-3 py-1.5 rounded-xl text-[11px] font-black bg-white border border-slate-200 hover:bg-rose-50" data-i18n="comm_liked">${t('comm_liked')}</button>
         <button id="comm-tab-hard" type="button" onclick="loadAndRenderCommunityLevels('hard')" class="px-3 py-1.5 rounded-xl text-[11px] font-black bg-white border border-slate-200 hover:bg-amber-50" data-i18n="comm_hard">${t('comm_hard')}</button>
       </div>
+      <div id="comm-robots-filters" class="hidden px-4 py-2 bg-slate-50/70 border-b border-slate-200 flex items-center gap-1.5 shrink-0">
+        <button id="comm-rtab-newest" type="button" onclick="loadAndRenderCommunityRobots('newest')" class="px-3 py-1.5 rounded-xl text-[11px] font-black bg-white border border-slate-200 hover:bg-purple-50">${t('comm_newest')}</button>
+        <button id="comm-rtab-liked" type="button" onclick="loadAndRenderCommunityRobots('liked')" class="px-3 py-1.5 rounded-xl text-[11px] font-black bg-white border border-slate-200 hover:bg-rose-50">${t('comm_liked')}</button>
+      </div>
       <div id="community-levels-list" class="p-4 overflow-y-auto space-y-2.5 text-xs custom-scroll flex-1"></div>
+      <div id="community-robots-list" class="hidden p-4 overflow-y-auto custom-scroll flex-1"></div>
     </div>
   `;
   document.body.appendChild(div);
 }
 
 function refreshCommunityHubTranslations() {
-  const title = document.getElementById('comm-modal-title');
-  if (title) title.textContent = t('comm_title');
-  const sub = document.getElementById('comm-modal-sub');
-  if (sub) sub.textContent = t('comm_sub');
-  const tn = document.getElementById('comm-tab-newest');
-  if (tn) tn.textContent = t('comm_newest');
-  const tl = document.getElementById('comm-tab-liked');
-  if (tl) tl.textContent = t('comm_liked');
-  const th = document.getElementById('comm-tab-hard');
-  if (th) th.textContent = t('comm_hard');
+  const set = (id, key) => { const el = document.getElementById(id); if (el) el.textContent = t(key); };
+  set('comm-modal-title', 'comm_title');
+  set('comm-modal-sub', 'comm_sub');
+  set('comm-sec-levels', 'comm_sec_levels');
+  set('comm-sec-robots', 'comm_sec_robots');
+  set('comm-tab-newest', 'comm_newest');
+  set('comm-tab-liked', 'comm_liked');
+  set('comm-tab-hard', 'comm_hard');
+  set('comm-rtab-newest', 'comm_newest');
+  set('comm-rtab-liked', 'comm_liked');
 }
 
 function highlightCommunityFilterTab(filter) {
@@ -303,3 +341,162 @@ function playCommunityLevel(idx) {
   sync3DBoard(true);
   playSound('click');
 }
+
+// ================================================================
+// معرض نماذج الروبوتات في المجتمع (community_robots في Firestore)
+// ================================================================
+async function shareCustomRobotToCommunity(robotId) {
+  if (typeof ensureCustomRobotsInitialized === 'function') ensureCustomRobotsInitialized();
+  const list = (typeof myCustomRobots !== 'undefined' && Array.isArray(myCustomRobots)) ? myCustomRobots : [];
+  const item = list.find((r) => r && r.id === robotId);
+  if (!item) return;
+
+  if (!(typeof fbDb !== 'undefined' && fbDb && typeof fbEnabled !== 'undefined' && fbEnabled)) {
+    showToast(t('comm_robot_offline'), 2800);
+    if (typeof playSound === 'function') playSound('error');
+    return;
+  }
+  const curUid = (typeof fbUser !== 'undefined' && fbUser && fbUser.uid) ? fbUser.uid : '';
+  if (!curUid) {
+    showToast(t('comm_robot_login_req'), 3000);
+    if (typeof playSound === 'function') playSound('error');
+    return;
+  }
+  const authorName = studentName || (fbUser && fbUser.displayName) || activeUsername || 'Coder';
+  const avatarUrl = item.avatarDataUrl || (typeof getCustomRobotDataUrl === 'function' ? getCustomRobotDataUrl(item.config) : '');
+  try {
+    await fbDb.collection('community_robots').add({
+      name: item.name || 'Custom Bot',
+      authorUid: curUid,
+      authorName,
+      authorAvatar: playerAvatar || '',
+      config: { ...(item.config || {}) },
+      avatarDataUrl: avatarUrl,
+      likes: 0,
+      createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+    });
+    showToast(t('comm_robot_shared_ok'), 2600);
+    if (typeof playSound === 'function') playSound('win');
+  } catch (err) {
+    showToast(`${t('comm_robot_share_err')} ${err.message || ''}`, 3000);
+    if (typeof playSound === 'function') playSound('error');
+  }
+}
+
+function highlightCommunityRobotFilterTab(filter) {
+  [['newest', 'comm-rtab-newest'], ['liked', 'comm-rtab-liked']].forEach(([k, id]) => {
+    const btn = document.getElementById(id);
+    if (!btn) return;
+    btn.className = k === filter
+      ? 'px-3 py-1.5 rounded-xl text-[11px] font-black bg-purple-600 text-white border border-purple-700 shadow-sm'
+      : 'px-3 py-1.5 rounded-xl text-[11px] font-black bg-white border border-slate-200 hover:bg-slate-100 text-slate-700';
+  });
+}
+
+async function loadAndRenderCommunityRobots(filter = 'newest') {
+  communityRobotsFilter = filter;
+  highlightCommunityRobotFilterTab(filter);
+  const list = document.getElementById('community-robots-list');
+  if (!list) return;
+  if (!(typeof fbDb !== 'undefined' && fbDb && typeof fbEnabled !== 'undefined' && fbEnabled)) {
+    list.innerHTML = `<div class="p-6 text-center text-slate-500 font-bold text-xs">${t('comm_offline')}</div>`;
+    return;
+  }
+  list.innerHTML = `<div class="p-6 text-center text-slate-400 font-bold text-xs">${t('comm_loading')}</div>`;
+  try {
+    const ref = fbDb.collection('community_robots');
+    const q = filter === 'liked' ? ref.orderBy('likes', 'desc').limit(40) : ref.orderBy('createdAt', 'desc').limit(40);
+    const snap = await q.get();
+    communityRobotsCache = [];
+    snap.forEach((doc) => {
+      communityRobotsCache.push({ id: doc.id, ...doc.data() });
+    });
+    renderCommunityRobotsGrid();
+  } catch (err) {
+    list.innerHTML = `<div class="p-6 text-center text-rose-600 font-bold text-xs">${t('comm_err_load')}</div>`;
+  }
+}
+
+function renderCommunityRobotsGrid() {
+  const list = document.getElementById('community-robots-list');
+  if (!list) return;
+  if (communityRobotsCache.length === 0) {
+    list.innerHTML = `<div class="p-6 text-center text-slate-500 font-bold text-xs">${t('comm_robots_empty')}</div>`;
+    return;
+  }
+  const likedMap = safeGetStorage(COMMUNITY_ROBOT_LIKES_KEY, {});
+  const curUid = (typeof fbUser !== 'undefined' && fbUser && fbUser.uid) ? fbUser.uid : '';
+  list.innerHTML = `<div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">${communityRobotsCache.map((bot, idx) => {
+    const imgSrc = bot.avatarDataUrl || (typeof getCustomRobotDataUrl === 'function' && bot.config ? getCustomRobotDataUrl(bot.config) : '');
+    const av = typeof buildAvatarImgHtml === 'function' ? buildAvatarImgHtml(bot.authorAvatar, bot.authorName, 'w-5 h-5') : '';
+    const isLiked = !!likedMap[bot.id];
+    const isOwner = Boolean(curUid && bot.authorUid && bot.authorUid === curUid);
+    const delBtn = isOwner
+      ? `<button type="button" onclick="deleteCommunityRobot(${idx})" title="${escapeHtml(t('comm_robot_del'))}" class="px-2 py-1 rounded-lg bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 text-[11px] font-black transition">🗑️</button>`
+      : '';
+    return `
+      <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col items-center text-center gap-2">
+        <img src="${escapeHtml(imgSrc)}" alt="${escapeHtml(bot.name || 'Bot')}" class="w-16 h-16 rounded-2xl border-2 border-indigo-200 shadow bg-slate-900" />
+        <div class="text-xs font-black text-slate-900 truncate w-full">${escapeHtml(bot.name || 'Community Bot')}</div>
+        <div class="flex items-center justify-center gap-1 text-[10px] font-bold text-slate-500 truncate w-full">${av}<span class="truncate">${escapeHtml(bot.authorName || 'Coder')}</span></div>
+        <button type="button" onclick="importCommunityRobot(${idx})" class="w-full py-1.5 px-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-[10px] font-black transition">${t('comm_robot_import_btn')}</button>
+        <div class="w-full flex items-center justify-center gap-1">
+          <button type="button" onclick="likeCommunityRobot(${idx})" class="flex-1 py-1 px-2 rounded-lg border text-[10px] font-black transition ${isLiked ? 'bg-rose-500 text-white border-rose-600' : 'bg-white text-rose-600 border-rose-200 hover:bg-rose-50'}">❤️ ${bot.likes || 0}</button>
+          ${delBtn}
+        </div>
+      </div>
+    `;
+  }).join('')}</div>`;
+}
+
+async function likeCommunityRobot(idx) {
+  const bot = communityRobotsCache[idx];
+  if (!bot || !fbDb) return;
+  const likedMap = safeGetStorage(COMMUNITY_ROBOT_LIKES_KEY, {});
+  if (likedMap[bot.id]) return;
+  likedMap[bot.id] = true;
+  safeSetStorage(COMMUNITY_ROBOT_LIKES_KEY, likedMap);
+  bot.likes = (bot.likes || 0) + 1;
+  renderCommunityRobotsGrid();
+  try {
+    await fbDb.collection('community_robots').doc(bot.id).update({ likes: firebase.firestore.FieldValue.increment(1) });
+  } catch (_) {}
+  if (typeof playSound === 'function') playSound('gem');
+}
+
+function importCommunityRobot(idx) {
+  const bot = communityRobotsCache[idx];
+  if (!bot || typeof importCustomRobotFromCommunity !== 'function') return;
+  importCustomRobotFromCommunity(bot);
+}
+
+async function deleteCommunityRobot(idx) {
+  const bot = communityRobotsCache[idx];
+  const curUid = (typeof fbUser !== 'undefined' && fbUser && fbUser.uid) ? fbUser.uid : '';
+  if (!bot || !curUid || !bot.authorUid || bot.authorUid !== curUid) {
+    showToast(t('comm_robot_del_err'), 2800);
+    if (typeof playSound === 'function') playSound('error');
+    return;
+  }
+  const okConfirm = typeof window !== 'undefined' && typeof window.confirm === 'function'
+    ? window.confirm(t('comm_robot_del_confirm'))
+    : false;
+  if (!okConfirm) return;
+  try {
+    await fbDb.collection('community_robots').doc(bot.id).delete();
+    communityRobotsCache.splice(idx, 1);
+    renderCommunityRobotsGrid();
+    showToast(t('comm_robot_del_ok'), 2500);
+    if (typeof playSound === 'function') playSound('click');
+  } catch (err) {
+    showToast(t('comm_robot_del_err'), 2800);
+    if (typeof playSound === 'function') playSound('error');
+  }
+}
+
+window.shareCustomRobotToCommunity = shareCustomRobotToCommunity;
+window.switchCommunitySection = switchCommunitySection;
+window.loadAndRenderCommunityRobots = loadAndRenderCommunityRobots;
+window.likeCommunityRobot = likeCommunityRobot;
+window.importCommunityRobot = importCommunityRobot;
+window.deleteCommunityRobot = deleteCommunityRobot;

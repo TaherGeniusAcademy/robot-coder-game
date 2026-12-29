@@ -521,6 +521,8 @@ function createEmptyPlayerData() {
     collectedBoardCoinsMap: {},
     ownedItems: ['model:classic','model:cube','model:round','model:rover','color:indigo','acc:none','acc:antenna','style:auto'],
     equippedCosmetics: { model: 'classic', color: 'indigo', accessory: 'none', style: 'auto' },
+    myCustomRobots: [],
+    equippedCustomRobotId: null,
     lastLevelIndex: 0,
     unlockAllBlocks: true,
     lastSavedAt: new Date().toISOString(),
@@ -543,6 +545,8 @@ function snapshotCurrentPlayerData() {
     collectedBoardCoinsMap: JSON.parse(JSON.stringify(collectedBoardCoinsMap || {})),
     ownedItems: Array.isArray(ownedItems) ? [...ownedItems] : ['model:classic','model:cube','model:round','model:rover','color:indigo','acc:none','acc:antenna','style:auto'],
     equippedCosmetics: { ...(equippedCosmetics || { model: 'classic', color: 'indigo', accessory: 'none', style: 'auto' }) },
+    myCustomRobots: typeof myCustomRobots !== 'undefined' && Array.isArray(myCustomRobots) ? JSON.parse(JSON.stringify(myCustomRobots)) : [],
+    equippedCustomRobotId: typeof equippedCustomRobotId !== 'undefined' ? (equippedCustomRobotId || null) : null,
     customRobot: typeof customRobotConfig !== 'undefined' ? { ...customRobotConfig } : null,
     lastLevelIndex: isCustomLevelActive ? (Number(lastSavedLevelIndex) || 0) : Math.max(0, Math.min(LEVELS.length - 1, Number(currentLevelIndex) || 0)),
     unlockAllBlocks: !!unlockAllBlocks,
@@ -568,9 +572,16 @@ function applyPlayerDataToGlobals(data) {
   equippedCosmetics = (src.equippedCosmetics && typeof src.equippedCosmetics === 'object')
     ? { model: 'classic', color: 'indigo', accessory: 'none', style: 'auto', ...src.equippedCosmetics }
     : { model: 'classic', color: 'indigo', accessory: 'none', style: 'auto' };
+  if (typeof myCustomRobots !== 'undefined') {
+    myCustomRobots = Array.isArray(src.myCustomRobots) ? JSON.parse(JSON.stringify(src.myCustomRobots)) : [];
+  }
+  if (typeof equippedCustomRobotId !== 'undefined') {
+    equippedCustomRobotId = src.equippedCustomRobotId || null;
+  }
   if (src.customRobot && typeof customRobotConfig !== 'undefined' && typeof normalizeCustomRobot === 'function') {
     customRobotConfig = normalizeCustomRobot(src.customRobot);
   }
+  if (typeof ensureCustomRobotsInitialized === 'function') ensureCustomRobotsInitialized();
   lastSavedLevelIndex = Math.max(0, Math.min(LEVELS.length - 1, Number(src.lastLevelIndex) || 0));
   unlockAllBlocks = src.unlockAllBlocks !== undefined ? !!src.unlockAllBlocks : true;
   lastAutoSaveTime = src.lastSavedAt || null;
@@ -610,6 +621,8 @@ function loadGuestDataIntoGlobals() {
     collectedBoardCoinsMap: safeGetStorage('robot_coder_v5_board_coins', {}),
     ownedItems: safeGetStorage('robot_coder_v5_owned', ['model:classic','model:cube','model:round','model:rover','color:indigo','acc:none','acc:antenna','style:auto']),
     equippedCosmetics: safeGetStorage('robot_coder_v5_equipped', { model: 'classic', color: 'indigo', accessory: 'none', style: 'auto' }),
+    myCustomRobots: safeGetStorage('robot_coder_v5_my_custom_robots', []),
+    equippedCustomRobotId: safeGetStorage('robot_coder_v5_equipped_custom_robot', null),
     lastLevelIndex: gLastLvl,
     unlockAllBlocks: gUnlock,
     lastSavedAt: null,
@@ -684,6 +697,8 @@ function saveActiveStateToStorage(options = {}) {
     safeSetStorage('robot_coder_v5_board_coins', collectedBoardCoinsMap);
     safeSetStorage('robot_coder_v5_owned', ownedItems);
     safeSetStorage('robot_coder_v5_equipped', equippedCosmetics);
+    safeSetStorage('robot_coder_v5_my_custom_robots', myCustomRobots);
+    safeSetStorage('robot_coder_v5_equipped_custom_robot', equippedCustomRobotId);
     safeSetStorage(GUEST_DRAFTS_KEY, savedDrafts);
     safeSetStorage(GUEST_AVATAR_KEY, playerAvatar || '');
     const saveLvlIdx = isCustomLevelActive ? (Number(lastSavedLevelIndex) || 0) : currentLevelIndex;

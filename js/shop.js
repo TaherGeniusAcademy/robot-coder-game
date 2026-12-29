@@ -184,6 +184,52 @@ function renderShopModal() {
   if (!grid) return;
   grid.innerHTML = '';
 
+  // قسم نماذج الروبوت المخصّصة (مصدر حقيقة واحد داخل المتجر — متعارض تبادلياً مع نماذج المتجر القياسية)
+  if (typeof ensureCustomRobotsInitialized === 'function') ensureCustomRobotsInitialized();
+  let customSec = document.getElementById('shop-custom-robots-section');
+  if (!customSec && grid.parentNode) {
+    customSec = document.createElement('div');
+    customSec.id = 'shop-custom-robots-section';
+    customSec.className = 'mb-3 p-3 rounded-2xl bg-gradient-to-l from-indigo-50/80 to-purple-50/80 border border-indigo-200 space-y-2.5';
+    grid.parentNode.insertBefore(customSec, grid);
+  }
+  const hasCustomOverride = (typeof equippedCustomRobotId !== 'undefined' && !!equippedCustomRobotId);
+  if (customSec) {
+    if (currentShopTab === 'models') {
+      customSec.classList.remove('hidden');
+      const customList = (typeof myCustomRobots !== 'undefined' && Array.isArray(myCustomRobots)) ? myCustomRobots : [];
+      const cardsHtml = customList.length > 0
+        ? `<div class="grid grid-cols-2 sm:grid-cols-3 gap-2">${customList.map((cr) => {
+            const isEq = hasCustomOverride && equippedCustomRobotId === cr.id;
+            const imgSrc = cr.avatarDataUrl || (typeof getCustomRobotDataUrl === 'function' ? getCustomRobotDataUrl(cr.config) : '');
+            return `
+              <div class="p-2.5 rounded-2xl border-2 flex flex-col items-center text-center gap-1.5 transition ${isEq ? 'bg-indigo-50 border-indigo-500 shadow-md' : 'bg-white border-slate-200'}">
+                <img src="${escapeHtml(imgSrc)}" alt="${escapeHtml(cr.name || '')}" class="w-12 h-12 rounded-2xl border border-slate-200 shadow-sm bg-slate-900" />
+                <div class="text-xs font-black text-slate-900 truncate w-full">${escapeHtml(cr.name || 'Custom Bot')}</div>
+                ${isEq
+                  ? `<span class="w-full py-1 px-2 rounded-xl bg-indigo-600 text-white text-[10px] font-black">${t('shop_equipped')}</span>`
+                  : `<button type="button" onclick="equipCustomRobotById('${escapeHtml(cr.id)}')" class="w-full py-1 px-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-black transition">${t('shop_equip')}</button>`}
+                <div class="w-full grid grid-cols-3 gap-1">
+                  <button type="button" onclick="openRobotStudioModal('${escapeHtml(cr.id)}')" title="${escapeHtml(t('studio_edit_btn'))}" class="py-1 rounded-lg bg-slate-100 hover:bg-indigo-100 text-slate-700 text-[11px] font-black transition">✏️</button>
+                  <button type="button" onclick="shareCustomRobotToCommunity('${escapeHtml(cr.id)}')" title="${escapeHtml(t('studio_share_btn'))}" class="py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 text-[11px] font-black transition">🌐</button>
+                  <button type="button" onclick="deleteCustomRobot('${escapeHtml(cr.id)}')" title="${escapeHtml(t('studio_del_btn'))}" class="py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-black transition">🗑️</button>
+                </div>
+              </div>
+            `;
+          }).join('')}</div>`
+        : `<div class="text-[11px] font-bold text-slate-500 text-center py-2">${t('studio_my_empty')}</div>`;
+      customSec.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="text-xs font-black text-indigo-950">${t('studio_my_title')}</div>
+          <button type="button" onclick="openRobotStudioModal(null)" class="px-2.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-black shadow-sm transition">${t('studio_create_new')}</button>
+        </div>
+        ${cardsHtml}
+      `;
+    } else {
+      customSec.classList.add('hidden');
+    }
+  }
+
   const list = SHOP_CATALOG[currentShopTab] || [];
   const prefix = getShopKeyPrefix(currentShopTab);
   const eqKey = getEquippedKeyForTab(currentShopTab);
@@ -191,7 +237,7 @@ function renderShopModal() {
   list.forEach((item) => {
     const fullId = `${prefix}:${item.id}`;
     const owned = ownedItems.includes(fullId) || item.cost === 0;
-    const equipped = equippedCosmetics[eqKey] === item.id;
+    const equipped = (currentShopTab === 'models' && hasCustomOverride) ? false : (equippedCosmetics[eqKey] === item.id);
     const canAfford = coins >= item.cost;
 
     const card = document.createElement('div');
@@ -252,11 +298,16 @@ function buyOrEquipShopItem(tab, itemId) {
   }
 
   equippedCosmetics[eqKey] = itemId;
+  // عند تجهيز نموذج قياسي من المتجر، نلغي تجاوز الروبوت المخصّص فوراً (مصدر حقيقة واحد!)
+  if (tab === 'models' && typeof clearCustomRobotOverride === 'function') {
+    clearCustomRobotOverride({ skip3D: true });
+  }
   flushAutoSave({ includeDraft: false });
   updateCoinsHeaderUI();
   renderShopModal();
 
   if (typeof applyCosmeticsTo3D === 'function') applyCosmeticsTo3D();
+  if (typeof applyCustomRobotTo2D === 'function') applyCustomRobotTo2D();
   if (typeof sync3DBoard === 'function') sync3DBoard();
 }
 

@@ -806,6 +806,8 @@ async function exportTbotFile() {
       collectedBoardCoinsMap: typeof collectedBoardCoinsMap !== 'undefined' ? { ...collectedBoardCoinsMap } : {},
       ownedItems: typeof ownedItems !== 'undefined' ? [...ownedItems] : [],
       equippedCosmetics: typeof equippedCosmetics !== 'undefined' ? { ...equippedCosmetics } : null,
+      myCustomRobots: typeof myCustomRobots !== 'undefined' && Array.isArray(myCustomRobots) ? JSON.parse(JSON.stringify(myCustomRobots)) : [],
+      equippedCustomRobotId: typeof equippedCustomRobotId !== 'undefined' ? (equippedCustomRobotId || null) : null,
       solutions: savedSolutions,
       earnedBadges: [...earnedBadges],
       currentLevelIndex: isCustomLevelActive ? resumeLevelIndex : currentLevelIndex,
@@ -1019,6 +1021,11 @@ function applyTbotData(data, fileName, mode = 'replace') {
     if (Array.isArray(data.usedBlockTypes)) {
       usedBlockTypes = Array.from(new Set([...(usedBlockTypes || []), ...data.usedBlockTypes]));
     }
+    if (Array.isArray(data.myCustomRobots) && typeof myCustomRobots !== 'undefined') {
+      const m = new Map((myCustomRobots || []).filter((x) => x && x.id).map((x) => [x.id, x]));
+      data.myCustomRobots.forEach((r) => { if (r && r.id && !m.has(r.id)) m.set(r.id, r); });
+      myCustomRobots = Array.from(m.values()).slice(0, 60);
+    }
   } else {
     progress = restoredProgress;
     fastRecords = restoredFast;
@@ -1030,13 +1037,17 @@ function applyTbotData(data, fileName, mode = 'replace') {
     if (typeof data.coins === 'number') coins = Math.max(0, Math.round(data.coins));
     if (Array.isArray(data.ownedItems)) ownedItems = [...data.ownedItems];
     if (data.equippedCosmetics && typeof data.equippedCosmetics === 'object') equippedCosmetics = { ...data.equippedCosmetics };
+    if (Array.isArray(data.myCustomRobots) && typeof myCustomRobots !== 'undefined') myCustomRobots = JSON.parse(JSON.stringify(data.myCustomRobots));
+    if (typeof equippedCustomRobotId !== 'undefined') equippedCustomRobotId = data.equippedCustomRobotId || null;
     if (data.blockRecords && typeof data.blockRecords === 'object') blockRecords = { ...data.blockRecords };
     if (data.completedTracks && typeof data.completedTracks === 'object') completedTracks = { ...data.completedTracks };
     if (Array.isArray(data.usedBlockTypes)) usedBlockTypes = [...data.usedBlockTypes];
     if (data.levelCoinRewards && typeof data.levelCoinRewards === 'object') levelCoinRewards = { ...data.levelCoinRewards };
     if (data.collectedBoardCoinsMap && typeof data.collectedBoardCoinsMap === 'object') collectedBoardCoinsMap = { ...data.collectedBoardCoinsMap };
   }
+  if (typeof ensureCustomRobotsInitialized === 'function') ensureCustomRobotsInitialized();
   if (typeof applyCosmeticsTo3D === 'function') applyCosmeticsTo3D();
+  if (typeof applyCustomRobotTo2D === 'function') applyCustomRobotTo2D();
 
   // لا نغيّر اسم الحساب المسجّل عند استيراد ملف طالب آخر
   if (!activeUsername && data.studentName && data.studentName !== 'غير محدد') {

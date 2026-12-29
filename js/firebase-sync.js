@@ -240,6 +240,14 @@ function mergeTwoPlayerData(localData, cloudData) {
   });
   const mergedOwned = Array.from(new Set([...(a.ownedItems || []), ...(b.ownedItems || [])]));
   const mergedEquipped = { ...(a.equippedCosmetics || {}), ...(b.equippedCosmetics || {}) };
+  const mergedCustomRobotsMap = new Map();
+  [...(Array.isArray(a.myCustomRobots) ? a.myCustomRobots : []), ...(Array.isArray(b.myCustomRobots) ? b.myCustomRobots : [])].forEach((r) => {
+    if (r && r.id) mergedCustomRobotsMap.set(r.id, r);
+  });
+  const mergedCustomRobots = Array.from(mergedCustomRobotsMap.values()).slice(0, 60);
+  const mergedEquippedCustomId = (b.equippedCustomRobotId && mergedCustomRobotsMap.has(b.equippedCustomRobotId))
+    ? b.equippedCustomRobotId
+    : ((a.equippedCustomRobotId && mergedCustomRobotsMap.has(a.equippedCustomRobotId)) ? a.equippedCustomRobotId : null);
   const lastIdx = Math.max(Number(a.lastLevelIndex) || 0, Number(b.lastLevelIndex) || 0);
   return {
     progress: mergedProgress,
@@ -256,6 +264,8 @@ function mergeTwoPlayerData(localData, cloudData) {
     collectedBoardCoinsMap: mergedBoardCoins,
     ownedItems: mergedOwned,
     equippedCosmetics: mergedEquipped,
+    myCustomRobots: mergedCustomRobots,
+    equippedCustomRobotId: mergedEquippedCustomId,
     lastLevelIndex: Math.max(0, Math.min(LEVELS.length - 1, lastIdx)),
     unlockAllBlocks: a.unlockAllBlocks !== undefined ? !!a.unlockAllBlocks : !!b.unlockAllBlocks,
     lastSavedAt: new Date().toISOString(),
