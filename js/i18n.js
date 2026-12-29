@@ -149,6 +149,7 @@ const I18N_UI = {
     win_stat_detail: 'تفصيل العمليات الفعلية: <span class="font-black text-slate-800">{steps}</span> حركة/دوران + <span class="font-black text-amber-700">{checks}</span> فحص شرط = <span class="font-black text-indigo-700">{ops}</span> عملية',
     win_stat_rule: 'التقييم المزدوج (3 نجوم): أقصر كود (≤ {par} لبنات) <strong>أو</strong> أسرع تنفيذ (≤ {opt} عمليات) — مستقلان عن بعضهما',
     win_autosaved: '💾 تم الحفظ التلقائي{who} — يمكنك أيضاً تصدير ملف .TBOT من الشريط العلوي.',
+    win_assisted_notice: 'ℹ️ تم تشغيل الحل المعروض للمشاهدة والتعلّم فقط — لم تُسجَّل نجوم أو عملات أو إنجازات.',
 
     map_title: '🗺️ خريطة العوالم العشرة (90 مرحلة)',
     map_sub: 'جميع المراحل مفتوحة للتجربة مباشرة — اجمع 270 نجمة!',
@@ -792,6 +793,7 @@ const I18N_UI = {
     win_stat_detail: 'Détail réel : <span class="font-black text-slate-800">{steps}</span> mouv./rotations + <span class="font-black text-amber-700">{checks}</span> tests = <span class="font-black text-indigo-700">{ops}</span> ops',
     win_stat_rule: 'Double défi (3 étoiles) : code le plus court (≤ {par} blocs) <strong>OU</strong> exécution la plus rapide (≤ {opt} ops)',
     win_autosaved: '💾 Sauvegarde automatique{who} — vous pouvez aussi exporter un fichier .TBOT.',
+    win_assisted_notice: 'ℹ️ Solution d\'aide (apprentissage uniquement) — aucune étoile, pièce ou réussite n\'a été attribuée.',
 
     map_title: '🗺️ Carte des 13 mondes (90 niveaux)',
     map_sub: 'Tous les niveaux sont accessibles librement — récolte 270 étoiles !',
@@ -1435,6 +1437,7 @@ const I18N_UI = {
     win_stat_detail: 'Actual ops: <span class="font-black text-slate-800">{steps}</span> moves/turns + <span class="font-black text-amber-700">{checks}</span> checks = <span class="font-black text-indigo-700">{ops}</span> ops',
     win_stat_rule: 'Dual challenge (3 stars): shortest code (≤ {par} blocks) <strong>OR</strong> fastest execution (≤ {opt} ops)',
     win_autosaved: '💾 Auto-saved{who} — you can also export a .TBOT backup file.',
+    win_assisted_notice: 'ℹ️ Assisted solution run (for learning) — no stars, coins, or achievements were awarded.',
 
     map_title: '🗺️ Ten Worlds Map (90 Levels)',
     map_sub: 'All levels are unlocked to try right away — collect 270 stars!',
