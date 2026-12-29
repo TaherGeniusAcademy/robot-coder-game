@@ -157,6 +157,10 @@
     sw_update_msg: '🚀 发现游戏新版本更新',
     sw_update_now: '立即更新',
     sw_update_later: '稍后',
+    sw_updating: '⏳ 正在更新...',
+    daily_toast_msg: '🔥 今日全球每日挑战已就绪！你能通关吗？',
+    daily_toast_play: '立即游玩',
+    daily_toast_later: '稍后',
 
     map_title: '🗺️ 十三大世界地图（90关）',
     map_sub: '所有关卡均已解锁可自由挑战 — 收集 270 颗星星！',
@@ -813,6 +817,10 @@
     sw_update_msg: '🚀 新しいアップデートがあります',
     sw_update_now: '今すぐ更新',
     sw_update_later: 'あとで',
+    sw_updating: '⏳ 更新中...',
+    daily_toast_msg: '🔥 今日のデイリーチャレンジの準備完了！挑戦しますか？',
+    daily_toast_play: '今すぐ遊ぶ',
+    daily_toast_later: 'あとで',
 
     map_title: '🗺️ 10のワールドマップ（全90ステージ）',
     map_sub: '全ステージ挑戦可能 — 270個の星を集めよう！',
@@ -1468,6 +1476,10 @@
     sw_update_msg: '🚀 Yeni bir oyun güncellemesi mevcut',
     sw_update_now: 'Şimdi Güncelle',
     sw_update_later: 'Daha Sonra',
+    sw_updating: '⏳ Güncelleniyor...',
+    daily_toast_msg: '🔥 Bugünün Günlük Görevi hazır! Geçebilir misin?',
+    daily_toast_play: 'Şimdi Oyna',
+    daily_toast_later: 'Daha Sonra',
 
     map_title: '🗺️ On Üç Dünya Haritası (90 Bölüm)',
     map_sub: 'Tüm bölümler açık — 270 yıldızı topla!',
