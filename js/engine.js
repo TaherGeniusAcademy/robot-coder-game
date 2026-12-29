@@ -171,6 +171,7 @@ function computeLevelCoins(level) {
 }
 
 function resetBoardState() {
+  if (typeof stopVictoryOrbit3D === 'function') stopVictoryOrbit3D();
   gridState = activeLevelData.grid.map((row) => [...row]);
   totalGems = 0;
   levelHasJumpBoots = false;
@@ -1322,6 +1323,9 @@ async function runProgram() {
     stopExecution();
     return;
   }
+  if (typeof workspaceInputMode !== 'undefined' && workspaceInputMode === 'python' && typeof applyEditablePythonToBlocks === 'function') {
+    if (!applyEditablePythonToBlocks()) return;
+  }
   if (mainBlocks.length === 0) {
     showFeedback(t('msg_empty_prog'), 'warn');
     playSound('error');
@@ -1331,6 +1335,7 @@ async function runProgram() {
   resetBoardState();
   isRunning = true;
   stopRequested = false;
+  if (typeof startGhostRecording === 'function') startGhostRecording();
   document.getElementById('btn-run').innerHTML = `<span>⏹️</span><span>${t('btn_stop')}</span>`;
   if (typeof syncExecFullscreenRunBtn === 'function') syncExecFullscreenRunBtn();
 
@@ -1347,8 +1352,11 @@ async function runProgram() {
       }
       highlightExecutingBlock(item.block.id);
       const res = executeSingleBlock(item.block);
+      if (typeof recordGhostTick === 'function') recordGhostTick();
+      if (typeof updateGhost2D === 'function') updateGhost2D();
 
       if (res.status === 'error') {
+        if (typeof triggerVisualDebugPulse === 'function') triggerVisualDebugPulse(robot.r, robot.c, res.message);
         showFeedback(res.message, 'error');
         playSound('error');
         stopExecution();
