@@ -57,6 +57,7 @@ function startDailyChallenge() {
   isCustomLevelActive = true;
   activeLevelData = lvl;
   setMode('play');
+  if (typeof resetSolutionViewedState === 'function') resetSolutionViewedState();
   if (typeof clearCodingWorkspaceForNewLevel === 'function') clearCodingWorkspaceForNewLevel();
   else { mainBlocks = []; f1Blocks = []; f2Blocks = []; renderWorkspace(); }
   resetBoardState();
