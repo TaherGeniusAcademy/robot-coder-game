@@ -43,6 +43,7 @@ function initGame() {
       openWelcomeScreen();
     } else {
       document.body.classList.remove('auth-gate-active');
+  if (typeof maybeShowDailyChallengeToast === 'function') maybeShowDailyChallengeToast(1200);
       document.body.style.overflow = '';
       requestAnimationFrame(() => { if (typeof resize3DRenderer === 'function') resize3DRenderer(); });
       if (shouldPromptAccountOnStart()) openAccountModal();
@@ -153,17 +154,44 @@ function dismissSwUpdateBanner() {
   swUpdateDismissedThisSession = true;
   const banner = document.getElementById('sw-update-banner');
   if (banner) banner.classList.add('hidden');
+  if (typeof repositionDailyChallengeToast === 'function') repositionDailyChallengeToast();
 }
 
 function applySwUpdateNow() {
   userRequestedSwUpdate = true;
-  try { if (typeof flushAutoSave === 'function') flushAutoSave(); } catch (_) {}
-  const waiting = pendingSwRegistration && pendingSwRegistration.waiting;
-  if (waiting) {
-    try { waiting.postMessage({ type: 'SKIP_WAITING' }); } catch (_) { window.location.reload(); }
-  } else {
-    window.location.reload();
+  const nowBtn = document.getElementById('sw-update-now-btn');
+  if (nowBtn) {
+    nowBtn.disabled = true;
+    nowBtn.classList.add('opacity-70', 'cursor-wait');
+    nowBtn.textContent = getSwText('sw_updating', '⏳ Updating...');
   }
+  try { if (typeof flushAutoSave === 'function') flushAutoSave(); } catch (_) {}
+
+  let reloaded = false;
+  const safeReloadOnce = () => {
+    if (reloaded) return;
+    reloaded = true;
+    try { window.location.reload(); } catch (_) {}
+  };
+
+  if ('serviceWorker' in navigator) {
+    try {
+      navigator.serviceWorker.addEventListener('controllerchange', safeReloadOnce, { once: true });
+    } catch (_) {}
+    const postSkip = (reg) => {
+      if (reg && reg.waiting) {
+        try { reg.waiting.postMessage({ type: 'SKIP_WAITING' }); } catch (_) {}
+      }
+    };
+    if (pendingSwRegistration && pendingSwRegistration.waiting) {
+      postSkip(pendingSwRegistration);
+    } else if (typeof navigator.serviceWorker.getRegistration === 'function') {
+      navigator.serviceWorker.getRegistration().then(postSkip).catch(() => {});
+    }
+  }
+
+  // ضمان إعادة التحميل دائماً حتى لو لم يُطلق controllerchange في المتصفح
+  setTimeout(safeReloadOnce, 600);
 }
 
 function registerServiceWorker() {
