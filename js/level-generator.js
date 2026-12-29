@@ -1,759 +1,1249 @@
-/*****************************************************************
- * MODULE 2: المولّد الإجرائي الذكي للمراحل وعارض الحلول (Strict BFS v47)
- * يطابق قواعد engine.js بدقة 1-إلى-1 (أزرار toggle_switch، جليد منزلق،
- * بلاط متصدع، جسور وليزر متقطع، درونات متحركة، مصاعد، نفاث + منصة H،
- * وقفل القفز التلقائي عند وجود حذاء أو نفاث) مع بوابة تحقق صارمة 100%!
- *****************************************************************/
-function clearCodingWorkspaceForNewLevel() {
-  if (typeof stopExecution === 'function') stopExecution();
-  mainBlocks = [];
-  f1Blocks = [];
-  f2Blocks = [];
-  activeTab = 'main';
-  activeContainerId = null;
-  activeBranch = 'children';
-  if (typeof resetWorkspaceHistory === 'function') resetWorkspaceHistory();
-  const pyEd = document.getElementById('interactive-python-editor');
-  if (pyEd) pyEd.value = '';
-  const pyErr = document.getElementById('interactive-python-err');
-  if (pyErr) pyErr.classList.add('hidden');
-  if (typeof workspaceInputMode !== 'undefined' && workspaceInputMode === 'python' && typeof setWorkspaceInputMode === 'function') {
-    workspaceInputMode = 'blocks';
-    const wsList = document.getElementById('workspace-list');
-    const pyBox = document.getElementById('interactive-python-wrap');
-    if (wsList) wsList.classList.remove('hidden');
-    if (pyBox) pyBox.classList.add('hidden');
-  }
-  if (typeof renderWorkspace === 'function') renderWorkspace();
-  if (typeof renderLivePython === 'function') renderLivePython();
-}
+/**
+ * Robot Coder Adventure — Verified Procedural Level Generator & Solutions Engine (v48)
+ */
+(function (globalScope) {
+  'use strict';
 
-function hashSeedString(seedVal) {
-  const s = String(seedVal || Date.now());
-  let h = 2166136261 >>> 0;
-  for (let i = 0; i < s.length; i++) {
-    h ^= s.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  return h >>> 0;
-}
+  const DIR_DELTAS = [
+    { dr: 0, dc: 1 },
+    { dr: 1, dc: 0 },
+    { dr: 0, dc: -1 },
+    { dr: -1, dc: 0 },
+  ];
 
-function createMulberry32(seed) {
-  let a = (typeof seed === 'number' ? seed : hashSeedString(seed)) >>> 0;
-  return () => {
-    a |= 0;
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  const TILE = {
+    FLOOR: 0, WALL: 1, PIT: 2, GOAL: 3, GEM: 4, SWITCH: 5, LASER: 6,
+    KEY: 7, DOOR: 8, PORTAL: 9, ICE: 10, CRACKED: 11,
+    BRIDGE_H: 12, BRIDGE_V: 13, SPINNER: 14,
+    ILASER_CLOSED: 15, ILASER_OPEN: 16, BOOTS: 17,
+    JETPACK: 21, LAND_PAD: 22,
   };
-}
 
-// --- محاكي BFS مطابق لقواعد engine.js بدقة 1-إلى-1 ---
-function solveLevelBFS(levelObj, maxStates = 45000) {
-  if (!levelObj || !levelObj.grid || !levelObj.grid.length || !levelObj.start) {
-    return { solvable: false, actions: [], ops: 0, path: [] };
-  }
-  const baseGrid = levelObj.grid;
-  const rows = baseGrid.length, cols = baseGrid[0].length;
-  const sr = levelObj.start.r, sc = levelObj.start.c, sdir = levelObj.start.dir || 0;
-  if (sr < 0 || sr >= rows || sc < 0 || sc >= cols || baseGrid[sr][sc] === 1) {
-    return { solvable: false, actions: [], ops: 0, path: [] };
-  }
+  const VALID_GENERATOR_MECHANICS = [
+    'gems', 'pits', 'boots', 'switchLaser', 'keyDoor',
+    'portals', 'ice', 'cracked', 'timed', 'spinner', 'jetpack',
+  ];
 
-  const gemIdx = {};
-  const gemList = [];
-  const crackedIdx = {};
-  const crackedList = [];
-  const portals = [];
-  const dronesHome = [];
-  let hasBootsTile = false;
-  let hasJetpackTile = false;
-  let hasTimed = false;
-
-  for (let r = 0; r < rows; r++) {
-    for (let c = 0; c < cols; c++) {
-      const v = baseGrid[r][c];
-      if (v === 4) { gemIdx[`${r},${c}`] = gemList.length; gemList.push(`${r},${c}`); }
-      if (v === 11) { crackedIdx[`${r},${c}`] = crackedList.length; crackedList.push(`${r},${c}`); }
-      if (v === 9) portals.push([r, c]);
-      if (v === 17) hasBootsTile = true;
-      if (v === 21) hasJetpackTile = true;
-      if (v === 23 || v === 24) { dronesHome.push({ r, c, horiz: v === 23 }); hasTimed = true; }
-      if (v === 12 || v === 13 || v === 15 || v === 16 || v === 18 || v === 19) hasTimed = true;
+  function hashSeedToUint32(seedInput) {
+    const str = String(seedInput === undefined || seedInput === null ? Date.now() : seedInput);
+    let h = 2166136261 >>> 0;
+    for (let i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 16777619);
     }
+    return h >>> 0;
   }
-  const allGemsMask = (1 << gemList.length) - 1;
-  const dArr = [{ dr: 0, dc: 1 }, { dr: 1, dc: 0 }, { dr: 0, dc: -1 }, { dr: -1, dc: 0 }];
-  const dronePattern = [0, 1, 0, -1];
 
-  const isDroneAtTick = (rr, cc, t) => {
-    if (dronesHome.length === 0) return false;
-    const off = dronePattern[((t % 4) + 4) % 4];
-    for (let i = 0; i < dronesHome.length; i++) {
-      const dh = dronesHome[i];
-      let dr = dh.r, dc = dh.c;
-      const tr = dh.horiz ? dh.r : dh.r + off;
-      const tc = dh.horiz ? dh.c + off : dh.c;
-      if (tr >= 0 && tr < rows && tc >= 0 && tc < cols && baseGrid[tr][tc] !== 1) {
-        dr = tr; dc = tc;
+  function createPRNG(seedInput) {
+    let a = hashSeedToUint32(seedInput);
+    return function nextRandom() {
+      a |= 0;
+      a = (a + 0x6d2b79f5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function randInt(rng, min, max) {
+    return min + Math.floor(rng() * (max - min + 1));
+  }
+
+  function shuffleArray(arr, rng) {
+    const out = arr.slice();
+    for (let i = out.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      const tmp = out[i];
+      out[i] = out[j];
+      out[j] = tmp;
+    }
+    return out;
+  }
+
+  function isBridgeHorizontal(tileCode, tick) {
+    return tileCode === TILE.BRIDGE_H ? tick % 2 === 0 : tick % 2 === 1;
+  }
+
+  function isIntermittentLaserOpen(tileCode, tick) {
+    return tileCode === TILE.ILASER_CLOSED ? tick % 2 === 1 : tick % 2 === 0;
+  }
+
+  function analyzeLevelMetadata(levelData) {
+    const grid = levelData.grid;
+    const rows = grid.length;
+    const cols = grid[0].length;
+    const gems = [];
+    const crackedList = [];
+    const portals = [];
+    let hasBoots = false;
+    let hasJetpack = false;
+    let hasTimed = false;
+
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const t = grid[r][c];
+        if (t === TILE.GEM) gems.push(`${r},${c}`);
+        else if (t === TILE.CRACKED) crackedList.push(`${r},${c}`);
+        else if (t === TILE.PORTAL) portals.push({ r, c });
+        else if (t === TILE.BOOTS) hasBoots = true;
+        else if (t === TILE.JETPACK) hasJetpack = true;
+        else if (t === TILE.BRIDGE_H || t === TILE.BRIDGE_V || t === TILE.ILASER_CLOSED || t === TILE.ILASER_OPEN) {
+          hasTimed = true;
+        }
       }
-      if (dr === rr && dc === cc) return true;
     }
-    return false;
-  };
 
-  const bridgeHoriz = (v, t) => (v === 12 ? (t % 2 === 0) : (t % 2 === 1));
-  const ilaserOpen = (v, t) => (v === 15 ? (t % 2 === 1) : (t % 2 === 0));
-  const elevHigh = (v, t) => (v === 18 ? (t % 2 === 1) : (t % 2 === 0));
-  const tileElev = (v, t) => {
-    if (v === 20) return 1;
-    if (v === 18 || v === 19) return elevHigh(v, t) ? 1 : 0;
-    return 0;
-  };
-  const tileAt = (rr, cc, crkMask) => {
-    const v = baseGrid[rr][cc];
-    const ci = crackedIdx[`${rr},${cc}`];
-    if (ci !== undefined && (crkMask & (1 << ci))) return 2; // بلاط متصدع انهار إلى ماء
-    return v;
-  };
-  const isBlockedAt = (rr, cc, dir, t, sw, key, fly, crkMask, curR, curC) => {
-    if (rr < 0 || rr >= rows || cc < 0 || cc >= cols) return true;
-    if (fly === 1) return false;
-    const tv = tileAt(rr, cc, crkMask);
-    if (tv === 1 || tv === 26) return true;
-    if (tv === 6 && !sw) return true;
-    if (tv === 8 && !key) return true;
-    if (tv === 12 || tv === 13) {
-      const horiz = bridgeHoriz(tv, t);
-      const movingHoriz = (dir === 0 || dir === 2);
+    const gemIdx = {};
+    gems.slice(0, 24).forEach((k, i) => { gemIdx[k] = i; });
+    const targetGemMask = (1 << Math.min(gems.length, 24)) - 1;
+
+    const crackIdx = {};
+    crackedList.slice(0, 24).forEach((k, i) => { crackIdx[k] = i; });
+
+    return {
+      rows, cols, gems, gemIdx, targetGemMask,
+      crackedList, crackIdx, portals, hasBoots, hasJetpack, hasTimed,
+    };
+  }
+
+  function tileAtState(grid, meta, r, c, crackedMask) {
+    const base = grid[r][c];
+    if (base === TILE.CRACKED) {
+      const ci = meta.crackIdx[`${r},${c}`];
+      if (ci !== undefined && (crackedMask & (1 << ci))) return TILE.PIT;
+    }
+    return base;
+  }
+
+  function isCellBlockedSim(grid, meta, r, c, dir, tick, key, las, crackedMask, flying) {
+    if (r < 0 || r >= meta.rows || c < 0 || c >= meta.cols) return true;
+    if (flying) return false;
+    const t = tileAtState(grid, meta, r, c, crackedMask);
+    if (t === TILE.WALL) return true;
+    if (t === TILE.LASER && !las) return true;
+    if (t === TILE.DOOR && !key) return true;
+    if (t === TILE.BRIDGE_H || t === TILE.BRIDGE_V) {
+      const horiz = isBridgeHorizontal(t, tick);
+      const movingHoriz = dir === 0 || dir === 2;
       if (horiz !== movingHoriz) return true;
     }
-    if ((tv === 15 || tv === 16) && !ilaserOpen(tv, t)) return true;
-    const curH = tileElev(tileAt(curR, curC, crkMask), t);
-    const nextH = tileElev(tv, t);
-    if (curH !== nextH) return true;
+    if (t === TILE.ILASER_CLOSED || t === TILE.ILASER_OPEN) {
+      if (!isIntermittentLaserOpen(t, tick)) return true;
+    }
     return false;
-  };
+  }
 
-  // مطابق لسطر 207 من engine.js: jumpUnlocked = !levelHasJumpBoots && !levelHasJetpack
-  const initJump = (!hasBootsTile && !hasJetpackTile) ? 1 : 0;
-  const modBase = dronesHome.length > 0 ? 4 : (hasTimed ? 2 : 1);
+  function isCellSafeToWalkSim(grid, meta, r, c, dir, tick, key, las, crackedMask, flying) {
+    if (isCellBlockedSim(grid, meta, r, c, dir, tick, key, las, crackedMask, flying)) return false;
+    if (flying) return true;
+    return tileAtState(grid, meta, r, c, crackedMask) !== TILE.PIT;
+  }
 
-  const makeKey = (r, c, d, g, k, sw, jmp, jp, fly, crk, tMod) =>
-    `${r},${c},${d},${g},${k},${sw},${jmp},${jp},${fly},${crk},${tMod}`;
+  function stepState(grid, meta, state, action) {
+    const d = DIR_DELTAS[state.dir];
+    const curTile = tileAtState(grid, meta, state.r, state.c, state.cm);
 
-  const startKey = makeKey(sr, sc, sdir, 0, 0, 0, initJump, 0, 0, 0, 0);
-  const visited = new Set([startKey]);
-  const q = [{
-    r: sr, c: sc, dir: sdir, gems: 0, key: 0, sw: 0,
-    jmp: initJump, jp: 0, fly: 0, crk: 0, tick: 0,
-    actions: [], path: [{ r: sr, c: sc, dir: sdir }],
-  }];
-  let head = 0;
-
-  const pushState = (st) => {
-    const tMod = modBase > 1 ? (st.tick % modBase) : 0;
-    const sk = makeKey(st.r, st.c, st.dir, st.gems, st.key, st.sw, st.jmp, st.jp, st.fly, st.crk, tMod);
-    if (visited.has(sk)) return;
-    visited.add(sk);
-    q.push(st);
-  };
-
-  // مطابقة تامة لـ handleStepOnTile في engine.js
-  const applyStepOnTile = (nr, nc, dir, gems, key, sw, jmp, jp, fly, crk, prevR, prevC, prevTick) => {
-    const nt = prevTick + 1;
-    let ng = gems;
-    const gi0 = gemIdx[`${nr},${nc}`];
-    if (gi0 !== undefined) ng |= (1 << gi0);
-
-    // أثناء الطيران: يعبر الروبوت أي بلاط ويجمع الجواهر فقط بدون تفعيل عوائق/بوابات/أزرار
-    if (fly === 1) {
-      return { ok: true, r: nr, c: nc, dir, gems: ng, key, sw, jmp, jp, fly, crk, tick: nt };
+    if (action === 'turn_left') {
+      return { ...state, dir: (state.dir + 3) % 4, tick: state.tick + 1, ops: state.ops + 1 };
+    }
+    if (action === 'turn_right') {
+      return { ...state, dir: (state.dir + 1) % 4, tick: state.tick + 1, ops: state.ops + 1 };
+    }
+    if (action === 'wait') {
+      const nd = !state.fly && curTile === TILE.SPINNER ? (state.dir + 1) % 4 : state.dir;
+      return { ...state, dir: nd, tick: state.tick + 1, ops: state.ops + 1 };
+    }
+    if (action === 'toggle_switch') {
+      if (state.fly || curTile !== TILE.SWITCH) return null;
+      return { ...state, las: state.las ? 0 : 1, tick: state.tick + 1, ops: state.ops + 1 };
+    }
+    if (action === 'fly_toggle') {
+      if (!state.jp) return null;
+      if (!state.fly) return { ...state, fly: 1, tick: state.tick + 1, ops: state.ops + 1 };
+      if (curTile !== TILE.LAND_PAD) return null;
+      return { ...state, fly: 0, tick: state.tick + 1, ops: state.ops + 1 };
     }
 
-    let ncrk = crk;
-    if (prevR !== nr || prevC !== nc) {
-      const prevCi = crackedIdx[`${prevR},${prevC}`];
-      if (prevCi !== undefined) ncrk |= (1 << prevCi);
-    }
-
-    let r = nr, c = nc, nd = dir, nk = key, nj = jmp, njp = jp;
-    let tv = tileAt(r, c, ncrk);
-    if (tv === 2) return { ok: false };
-    if (tv === 7) nk = 1;
-    if (tv === 17) nj = 1;
-    if (tv === 21) njp = 1;
-
-    // الانزلاق على الجليد (10) مطابق حرفياً لـ engine.js
-    if (tv === 10) {
-      const d = dArr[nd];
-      let guard = 0;
-      while (tileAt(r, c, ncrk) === 10 && guard++ < 20) {
-        const sr2 = r + d.dr, sc2 = c + d.dc;
-        if (isBlockedAt(sr2, sc2, nd, prevTick, sw, nk, 0, ncrk, r, c)) break;
-        r = sr2; c = sc2;
-        const stv = tileAt(r, c, ncrk);
-        if (stv === 2) return { ok: false };
-        const sgi = gemIdx[`${r},${c}`];
-        if (sgi !== undefined) ng |= (1 << sgi);
-        if (stv === 7) nk = 1;
-        if (stv === 17) nj = 1;
-        if (stv === 9 || stv === 3 || stv === 14) break;
+    const finishLanding = (prevR, prevC, nr, nc, nd) => {
+      let nkey = state.key, nlas = state.las, njmp = state.jmp, njp = state.jp, ngm = state.gm, ncm = state.cm;
+      if (state.fly) {
+        return { r: nr, c: nc, dir: nd, tick: state.tick + 1, key: nkey, las: nlas, jmp: njmp, jp: njp, fly: 1, gm: ngm, cm: ncm, ops: state.ops + 1 };
       }
-      tv = tileAt(r, c, ncrk);
+      if ((prevR !== nr || prevC !== nc) && grid[prevR][prevC] === TILE.CRACKED) {
+        const ci = meta.crackIdx[`${prevR},${prevC}`];
+        if (ci !== undefined) ncm |= 1 << ci;
+      }
+      let t = tileAtState(grid, meta, nr, nc, ncm);
+      if (t === TILE.PIT) return null;
+      if (t === TILE.GEM && meta.gemIdx[`${nr},${nc}`] !== undefined) ngm |= 1 << meta.gemIdx[`${nr},${nc}`];
+      if (t === TILE.KEY) nkey = 1;
+      if (t === TILE.BOOTS) njmp = 1;
+      if (t === TILE.JETPACK) njp = 1;
+
+      if (t === TILE.ICE) {
+        const sd = DIR_DELTAS[nd];
+        let guard = 0;
+        while (tileAtState(grid, meta, nr, nc, ncm) === TILE.ICE && guard < 20) {
+          guard++;
+          const sr = nr + sd.dr, sc = nc + sd.dc;
+          if (isCellBlockedSim(grid, meta, sr, sc, nd, state.tick, nkey, nlas, ncm, 0)) break;
+          nr = sr; nc = sc;
+          const nt = tileAtState(grid, meta, nr, nc, ncm);
+          if (nt === TILE.PIT) return null;
+          if (nt === TILE.GEM && meta.gemIdx[`${nr},${nc}`] !== undefined) ngm |= 1 << meta.gemIdx[`${nr},${nc}`];
+          if (nt === TILE.KEY) nkey = 1;
+          if (nt === TILE.BOOTS) njmp = 1;
+          if (nt === TILE.JETPACK) njp = 1;
+          if (nt === TILE.PORTAL || nt === TILE.GOAL || nt === TILE.SPINNER) break;
+        }
+        t = tileAtState(grid, meta, nr, nc, ncm);
+      }
+
+      if (t === TILE.PORTAL && meta.portals.length >= 2) {
+        const other = meta.portals.find((p) => p.r !== nr || p.c !== nc);
+        if (other) { nr = other.r; nc = other.c; }
+      }
+      if (tileAtState(grid, meta, nr, nc, ncm) === TILE.SPINNER) nd = (nd + 1) % 4;
+
+      return { r: nr, c: nc, dir: nd, tick: state.tick + 1, key: nkey, las: nlas, jmp: njmp, jp: njp, fly: 0, gm: ngm, cm: ncm, ops: state.ops + 1 };
+    };
+
+    if (action === 'move_forward') {
+      const mr = state.r + d.dr, mc = state.c + d.dc;
+      if (isCellBlockedSim(grid, meta, mr, mc, state.dir, state.tick, state.key, state.las, state.cm, state.fly)) return null;
+      return finishLanding(state.r, state.c, mr, mc, state.dir);
     }
 
-    // بوابات النقل الفوري (9)
-    if (tv === 9 && portals.length >= 2) {
-      const other = portals.find(([pr, pc]) => pr !== r || pc !== c);
-      if (other) { r = other[0]; c = other[1]; }
+    if (action === 'jump_forward') {
+      if (state.fly || !state.jmp) return null;
+      if (curTile === TILE.BRIDGE_H || curTile === TILE.BRIDGE_V || curTile === TILE.SPINNER) return null;
+      const mr = state.r + d.dr, mc = state.c + d.dc;
+      if (mr < 0 || mr >= meta.rows || mc < 0 || mc >= meta.cols) return null;
+      const mid = tileAtState(grid, meta, mr, mc, state.cm);
+      const midForbidden =
+        mid === TILE.WALL || (mid === TILE.LASER && !state.las) || (mid === TILE.DOOR && !state.key) ||
+        mid === TILE.BRIDGE_H || mid === TILE.BRIDGE_V || mid === TILE.SPINNER ||
+        mid === TILE.ILASER_CLOSED || mid === TILE.ILASER_OPEN;
+      if (midForbidden) return null;
+      const jr = state.r + d.dr * 2, jc = state.c + d.dc * 2;
+      if (jr < 0 || jr >= meta.rows || jc < 0 || jc >= meta.cols) return null;
+      const land = tileAtState(grid, meta, jr, jc, state.cm);
+      if (land === TILE.BRIDGE_H || land === TILE.BRIDGE_V || land === TILE.SPINNER) return null;
+      if (isCellBlockedSim(grid, meta, jr, jc, state.dir, state.tick, state.key, state.las, state.cm, 0)) return null;
+      return finishLanding(state.r, state.c, jr, jc, state.dir);
     }
 
-    // القرص الدوّار (14)
-    if (tileAt(r, c, ncrk) === 14) {
-      nd = (nd + 1) % 4;
+    return null;
+  }
+
+  function isWinState(grid, meta, state) {
+    return !state.fly && tileAtState(grid, meta, state.r, state.c, state.cm) === TILE.GOAL && state.gm === meta.targetGemMask;
+  }
+
+  function createInitialState(levelData, meta) {
+    return {
+      r: levelData.start.r, c: levelData.start.c, dir: levelData.start.dir || 0,
+      tick: 0, key: 0, las: 0, jmp: !meta.hasBoots && !meta.hasJetpack ? 1 : 0,
+      jp: 0, fly: 0, gm: 0, cm: 0, ops: 0,
+    };
+  }
+
+  function solveLevelBFS(levelData, maxStates = 45000) {
+    if (!levelData || !Array.isArray(levelData.grid) || levelData.grid.length === 0) {
+      return { solvable: false, actions: [], optOps: 0, visitedCount: 0 };
     }
-
-    // اصطدام الحارس المتحرك بعد زيادة tickCount
-    if (isDroneAtTick(r, c, nt)) return { ok: false };
-
-    return { ok: true, r, c, dir: nd, gems: ng, key: nk, sw, jmp: nj, jp: njp, fly: 0, crk: ncrk, tick: nt };
-  };
-
-  while (head < q.length && head < maxStates) {
-    const cur = q[head++];
-    if (cur.fly === 0 && tileAt(cur.r, cur.c, cur.crk) === 3 && cur.gems === allGemsMask) {
-      return { solvable: true, actions: cur.actions, ops: cur.actions.length, path: cur.path };
+    const grid = levelData.grid;
+    const meta = analyzeLevelMetadata(levelData);
+    const startState = createInitialState(levelData, meta);
+    let hasGoal = false;
+    for (let r = 0; r < meta.rows; r++) {
+      for (let c = 0; c < meta.cols; c++) if (grid[r][c] === TILE.GOAL) hasGoal = true;
     }
-    if (cur.actions.length >= 60) continue;
+    if (!hasGoal) return { solvable: false, actions: [], optOps: 0, visitedCount: 0 };
 
-    // 1. تفعيل الزر (إلزامي على بلاط 5 لإطفاء الليزر 6! يزيد tickCount بمقدار 1)
-    if (cur.fly === 0 && tileAt(cur.r, cur.c, cur.crk) === 5 && cur.sw === 0) {
-      pushState({
-        ...cur, sw: 1, tick: cur.tick + 1,
-        actions: [...cur.actions, 'toggle_switch'],
-        path: [...cur.path, { r: cur.r, c: cur.c, dir: cur.dir }],
-      });
+    const stateSig = (s) =>
+      `${s.r},${s.c},${s.dir},${meta.hasTimed ? s.tick & 1 : 0},${s.key},${s.las},${s.jmp},${s.jp},${s.fly},${s.gm},${s.cm}`;
+
+    const queue = [{ state: startState, parentIdx: -1, action: null }];
+    const visited = new Set([stateSig(startState)]);
+    let head = 0;
+
+    while (head < queue.length && head < maxStates) {
+      const node = queue[head];
+      const s = node.state;
+      if (isWinState(grid, meta, s)) {
+        const actions = [];
+        let curIdx = head;
+        while (curIdx > 0) {
+          actions.push(queue[curIdx].action);
+          curIdx = queue[curIdx].parentIdx;
+        }
+        actions.reverse();
+        return { solvable: true, actions, optOps: Math.max(1, actions.length), visitedCount: head + 1 };
+      }
+
+      const curTile = tileAtState(grid, meta, s.r, s.c, s.cm);
+      const candidates = ['move_forward', 'turn_left', 'turn_right'];
+      if (s.jmp && !s.fly) candidates.push('jump_forward');
+      if (!s.fly && curTile === TILE.SWITCH) candidates.push('toggle_switch');
+      if (s.jp) candidates.push('fly_toggle');
+      if (meta.hasTimed || (!s.fly && curTile === TILE.SPINNER)) candidates.push('wait');
+
+      for (let i = 0; i < candidates.length; i++) {
+        const nextS = stepState(grid, meta, s, candidates[i]);
+        if (!nextS) continue;
+        const sig = stateSig(nextS);
+        if (!visited.has(sig)) {
+          visited.add(sig);
+          queue.push({ state: nextS, parentIdx: head, action: candidates[i] });
+        }
+      }
+      head++;
     }
+    return { solvable: false, actions: [], optOps: 0, visitedCount: head };
+  }
 
-    // 2. تشغيل/إيقاف المحرك النفاث (fly_toggle) — يزيد tickCount بمقدار 1
-    if (cur.fly === 0 && cur.jp === 1) {
-      pushState({
-        ...cur, fly: 1, tick: cur.tick + 1,
-        actions: [...cur.actions, 'fly_toggle'],
-        path: [...cur.path, { r: cur.r, c: cur.c, dir: cur.dir }],
-      });
-    } else if (cur.fly === 1 && tileAt(cur.r, cur.c, cur.crk) === 22) {
-      pushState({
-        ...cur, fly: 0, tick: cur.tick + 1,
-        actions: [...cur.actions, 'fly_toggle'],
-        path: [...cur.path, { r: cur.r, c: cur.c, dir: cur.dir }],
-      });
+  function verifySolutionExactReplay(levelData, actions) {
+    if (!Array.isArray(actions) || actions.length === 0) return false;
+    const grid = levelData.grid;
+    const meta = analyzeLevelMetadata(levelData);
+    let state = createInitialState(levelData, meta);
+    for (let i = 0; i < actions.length; i++) {
+      state = stepState(grid, meta, state, actions[i]);
+      if (!state) return false;
+      if (isWinState(grid, meta, state)) return true;
     }
+    return isWinState(grid, meta, state);
+  }
 
-    // 3. الدوران لليسار واليمين (كل منهما يزيد tickCount بمقدار 1 في engine.js)
-    pushState({
-      ...cur, dir: (cur.dir + 3) % 4, tick: cur.tick + 1,
-      actions: [...cur.actions, 'turn_left'],
-      path: [...cur.path, { r: cur.r, c: cur.c, dir: (cur.dir + 3) % 4 }],
-    });
-    pushState({
-      ...cur, dir: (cur.dir + 1) % 4, tick: cur.tick + 1,
-      actions: [...cur.actions, 'turn_right'],
-      path: [...cur.path, { r: cur.r, c: cur.c, dir: (cur.dir + 1) % 4 }],
-    });
+  function countBlocksRecursive(blocks) {
+    if (!Array.isArray(blocks)) return 0;
+    let total = 0;
+    for (let i = 0; i < blocks.length; i++) {
+      total += 1;
+      if (blocks[i].children) total += countBlocksRecursive(blocks[i].children);
+    }
+    return total;
+  }
 
-    // 4. انتظار نبضة (فقط عند وجود عناصر زمنية أو درونات لتجنب تضخم الحالات)
-    if (hasTimed) {
-      const nt = cur.tick + 1;
-      const nd = (cur.fly === 0 && tileAt(cur.r, cur.c, cur.crk) === 14) ? (cur.dir + 1) % 4 : cur.dir;
-      if (cur.fly === 1 || !isDroneAtTick(cur.r, cur.c, nt)) {
-        pushState({
-          ...cur, dir: nd, tick: nt,
-          actions: [...cur.actions, 'wait'],
-          path: [...cur.path, { r: cur.r, c: cur.c, dir: nd }],
-        });
+  function checkConditionSim(grid, meta, state, cond) {
+    const d = DIR_DELTAS[state.dir];
+    const nr = state.r + d.dr, nc = state.c + d.dc;
+    const inBounds = nr >= 0 && nr < meta.rows && nc >= 0 && nc < meta.cols;
+    if (cond === 'on_switch') return !state.fly && tileAtState(grid, meta, state.r, state.c, state.cm) === TILE.SWITCH;
+    if (cond === 'on_spinner') return !state.fly && tileAtState(grid, meta, state.r, state.c, state.cm) === TILE.SPINNER;
+    if (cond === 'pit') return !state.fly && inBounds && tileAtState(grid, meta, nr, nc, state.cm) === TILE.PIT;
+    if (cond === 'blocked') return !isCellSafeToWalkSim(grid, meta, nr, nc, state.dir, state.tick, state.key, state.las, state.cm, state.fly);
+    if (cond === 'path_open') return isCellSafeToWalkSim(grid, meta, nr, nc, state.dir, state.tick, state.key, state.las, state.cm, state.fly);
+    return false;
+  }
+
+  function simulateBlocksOnLevel(levelData, mainBlocks, f1Blocks = []) {
+    const grid = levelData.grid;
+    const meta = analyzeLevelMetadata(levelData);
+    let state = createInitialState(levelData, meta);
+    let ops = 0, budget = 0, failed = false;
+    const MAX_BUDGET = 420;
+
+    function runList(list, depth) {
+      if (depth > 10 || failed || isWinState(grid, meta, state)) return;
+      for (let i = 0; i < list.length; i++) {
+        if (failed || isWinState(grid, meta, state)) return;
+        if (++budget > MAX_BUDGET) { failed = true; return; }
+        const b = list[i];
+        if (b.type === 'repeat') {
+          const times = Math.max(1, Math.min(20, Number(b.count) || 1));
+          for (let t = 0; t < times; t++) {
+            if (failed || isWinState(grid, meta, state)) return;
+            runList(b.children || [], depth + 1);
+          }
+        } else if (b.type === 'repeat_until_goal') {
+          let guard = 0;
+          while (!failed && !isWinState(grid, meta, state) && guard < 110) {
+            guard++;
+            if (!b.children || b.children.length === 0) { failed = true; return; }
+            runList(b.children, depth + 1);
+          }
+          if (!isWinState(grid, meta, state) && guard >= 110) { failed = true; return; }
+        } else if (b.type === 'if_cond') {
+          ops++;
+          if (checkConditionSim(grid, meta, state, b.condition)) runList(b.children || [], depth + 1);
+        } else if (b.type === 'call_f1') {
+          if (!f1Blocks || f1Blocks.length === 0) { failed = true; return; }
+          runList(f1Blocks, depth + 1);
+        } else if (b.type === 'move_if_possible') {
+          ops++;
+          const d = DIR_DELTAS[state.dir];
+          if (isCellSafeToWalkSim(grid, meta, state.r + d.dr, state.c + d.dc, state.dir, state.tick, state.key, state.las, state.cm, state.fly)) {
+            const ns = stepState(grid, meta, state, 'move_forward');
+            if (!ns) { failed = true; return; }
+            state = ns; ops++;
+          }
+        } else if (b.type === 'if_blocked_right') {
+          ops++;
+          const d = DIR_DELTAS[state.dir];
+          if (!isCellSafeToWalkSim(grid, meta, state.r + d.dr, state.c + d.dc, state.dir, state.tick, state.key, state.las, state.cm, state.fly)) {
+            state = stepState(grid, meta, state, 'turn_right'); ops++;
+          }
+        } else if (b.type === 'if_blocked_left') {
+          ops++;
+          const d = DIR_DELTAS[state.dir];
+          if (!isCellSafeToWalkSim(grid, meta, state.r + d.dr, state.c + d.dc, state.dir, state.tick, state.key, state.las, state.cm, state.fly)) {
+            state = stepState(grid, meta, state, 'turn_left'); ops++;
+          }
+        } else if (b.type === 'if_pit_jump') {
+          ops++;
+          if (checkConditionSim(grid, meta, state, 'pit') && state.jmp) {
+            const ns = stepState(grid, meta, state, 'jump_forward');
+            if (!ns) { failed = true; return; }
+            state = ns; ops++;
+          }
+        } else if (b.type === 'wait_until_open') {
+          ops++;
+          let waited = 0;
+          while (waited < 4) {
+            const d = DIR_DELTAS[state.dir];
+            const nr = state.r + d.dr, nc = state.c + d.dc;
+            if (isCellSafeToWalkSim(grid, meta, nr, nc, state.dir, state.tick, state.key, state.las, state.cm, state.fly)) break;
+            const inB = nr >= 0 && nr < meta.rows && nc >= 0 && nc < meta.cols;
+            const front = inB ? tileAtState(grid, meta, nr, nc, state.cm) : -1;
+            const isTimedFront = front === TILE.BRIDGE_H || front === TILE.BRIDGE_V || front === TILE.ILASER_CLOSED || front === TILE.ILASER_OPEN;
+            const isOnSpinner = !state.fly && tileAtState(grid, meta, state.r, state.c, state.cm) === TILE.SPINNER;
+            if (!isTimedFront && !isOnSpinner) break;
+            waited++; ops++;
+            state = stepState(grid, meta, state, 'wait');
+          }
+        } else {
+          const mapped = b.type === 'use_jetpack' ? 'fly_toggle' : b.type;
+          const ns = stepState(grid, meta, state, mapped);
+          if (!ns) { failed = true; return; }
+          state = ns; ops++;
+        }
       }
     }
 
-    // 5. التقدم للأمام
-    const d = dArr[cur.dir];
-    const nr = cur.r + d.dr, nc = cur.c + d.dc;
-    if (!isBlockedAt(nr, nc, cur.dir, cur.tick, cur.sw, cur.key, cur.fly, cur.crk, cur.r, cur.c)) {
-      const landed = applyStepOnTile(nr, nc, cur.dir, cur.gems, cur.key, cur.sw, cur.jmp, cur.jp, cur.fly, cur.crk, cur.r, cur.c, cur.tick);
-      if (landed.ok) {
-        pushState({
-          r: landed.r, c: landed.c, dir: landed.dir, gems: landed.gems,
-          key: landed.key, sw: landed.sw, jmp: landed.jmp, jp: landed.jp,
-          fly: landed.fly, crk: landed.crk, tick: landed.tick,
-          actions: [...cur.actions, 'move_forward'],
-          path: [...cur.path, { r: landed.r, c: landed.c, dir: landed.dir }],
-        });
+    runList(mainBlocks, 0);
+    return {
+      won: !failed && isWinState(grid, meta, state),
+      ops,
+      blocksUsed: countBlocksRecursive(mainBlocks) + countBlocksRecursive(f1Blocks),
+    };
+  }
+
+  function actionToBlockType(action) {
+    if (action === 'fly_toggle') {
+      if (typeof globalScope.BLOCK_META === 'object' && globalScope.BLOCK_META) {
+        if (globalScope.BLOCK_META.fly_toggle) return 'fly_toggle';
+        if (globalScope.BLOCK_META.use_jetpack) return 'use_jetpack';
       }
+      return 'fly_toggle';
+    }
+    return action;
+  }
+
+  function compressActionsToBlocksDP(actions) {
+    const n = actions.length;
+    if (n === 0) return [];
+    const mapped = actions.map(actionToBlockType);
+    if (n > 45) {
+      const out = [];
+      let i = 0;
+      while (i < n) {
+        let j = i + 1;
+        while (j < n && mapped[j] === mapped[i] && j - i < 20) j++;
+        if (j - i >= 3) out.push({ type: 'repeat', count: j - i, children: [{ type: mapped[i] }] });
+        else for (let k = i; k < j; k++) out.push({ type: mapped[k] });
+        i = j;
+      }
+      return out;
     }
 
-    // 6. القفز فوق فجوة مائية واحدة فقط (مطابق حرفياً لـ validateJump في engine.js)
-    if (cur.fly === 0 && cur.jmp === 1 && nr >= 0 && nr < rows && nc >= 0 && nc < cols) {
-      const curTv = tileAt(cur.r, cur.c, cur.crk);
-      const midTv = tileAt(nr, nc, cur.crk);
-      const validFrom = !(curTv === 12 || curTv === 13 || curTv === 14 || curTv === 18 || curTv === 19 || curTv === 20);
-      if (validFrom && midTv === 2) {
-        const jr = nr + d.dr, jc = nc + d.dc;
-        if (jr >= 0 && jr < rows && jc >= 0 && jc < cols) {
-          const jv = tileAt(jr, jc, cur.crk);
-          const validLand = !(jv === 12 || jv === 13 || jv === 14 || jv === 18 || jv === 19 || jv === 20);
-          if (validLand && !isBlockedAt(jr, jc, cur.dir, cur.tick, cur.sw, cur.key, 0, cur.crk, cur.r, cur.c)) {
-            const landed = applyStepOnTile(jr, jc, cur.dir, cur.gems, cur.key, cur.sw, cur.jmp, cur.jp, 0, cur.crk, cur.r, cur.c, cur.tick);
-            if (landed.ok) {
-              pushState({
-                r: landed.r, c: landed.c, dir: landed.dir, gems: landed.gems,
-                key: landed.key, sw: landed.sw, jmp: landed.jmp, jp: landed.jp,
-                fly: landed.fly, crk: landed.crk, tick: landed.tick,
-                actions: [...cur.actions, 'jump_forward'],
-                path: [...cur.path, { r: landed.r, c: landed.c, dir: landed.dir }],
-              });
-            }
+    const memo = new Map();
+    function solveRange(l, r) {
+      const key = `${l},${r}`;
+      if (memo.has(key)) return memo.get(key);
+      const len = r - l;
+      if (len === 1) {
+        const res = { cost: 1, blocks: [{ type: mapped[l] }] };
+        memo.set(key, res);
+        return res;
+      }
+      let best = { cost: len, blocks: mapped.slice(l, r).map((t) => ({ type: t })) };
+      for (let p = 1; p <= Math.floor(len / 2); p++) {
+        if (len % p !== 0) continue;
+        const times = len / p;
+        if (times < 2 || times > 20) continue;
+        let periodic = true;
+        for (let i = l + p; i < r; i++) {
+          if (mapped[i] !== mapped[l + ((i - l) % p)]) { periodic = false; break; }
+        }
+        if (periodic) {
+          const inner = solveRange(l, l + p);
+          if (1 + inner.cost < best.cost) {
+            best = { cost: 1 + inner.cost, blocks: [{ type: 'repeat', count: times, children: inner.blocks }] };
           }
         }
       }
-    }
-  }
-  return { solvable: false, actions: [], ops: 0, path: [] };
-}
-
-// --- ضغط تسلسل الأوامر إلى حلقات (repeat) ---
-function compressActionsToBlocks(actions) {
-  if (!Array.isArray(actions) || actions.length === 0) return [];
-  const out = [];
-  let i = 0;
-  while (i < actions.length) {
-    let bestLen = 1, bestRep = 1;
-    for (const patLen of [3, 2, 1]) {
-      if (i + patLen * 2 > actions.length) continue;
-      let reps = 1;
-      while (i + (reps + 1) * patLen <= actions.length) {
-        let match = true;
-        for (let k = 0; k < patLen; k++) {
-          if (actions[i + k] !== actions[i + reps * patLen + k]) { match = false; break; }
-        }
-        if (!match) break;
-        reps++;
-      }
-      if (reps > bestRep || (reps === bestRep && patLen > bestLen && reps >= 2)) {
-        bestLen = patLen; bestRep = reps;
-      }
-    }
-    if (bestRep >= 2) {
-      const inner = actions.slice(i, i + bestLen).map((act) => ({ type: act }));
-      out.push({ type: 'repeat', count: Math.min(12, bestRep), children: inner });
-      i += bestLen * bestRep;
-    } else {
-      out.push({ type: actions[i] });
-      i++;
-    }
-  }
-  return out;
-}
-
-function countCompressedBlocks(list) {
-  let c = 0;
-  (list || []).forEach((b) => {
-    c += 1;
-    if (Array.isArray(b.children)) c += countCompressedBlocks(b.children);
-  });
-  return c;
-}
-
-function finalizeVerifiedLevel(levelObj, solved) {
-  const compressed = compressActionsToBlocks(solved.actions);
-  levelObj.par = Math.max(2, countCompressedBlocks(compressed));
-  levelObj.optOps = Math.max(1, solved.ops);
-  levelObj.solutions = [
-    {
-      id: 'fastest',
-      title: '⚡ Fastest Path (Minimum Ops)',
-      blocks: solved.actions.map((a) => ({ type: a })),
-      ops: solved.ops,
-      blockCount: solved.actions.length,
-    },
-    {
-      id: 'compact',
-      title: '🧩 Compact / Loop-Friendly',
-      blocks: compressed,
-      ops: solved.ops,
-      blockCount: countCompressedBlocks(compressed),
-    },
-  ];
-  return levelObj;
-}
-
-// --- قالب إنشائي مضمون 100% ومحقّق بالـ BFS عند تعذّر العشوائي ---
-function buildConstructiveTemplate(rows, diff, mech, seed) {
-  const cols = rows;
-  const grid = Array.from({ length: rows }, () => Array(cols).fill(1));
-  const start = { r: rows - 1, c: 0, dir: 0 };
-  // مسار S نظيف وواسع يضمن دائماً وجود حل!
-  const path = [];
-  for (let c = 0; c < cols; c++) { grid[rows - 1][c] = 0; path.push([rows - 1, c]); }
-  for (let r = rows - 2; r >= 2; r--) { grid[r][cols - 1] = 0; path.push([r, cols - 1]); }
-  for (let c = cols - 2; c >= 1; c--) { grid[2][c] = 0; path.push([2, c]); }
-  grid[1][1] = 0; path.push([1, 1]);
-  grid[0][1] = 0; path.push([0, 1]);
-  for (let c = 2; c < cols - 1; c++) { grid[0][c] = 0; path.push([0, c]); }
-  grid[0][cols - 1] = 3;
-
-  // إضافات آمنة متسلسلة على المسار الرئيسي بدون أي تعارض
-  if (mech.swLaser && rows >= 5) {
-    grid[rows - 1][1] = 5;
-    grid[rows - 1][cols - 1] = 6;
-  }
-  if (mech.keyDoor && rows >= 5) {
-    grid[rows - 1][2] = 7;
-    grid[2][cols - 1] = 8;
-  }
-  if (mech.gems) {
-    grid[2][Math.max(2, cols - 2)] = 4;
-    if (diff !== 'easy' && rows >= 6) grid[0][2] = 4;
-  }
-  if (mech.ice && rows >= 6) {
-    grid[0][Math.min(cols - 2, 3)] = 10;
-  }
-  if (mech.cracked && rows >= 5) {
-    grid[rows - 2][cols - 1] = 11;
-  }
-
-  const tpl = {
-    id: `gen_${seed}`,
-    seed,
-    world: 5,
-    title: `AI Puzzle (${seed.slice(0, 10)})`,
-    desc: `Verified ${rows}×${cols} (${diff}) constructive puzzle — 100% solvable!`,
-    grid,
-    start,
-    isProcedural: true,
-  };
-  const sol = solveLevelBFS(tpl);
-  if (sol.solvable && sol.actions.length > 0) return finalizeVerifiedLevel(tpl, sol);
-
-  // أبسط مسار L نظيف على الإطلاق كآخر خط دفاع مضمون رياضياً
-  const simpleGrid = Array.from({ length: rows }, () => Array(cols).fill(1));
-  for (let c = 0; c < cols; c++) simpleGrid[rows - 1][c] = 0;
-  for (let r = rows - 2; r >= 0; r--) simpleGrid[r][cols - 1] = 0;
-  simpleGrid[0][cols - 1] = 3;
-  if (mech.gems) simpleGrid[rows - 1][Math.floor(cols / 2)] = 4;
-  const sTpl = { id: `gen_${seed}`, seed, world: 2, title: `Puzzle (${seed.slice(0, 10)})`, desc: 'Verified L-path puzzle.', grid: simpleGrid, start: { r: rows - 1, c: 0, dir: 0 }, isProcedural: true };
-  return finalizeVerifiedLevel(sTpl, solveLevelBFS(sTpl));
-}
-
-// --- المولّد الإجرائي الذكي (مع بوابة BFS الصارمة) ---
-function generateProceduralLevel(options = {}) {
-  const rows = Math.max(5, Math.min(8, Number(options.size) || 6));
-  const cols = rows;
-  const diff = options.difficulty || 'medium';
-  const mech = options.mechanics || { gems: true, pits: true, swLaser: false, keyDoor: false, portals: false, ice: false, cracked: false, jetpack: false, spinner: false, drone: false };
-  const seed = options.seed !== undefined && options.seed !== '' ? String(options.seed) : `GEN-${Math.floor(Math.random() * 999999)}`;
-  const rng = createMulberry32(seed);
-
-  const wallRatio = diff === 'easy' ? 0.16 : diff === 'hard' ? 0.27 : 0.21;
-  const targetGems = mech.gems ? (diff === 'easy' ? 1 : diff === 'hard' ? 3 : 2) : 0;
-
-  for (let attempt = 0; attempt < 40; attempt++) {
-    const grid = Array.from({ length: rows }, () => Array(cols).fill(1));
-    const start = { r: rows - 1, c: 0, dir: 0 };
-    const goal = { r: 0, c: cols - 1 };
-
-    // حفر مسار مضمون متعرج من البداية إلى الهدف
-    const pathCells = [];
-    let r = start.r, c = start.c;
-    grid[r][c] = 0;
-    pathCells.push([r, c]);
-    let safety = 0;
-    while ((r !== goal.r || c !== goal.c) && safety++ < rows * cols * 4) {
-      const goRight = c < goal.c && (r === goal.r || rng() < 0.54);
-      const goUp = r > goal.r && !goRight;
-      if (goRight) c++;
-      else if (goUp) r--;
-      else if (c < cols - 1 && rng() < 0.5) c++;
-      else if (r > 0) r--;
-      grid[r][c] = 0;
-      if (!pathCells.some(([pr, pc]) => pr === r && pc === c)) pathCells.push([r, c]);
-    }
-    grid[goal.r][goal.c] = 3;
-
-    // فتح ممرات جانبية لتفادي الملل وإتاحة مناورة الدرونات
-    for (let rr = 0; rr < rows; rr++) {
-      for (let cc = 0; cc < cols; cc++) {
-        if (grid[rr][cc] === 1 && rng() > wallRatio * 2.3) grid[rr][cc] = 0;
-      }
-    }
-
-    const usedSet = new Set([`${start.r},${start.c}`, `${goal.r},${goal.c}`]);
-    const midCells = pathCells.slice(1, -1);
-    const claimSlot = (preferredList) => {
-      for (const [mr, mc] of preferredList) {
-        const k = `${mr},${mc}`;
-        if (!usedSet.has(k) && grid[mr][mc] === 0) {
-          usedSet.add(k);
-          return [mr, mc];
+      for (let k = l + 1; k < r; k++) {
+        const leftRes = solveRange(l, k);
+        if (leftRes.cost >= best.cost) continue;
+        const rightRes = solveRange(k, r);
+        if (leftRes.cost + rightRes.cost < best.cost) {
+          best = { cost: leftRes.cost + rightRes.cost, blocks: leftRes.blocks.concat(rightRes.blocks) };
         }
       }
-      return null;
+      memo.set(key, best);
+      return best;
+    }
+    return solveRange(0, n).blocks;
+  }
+
+  function tryBuildFunctionF1Solution(actions) {
+    if (actions.length < 6) return null;
+    const mapped = actions.map(actionToBlockType);
+    let bestPattern = null, bestScore = 0;
+    for (let patLen = 2; patLen <= Math.min(5, Math.floor(mapped.length / 2)); patLen++) {
+      for (let i = 0; i <= mapped.length - patLen; i++) {
+        const pat = mapped.slice(i, i + patLen);
+        const patKey = pat.join('|');
+        let count = 0, idx = 0;
+        while (idx <= mapped.length - patLen) {
+          if (mapped.slice(idx, idx + patLen).join('|') === patKey) { count++; idx += patLen; }
+          else idx++;
+        }
+        const saved = (patLen - 1) * count - patLen;
+        if (count >= 2 && saved > bestScore) { bestScore = saved; bestPattern = pat; }
+      }
+    }
+    if (!bestPattern) return null;
+    const patLen = bestPattern.length, patKey = bestPattern.join('|');
+    const replaced = [];
+    let idx = 0;
+    while (idx < mapped.length) {
+      if (idx <= mapped.length - patLen && mapped.slice(idx, idx + patLen).join('|') === patKey) {
+        replaced.push('call_f1'); idx += patLen;
+      } else { replaced.push(mapped[idx]); idx++; }
+    }
+    return { mainBlocks: compressActionsToBlocksDP(replaced), f1Blocks: compressActionsToBlocksDP(bestPattern) };
+  }
+
+  function findSmartAILoopSolution(levelData) {
+    const meta = analyzeLevelMetadata(levelData);
+    if (meta.hasJetpack) return null;
+    const hasSwitch = levelData.grid.some((row) => row.includes(TILE.SWITCH));
+    const hasPit = levelData.grid.some((row) => row.includes(TILE.PIT));
+    const hasSpinner = levelData.grid.some((row) => row.includes(TILE.SPINNER));
+    const templates = [];
+    const turnBlocks = ['if_blocked_right', 'if_blocked_left'];
+
+    for (let t = 0; t < turnBlocks.length; t++) {
+      const turnDir = turnBlocks[t];
+      const swTurn = turnDir === 'if_blocked_right' ? 'turn_right' : 'turn_left';
+      const bodyBase = [];
+      if (hasPit) bodyBase.push({ type: 'if_pit_jump' });
+      if (meta.hasTimed) bodyBase.push({ type: 'wait_until_open' });
+      bodyBase.push({ type: 'move_if_possible' });
+      if (hasSwitch) {
+        bodyBase.push({ type: 'if_cond', condition: 'on_switch', children: [{ type: 'toggle_switch' }, { type: swTurn }] });
+      }
+      bodyBase.push({ type: turnDir });
+      templates.push([{ type: 'repeat_until_goal', children: bodyBase }]);
+      if (hasSpinner) {
+        const bodySpin = bodyBase.slice();
+        bodySpin.splice(bodySpin.length - 1, 0, { type: 'if_cond', condition: 'on_spinner', children: [{ type: 'wait' }, { type: 'wait' }] });
+        templates.push([{ type: 'repeat_until_goal', children: bodySpin }]);
+      }
+    }
+    if (meta.hasTimed || hasPit) {
+      const straightBody = [];
+      if (hasPit) straightBody.push({ type: 'if_pit_jump' });
+      if (meta.hasTimed) straightBody.push({ type: 'wait_until_open' });
+      straightBody.push({ type: 'move_forward' });
+      templates.push([{ type: 'repeat_until_goal', children: straightBody }]);
+    }
+
+    let best = null;
+    for (let i = 0; i < templates.length; i++) {
+      const sim = simulateBlocksOnLevel(levelData, templates[i], []);
+      if (sim.won && (!best || sim.blocksUsed < best.blocksUsed || (sim.blocksUsed === best.blocksUsed && sim.ops < best.ops))) {
+        best = { kind: 'smart_ai', title: '🧠 Smart AI Loop', mainBlocks: templates[i], f1Blocks: [], blocksUsed: sim.blocksUsed, ops: sim.ops };
+      }
+    }
+    return best;
+  }
+
+  function findPossibleSolutions(levelData) {
+    const bfs = solveLevelBFS(levelData);
+    if (!bfs.solvable || !verifySolutionExactReplay(levelData, bfs.actions)) {
+      return { solvable: false, solutions: [], optOps: 0, par: 4 };
+    }
+    const solutions = [];
+    const seenSigs = new Set();
+    const addVerifiedSolution = (candidate) => {
+      if (!candidate) return;
+      const sim = simulateBlocksOnLevel(levelData, candidate.mainBlocks, candidate.f1Blocks || []);
+      if (!sim.won) return;
+      const sig = JSON.stringify({ m: candidate.mainBlocks, f: candidate.f1Blocks || [] });
+      if (seenSigs.has(sig)) return;
+      seenSigs.add(sig);
+      solutions.push({ ...candidate, blocksUsed: sim.blocksUsed, ops: sim.ops });
     };
 
-    // وضع العناصر بترتيب آمن يمنع التعارض:
-    // زر قبل الليزر، مفتاح قبل الباب، نفاث قبل منصة H، ولا فجوة قبل النفاث!
-    if (mech.swLaser && midCells.length >= 3) {
-      const sw = claimSlot(midCells.slice(0, Math.max(1, Math.floor(midCells.length / 2))));
-      const lz = claimSlot([...midCells].reverse().slice(0, Math.max(1, Math.floor(midCells.length / 2))));
-      if (sw && lz) { grid[sw[0]][sw[1]] = 5; grid[lz[0]][lz[1]] = 6; }
+    addVerifiedSolution({ kind: 'fastest_compressed', title: '⚡ Fastest Compressed', mainBlocks: compressActionsToBlocksDP(bfs.actions), f1Blocks: [], rawActions: bfs.actions });
+    const smartSol = findSmartAILoopSolution(levelData);
+    if (smartSol) addVerifiedSolution(smartSol);
+    const f1Sol = tryBuildFunctionF1Solution(bfs.actions);
+    if (f1Sol) addVerifiedSolution({ kind: 'function_f1', title: '🧩 Function F1', mainBlocks: f1Sol.mainBlocks, f1Blocks: f1Sol.f1Blocks });
+    if (bfs.actions.length <= 16) {
+      addVerifiedSolution({ kind: 'direct_steps', title: '📝 Step-by-Step', mainBlocks: bfs.actions.map((a) => ({ type: actionToBlockType(a) })), f1Blocks: [], rawActions: bfs.actions });
     }
-    if (mech.keyDoor && midCells.length >= 3) {
-      const ky = claimSlot(midCells.slice(0, Math.max(1, Math.floor(midCells.length / 2))));
-      const dr = claimSlot([...midCells].reverse().slice(0, Math.max(1, Math.floor(midCells.length / 2))));
-      if (ky && dr) { grid[ky[0]][ky[1]] = 7; grid[dr[0]][dr[1]] = 8; }
+
+    const minBlocks = solutions.reduce((acc, s) => Math.min(acc, s.blocksUsed), bfs.actions.length);
+    const minOps = solutions.reduce((acc, s) => Math.min(acc, s.ops), bfs.optOps);
+    return { solvable: true, optOps: Math.min(bfs.optOps, minOps), par: Math.max(2, minBlocks), rawActions: bfs.actions, solutions };
+  }
+
+  function inBounds(r, c, rows, cols) { return r >= 0 && r < rows && c >= 0 && c < cols; }
+  function dirBetween(a, b) {
+    const dr = b.r - a.r, dc = b.c - a.c;
+    for (let d = 0; d < 4; d++) if (DIR_DELTAS[d].dr === dr && DIR_DELTAS[d].dc === dc) return d;
+    return 0;
+  }
+  function isCollinear3(a, b, c) { return (a.r === b.r && b.r === c.r) || (a.c === b.c && b.c === c.c); }
+
+  function carveMainSpine(rows, cols, rng, minLen, maxLen) {
+    const starts = [
+      { r: rows - 1, c: 0 }, { r: rows - 2, c: 0 }, { r: Math.floor(rows / 2), c: 0 },
+      { r: 0, c: 0 }, { r: rows - 1, c: Math.floor(cols / 2) },
+    ];
+    const startCell = starts[randInt(rng, 0, starts.length - 1)];
+    let bestPath = [startCell];
+    for (let tries = 0; tries < 24; tries++) {
+      const path = [startCell];
+      const inPath = new Set([`${startCell.r},${startCell.c}`]);
+      let lastDir = -1;
+      while (path.length < maxLen) {
+        const cur = path[path.length - 1];
+        const validNext = [];
+        for (let d = 0; d < 4; d++) {
+          const nr = cur.r + DIR_DELTAS[d].dr, nc = cur.c + DIR_DELTAS[d].dc;
+          if (!inBounds(nr, nc, rows, cols) || inPath.has(`${nr},${nc}`)) continue;
+          let adj = 0;
+          for (let ad = 0; ad < 4; ad++) if (inPath.has(`${nr + DIR_DELTAS[ad].dr},${nc + DIR_DELTAS[ad].dc}`)) adj++;
+          if (adj === 1) {
+            const weight = d === lastDir ? 2 : 1;
+            for (let w = 0; w < weight; w++) validNext.push({ r: nr, c: nc, dir: d });
+          }
+        }
+        if (validNext.length === 0) break;
+        const pick = validNext[randInt(rng, 0, validNext.length - 1)];
+        path.push({ r: pick.r, c: pick.c });
+        inPath.add(`${pick.r},${pick.c}`);
+        lastDir = pick.dir;
+      }
+      if (path.length > bestPath.length) bestPath = path;
+      if (bestPath.length >= minLen) break;
     }
-    if (mech.jetpack && midCells.length >= 3) {
-      const jp = claimSlot(midCells.slice(0, Math.max(1, Math.floor(midCells.length / 2))));
-      const lp = claimSlot([...midCells].reverse().slice(0, Math.max(1, Math.floor(midCells.length / 2))));
-      if (jp && lp) { grid[jp[0]][jp[1]] = 21; grid[lp[0]][lp[1]] = 22; }
+    return bestPath;
+  }
+
+  function carveSideBranch(grid, occupiedSet, anchor, maxLen, rng) {
+    const rows = grid.length, cols = grid[0].length;
+    const dirs = shuffleArray([0, 1, 2, 3], rng);
+    for (let i = 0; i < dirs.length; i++) {
+      const d = dirs[i];
+      const r1 = anchor.r + DIR_DELTAS[d].dr, c1 = anchor.c + DIR_DELTAS[d].dc;
+      if (!inBounds(r1, c1, rows, cols) || occupiedSet.has(`${r1},${c1}`)) continue;
+      let adj = 0;
+      for (let ad = 0; ad < 4; ad++) if (occupiedSet.has(`${r1 + DIR_DELTAS[ad].dr},${c1 + DIR_DELTAS[ad].dc}`)) adj++;
+      if (adj !== 1) continue;
+      const branch = [{ r: r1, c: c1 }];
+      const localSet = new Set(occupiedSet);
+      localSet.add(`${r1},${c1}`);
+      let cur = { r: r1, c: c1 };
+      while (branch.length < maxLen) {
+        const nr = cur.r + DIR_DELTAS[d].dr, nc = cur.c + DIR_DELTAS[d].dc;
+        if (!inBounds(nr, nc, rows, cols) || localSet.has(`${nr},${nc}`)) break;
+        let adj2 = 0;
+        for (let ad = 0; ad < 4; ad++) if (localSet.has(`${nr + DIR_DELTAS[ad].dr},${nc + DIR_DELTAS[ad].dc}`)) adj2++;
+        if (adj2 !== 1) break;
+        cur = { r: nr, c: nc };
+        branch.push(cur);
+        localSet.add(`${nr},${nc}`);
+      }
+      branch.forEach((cell) => { grid[cell.r][cell.c] = TILE.FLOOR; occupiedSet.add(`${cell.r},${cell.c}`); });
+      return branch;
     }
-    // وضع فجوة مائية واحدة آمنة فقط إذا لم يُوضع نفاث (حتى لا يُقفل القفز!)
-    if (mech.pits && !mech.jetpack && midCells.length >= 4) {
-      const straight = midCells.filter(([pr, pc]) => {
-        const idx = midCells.findIndex(([x, y]) => x === pr && y === pc);
-        if (idx <= 0 || idx >= midCells.length - 1) return false;
-        const [ar, ac] = midCells[idx - 1], [br, bc] = midCells[idx + 1];
-        return (ar === pr && br === pr) || (ac === pc && bc === pc);
-      });
-      const pitCell = claimSlot(straight);
-      if (pitCell) grid[pitCell[0]][pitCell[1]] = 2;
+    return null;
+  }
+
+  function buildCandidateLevel(opts, rng) {
+    const size = Math.max(5, Math.min(8, Number(opts.size) || 6));
+    const difficulty = opts.difficulty || 'medium';
+    const mech = opts.mechanics || {};
+    const grid = Array.from({ length: size }, () => Array(size).fill(TILE.WALL));
+
+    const minSpine = difficulty === 'easy' ? Math.max(4, size + 1) : difficulty === 'hard' ? Math.min(size * size - 6, size * 2 + 4) : Math.min(size * size - 6, size * 2);
+    const maxSpine = Math.min(size * size - 4, minSpine + (difficulty === 'easy' ? 3 : 6));
+    const spine = carveMainSpine(size, size, rng, minSpine, maxSpine);
+    if (spine.length < 4) return null;
+
+    const occupied = new Set();
+    spine.forEach((cell) => { grid[cell.r][cell.c] = TILE.FLOOR; occupied.add(`${cell.r},${cell.c}`); });
+    const startCell = spine[0], goalCell = spine[spine.length - 1];
+    grid[goalCell.r][goalCell.c] = TILE.GOAL;
+    const startDir = dirBetween(spine[0], spine[1]);
+    const locked = new Set([0, spine.length - 1]);
+    const branchCells = [];
+    let maxBranchAnchorIdx = 0;
+
+    if (mech.portals && spine.length >= 6) {
+      const m = Math.floor(spine.length / 2);
+      if (!locked.has(m - 1) && !locked.has(m) && !locked.has(m + 1)) {
+        grid[spine[m - 1].r][spine[m - 1].c] = TILE.PORTAL;
+        grid[spine[m].r][spine[m].c] = TILE.WALL;
+        grid[spine[m + 1].r][spine[m + 1].c] = TILE.PORTAL;
+        locked.add(m - 1); locked.add(m); locked.add(m + 1);
+      }
     }
-    if (mech.portals && midCells.length >= 4) {
-      const p1 = claimSlot(midCells);
-      const p2 = p1 ? claimSlot([...midCells].reverse()) : null;
-      if (p1 && p2) { grid[p1[0]][p1[1]] = 9; grid[p2[0]][p2[1]] = 9; }
+
+    if (mech.jetpack) {
+      const segs = [];
+      for (let i = 2; i <= spine.length - 3; i++) {
+        if (!locked.has(i - 1) && !locked.has(i) && !locked.has(i + 1) && isCollinear3(spine[i - 1], spine[i], spine[i + 1])) segs.push(i);
+      }
+      if (segs.length > 0) {
+        const pick = segs[randInt(rng, 0, segs.length - 1)];
+        grid[spine[pick - 1].r][spine[pick - 1].c] = TILE.JETPACK;
+        grid[spine[pick].r][spine[pick].c] = TILE.WALL;
+        grid[spine[pick + 1].r][spine[pick + 1].c] = TILE.LAND_PAD;
+        locked.add(pick - 1); locked.add(pick); locked.add(pick + 1);
+      }
     }
-    if (mech.ice) {
-      const ic = claimSlot(midCells);
-      if (ic) grid[ic[0]][ic[1]] = 10;
+
+    if (mech.keyDoor) {
+      const doorCands = [];
+      for (let i = Math.max(2, Math.floor(spine.length * 0.45)); i <= spine.length - 2; i++) {
+        if (!locked.has(i) && grid[spine[i].r][spine[i].c] === TILE.FLOOR) doorCands.push(i);
+      }
+      if (doorCands.length > 0) {
+        const doorIdx = doorCands[randInt(rng, 0, doorCands.length - 1)];
+        let placedKey = false;
+        const anchors = [];
+        for (let j = 1; j < doorIdx; j++) if (!locked.has(j) && grid[spine[j].r][spine[j].c] === TILE.FLOOR) anchors.push(j);
+        const sh = shuffleArray(anchors, rng);
+        for (let a = 0; a < sh.length; a++) {
+          const br = carveSideBranch(grid, occupied, spine[sh[a]], difficulty === 'easy' ? 1 : 2, rng);
+          if (br) {
+            const leaf = br[br.length - 1];
+            grid[leaf.r][leaf.c] = TILE.KEY;
+            grid[spine[doorIdx].r][spine[doorIdx].c] = TILE.DOOR;
+            locked.add(doorIdx); locked.add(sh[a]);
+            maxBranchAnchorIdx = Math.max(maxBranchAnchorIdx, sh[a]);
+            br.slice(0, -1).forEach((c) => branchCells.push(c));
+            placedKey = true; break;
+          }
+        }
+        if (!placedKey && sh.length > 0) {
+          grid[spine[sh[0]].r][spine[sh[0]].c] = TILE.KEY;
+          grid[spine[doorIdx].r][spine[doorIdx].c] = TILE.DOOR;
+          locked.add(sh[0]); locked.add(doorIdx);
+        }
+      }
     }
-    if (mech.cracked) {
-      const cr = claimSlot(midCells);
-      if (cr) grid[cr[0]][cr[1]] = 11;
+
+    if (mech.switchLaser) {
+      const lasCands = [];
+      for (let i = Math.max(2, Math.floor(spine.length * 0.4)); i <= spine.length - 2; i++) {
+        if (!locked.has(i) && grid[spine[i].r][spine[i].c] === TILE.FLOOR) lasCands.push(i);
+      }
+      if (lasCands.length > 0) {
+        const lasIdx = lasCands[randInt(rng, 0, lasCands.length - 1)];
+        let placedSw = false;
+        const anchors = [];
+        for (let j = 1; j < lasIdx; j++) if (!locked.has(j) && grid[spine[j].r][spine[j].c] === TILE.FLOOR) anchors.push(j);
+        const sh = shuffleArray(anchors, rng);
+        for (let a = 0; a < sh.length; a++) {
+          const br = carveSideBranch(grid, occupied, spine[sh[a]], difficulty === 'easy' ? 1 : 2, rng);
+          if (br) {
+            const leaf = br[br.length - 1];
+            grid[leaf.r][leaf.c] = TILE.SWITCH;
+            grid[spine[lasIdx].r][spine[lasIdx].c] = TILE.LASER;
+            locked.add(lasIdx); locked.add(sh[a]);
+            maxBranchAnchorIdx = Math.max(maxBranchAnchorIdx, sh[a]);
+            br.slice(0, -1).forEach((c) => branchCells.push(c));
+            placedSw = true; break;
+          }
+        }
+        if (!placedSw && sh.length > 0) {
+          grid[spine[sh[0]].r][spine[sh[0]].c] = TILE.SWITCH;
+          grid[spine[lasIdx].r][spine[lasIdx].c] = TILE.LASER;
+          locked.add(sh[0]); locked.add(lasIdx);
+        }
+      }
     }
+
+    if ((mech.pits || mech.boots) && !mech.jetpack) {
+      const pitSegs = [];
+      for (let i = 1; i <= spine.length - 2; i++) {
+        if (!locked.has(i - 1) && !locked.has(i) && !locked.has(i + 1) &&
+            grid[spine[i - 1].r][spine[i - 1].c] === TILE.FLOOR &&
+            grid[spine[i].r][spine[i].c] === TILE.FLOOR &&
+            (grid[spine[i + 1].r][spine[i + 1].c] === TILE.FLOOR || grid[spine[i + 1].r][spine[i + 1].c] === TILE.GOAL) &&
+            isCollinear3(spine[i - 1], spine[i], spine[i + 1])) pitSegs.push(i);
+      }
+      if (pitSegs.length > 0) {
+        const pitIdx = pitSegs[randInt(rng, 0, pitSegs.length - 1)];
+        grid[spine[pitIdx].r][spine[pitIdx].c] = TILE.PIT;
+        locked.add(pitIdx - 1); locked.add(pitIdx); locked.add(pitIdx + 1);
+        if (mech.boots && pitIdx >= 2) {
+          const bootAnchors = [];
+          for (let j = 1; j < pitIdx - 1; j++) if (!locked.has(j) && grid[spine[j].r][spine[j].c] === TILE.FLOOR) bootAnchors.push(j);
+          const sh = shuffleArray(bootAnchors, rng);
+          let placedBoots = false;
+          for (let a = 0; a < sh.length; a++) {
+            const br = carveSideBranch(grid, occupied, spine[sh[a]], 1, rng);
+            if (br) { grid[br[0].r][br[0].c] = TILE.BOOTS; locked.add(sh[a]); maxBranchAnchorIdx = Math.max(maxBranchAnchorIdx, sh[a]); placedBoots = true; break; }
+          }
+          if (!placedBoots && sh.length > 0) { grid[spine[sh[0]].r][spine[sh[0]].c] = TILE.BOOTS; locked.add(sh[0]); }
+        }
+      }
+    }
+
     if (mech.spinner) {
-      const sp = claimSlot(midCells);
-      if (sp) grid[sp[0]][sp[1]] = 14;
-    }
-    if (mech.drone) {
-      const safeDrone = midCells.filter(([dr, dc]) => Math.abs(dr - start.r) + Math.abs(dc - start.c) > 2);
-      const dn = claimSlot(safeDrone);
-      if (dn) grid[dn[0]][dn[1]] = rng() < 0.5 ? 23 : 24;
-    }
-    for (let g = 0; g < targetGems; g++) {
-      const freeShuffle = [...midCells].sort(() => rng() - 0.5);
-      const gc = claimSlot(freeShuffle);
-      if (gc) grid[gc[0]][gc[1]] = 4;
+      const spinCands = [];
+      for (let i = 1; i <= spine.length - 2; i++) {
+        if (locked.has(i) || grid[spine[i].r][spine[i].c] !== TILE.FLOOR) continue;
+        if ((dirBetween(spine[i - 1], spine[i]) + 1) % 4 === dirBetween(spine[i], spine[i + 1])) spinCands.push(i);
+      }
+      if (spinCands.length > 0) {
+        const sIdx = spinCands[randInt(rng, 0, spinCands.length - 1)];
+        grid[spine[sIdx].r][spine[sIdx].c] = TILE.SPINNER; locked.add(sIdx);
+      }
     }
 
-    const levelObj = {
-      id: `gen_${seed}`,
-      seed,
-      world: 5,
-      title: `AI Puzzle (${seed.slice(0, 10)})`,
-      desc: `Generated ${rows}×${cols} (${diff}) puzzle — strictly BFS verified!`,
-      grid,
-      start,
-      isProcedural: true,
+    if (mech.ice) {
+      const iceCands = [];
+      for (let i = 1; i <= spine.length - 3; i++) {
+        if (!locked.has(i) && !locked.has(i + 1) && grid[spine[i].r][spine[i].c] === TILE.FLOOR && grid[spine[i + 1].r][spine[i + 1].c] === TILE.FLOOR && isCollinear3(spine[i - 1], spine[i], spine[i + 1])) {
+          const d = dirBetween(spine[i - 1], spine[i]);
+          const ar = spine[i + 1].r + DIR_DELTAS[d].dr, ac = spine[i + 1].c + DIR_DELTAS[d].dc;
+          if (!inBounds(ar, ac, size, size) || grid[ar][ac] === TILE.WALL) iceCands.push(i);
+        }
+      }
+      if (iceCands.length > 0) {
+        const iIdx = iceCands[randInt(rng, 0, iceCands.length - 1)];
+        grid[spine[iIdx].r][spine[iIdx].c] = TILE.ICE; locked.add(iIdx); locked.add(iIdx + 1);
+      }
+    }
+
+    if (mech.timed) {
+      const timedCands = [];
+      for (let i = 1; i <= spine.length - 2; i++) {
+        if (locked.has(i) || grid[spine[i].r][spine[i].c] !== TILE.FLOOR) continue;
+        if (grid[spine[i - 1].r][spine[i - 1].c] === TILE.PIT || grid[spine[i + 1].r][spine[i + 1].c] === TILE.PIT) continue;
+        timedCands.push(i);
+      }
+      const timedTiles = [TILE.BRIDGE_H, TILE.BRIDGE_V, TILE.ILASER_CLOSED, TILE.ILASER_OPEN];
+      shuffleArray(timedCands, rng).slice(0, difficulty === 'hard' ? 2 : 1).forEach((idx) => {
+        grid[spine[idx].r][spine[idx].c] = timedTiles[randInt(rng, 0, timedTiles.length - 1)]; locked.add(idx);
+      });
+    }
+
+    if (mech.cracked) {
+      const crackCands = [];
+      for (let i = Math.max(1, maxBranchAnchorIdx + 1); i <= spine.length - 2; i++) {
+        if (!locked.has(i) && grid[spine[i].r][spine[i].c] === TILE.FLOOR) crackCands.push(i);
+      }
+      shuffleArray(crackCands, rng).slice(0, difficulty === 'easy' ? 1 : 2).forEach((idx) => {
+        grid[spine[idx].r][spine[idx].c] = TILE.CRACKED; locked.add(idx);
+      });
+    }
+
+    if (mech.gems) {
+      const desiredGems = Math.max(1, Math.min(4, Number(opts.gemCount) || (difficulty === 'easy' ? 1 : 2)));
+      const gemSpots = [];
+      for (let i = 1; i <= spine.length - 2; i++) if (!locked.has(i) && grid[spine[i].r][spine[i].c] === TILE.FLOOR) gemSpots.push(spine[i]);
+      branchCells.forEach((cell) => { if (grid[cell.r][cell.c] === TILE.FLOOR) gemSpots.push(cell); });
+      shuffleArray(gemSpots, rng).slice(0, desiredGems).forEach((cell) => { grid[cell.r][cell.c] = TILE.GEM; });
+    }
+
+    return {
+      id: opts.id || `gen_${hashSeedToUint32(opts.seed || Date.now()).toString(36)}`,
+      world: 1, title: opts.title || '✨ Auto Generated Level',
+      desc: opts.desc || '100% BFS-verified procedural puzzle!',
+      seed: String(opts.seed || ''), difficulty,
+      start: { r: startCell.r, c: startCell.c, dir: startDir }, grid,
     };
-
-    // بوابة التحقق الصارمة: لا نعيد أي مرحلة أبداً إلا بحل BFS فعلي!
-    const solved = solveLevelBFS(levelObj);
-    if (solved.solvable && solved.actions.length > 0) {
-      return finalizeVerifiedLevel(levelObj, solved);
-    }
   }
 
-  return buildConstructiveTemplate(rows, diff, mech, seed);
-}
+  function buildGuaranteedConstructiveFallback(opts, rng) {
+    const size = Math.max(5, Math.min(8, Number(opts.size) || 6));
+    const grid = Array.from({ length: size }, () => Array(size).fill(TILE.WALL));
+    const rMid = Math.floor(size / 2);
+    for (let c = 0; c < size - 1; c++) grid[rMid][c] = TILE.FLOOR;
+    for (let r = rMid; r >= 1; r--) grid[r][size - 1] = TILE.FLOOR;
+    grid[rMid][size - 1] = TILE.FLOOR;
+    grid[1][size - 1] = TILE.GOAL;
+    const mech = opts.mechanics || {};
+    if (mech.gems && size >= 5) grid[rMid][1] = TILE.GEM;
+    if (mech.timed && size >= 5) grid[rMid][2] = TILE.ILASER_CLOSED;
+    else if (mech.pits && size >= 5 && !mech.jetpack) grid[rMid][2] = TILE.PIT;
+    if (mech.cracked && rMid >= 2) grid[rMid - 1][size - 1] = TILE.CRACKED;
 
-// --- واجهة المولّد داخل المحرر وعارض الحلول ---
-let lastGeneratedLevel = null;
+    const level = {
+      id: opts.id || `gen_fb_${randInt(rng, 1000, 9999)}`,
+      world: 1, title: opts.title || '✨ Auto Generated Level',
+      desc: opts.desc || '100% BFS-verified procedural puzzle!',
+      seed: String(opts.seed || ''), difficulty: opts.difficulty || 'medium',
+      start: { r: rMid, c: 0, dir: 0 }, grid,
+    };
+    const solInfo = findPossibleSolutions(level);
+    level.par = solInfo.par; level.optOps = solInfo.optOps; level.verifiedSolutions = solInfo.solutions;
+    return level;
+  }
 
-function openGeneratorModal() {
-  ensureGeneratorModal();
-  const m = document.getElementById('generator-modal');
-  if (m) m.classList.remove('hidden');
-  playSound('click');
-}
+  function generateProceduralLevel(rawOptions = {}) {
+    const seed = rawOptions.seed !== undefined && rawOptions.seed !== ''
+      ? String(rawOptions.seed) : `SEED-${Date.now().toString(36)}-${Math.floor(Math.random() * 9999)}`;
+    const opts = {
+      size: Math.max(5, Math.min(8, Number(rawOptions.size) || 6)),
+      difficulty: rawOptions.difficulty || 'medium',
+      gemCount: Number(rawOptions.gemCount) || 2,
+      seed, title: rawOptions.title, desc: rawOptions.desc,
+      mechanics: rawOptions.mechanics || { gems: true, pits: true },
+    };
 
-function closeGeneratorModal() {
-  const m = document.getElementById('generator-modal');
-  if (m) m.classList.add('hidden');
-}
+    for (let attempt = 0; attempt < 40; attempt++) {
+      const candidate = buildCandidateLevel(opts, createPRNG(`${seed}#${attempt}`));
+      if (!candidate) continue;
+      const bfs = solveLevelBFS(candidate, 35000);
+      if (!bfs.solvable || bfs.actions.length < 2) continue;
+      if (!verifySolutionExactReplay(candidate, bfs.actions)) continue;
+      const solBundle = findPossibleSolutions(candidate);
+      if (!solBundle.solvable || solBundle.solutions.length === 0) continue;
+      candidate.par = solBundle.par;
+      candidate.optOps = solBundle.optOps;
+      candidate.verifiedSolutions = solBundle.solutions;
+      return candidate;
+    }
+    return buildGuaranteedConstructiveFallback(opts, createPRNG(`${seed}#fallback`));
+  }
 
-function ensureGeneratorModal() {
-  if (document.getElementById('generator-modal')) return;
-  const div = document.createElement('div');
-  div.id = 'generator-modal';
-  div.className = 'hidden fixed inset-0 z-[72] bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5';
-  div.innerHTML = `
-    <div class="bg-white rounded-3xl max-w-lg w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden border border-slate-200">
-      <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between bg-gradient-to-l from-purple-50 to-indigo-50">
-        <h3 class="text-base sm:text-lg font-black text-slate-900" data-i18n="gen_title">✨ المولّد الإجرائي الذكي</h3>
-        <button type="button" onclick="closeGeneratorModal()" class="w-8 h-8 rounded-xl bg-white border border-slate-200 font-black">✕</button>
-      </div>
-      <div class="p-4 overflow-y-auto space-y-3 text-xs custom-scroll">
-        <div class="grid grid-cols-2 gap-2">
-          <label class="space-y-1 font-extrabold text-slate-700">
-            <span>Grid Size</span>
-            <select id="gen-size" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-bold">
-              <option value="5">5×5</option>
-              <option value="6" selected>6×6</option>
-              <option value="7">7×7</option>
-              <option value="8">8×8</option>
-            </select>
+  function clearCodingWorkspaceForNewLevel() {
+    try {
+      if (typeof globalScope.stopExecution === 'function') globalScope.stopExecution();
+      if (Array.isArray(globalScope.mainBlocks)) globalScope.mainBlocks.length = 0;
+      if (Array.isArray(globalScope.f1Blocks)) globalScope.f1Blocks.length = 0;
+      if (Array.isArray(globalScope.f2Blocks)) globalScope.f2Blocks.length = 0;
+      if ('activeTab' in globalScope) globalScope.activeTab = 'main';
+      if ('activeContainerId' in globalScope) globalScope.activeContainerId = null;
+      if ('activeBranch' in globalScope) globalScope.activeBranch = 'children';
+      if (typeof globalScope.resetWorkspaceHistory === 'function') globalScope.resetWorkspaceHistory();
+      if (typeof document !== 'undefined') {
+        const pyEd1 = document.getElementById('python-code-editor');
+        if (pyEd1) pyEd1.value = '';
+        const pyEd2 = document.getElementById('interactive-python-editor');
+        if (pyEd2) pyEd2.value = '';
+        const pyErr = document.getElementById('interactive-python-err');
+        if (pyErr) pyErr.classList.add('hidden');
+        if (typeof globalScope.workspaceInputMode !== 'undefined' && globalScope.workspaceInputMode === 'python') {
+          globalScope.workspaceInputMode = 'blocks';
+          const wsList = document.getElementById('workspace-list');
+          const pyBox = document.getElementById('interactive-python-wrap');
+          if (wsList) wsList.classList.remove('hidden');
+          if (pyBox) pyBox.classList.add('hidden');
+        }
+      }
+      if (typeof globalScope.renderWorkspace === 'function') globalScope.renderWorkspace();
+      if (typeof globalScope.renderLivePython === 'function') globalScope.renderLivePython();
+    } catch (err) { console.error('clearCodingWorkspaceForNewLevel error:', err); }
+  }
+
+  function assignFreshBlockIds(blocks) {
+    if (!Array.isArray(blocks)) return [];
+    return blocks.map((b) => {
+      const nextId = typeof globalScope.blockIdCounter === 'number'
+        ? 'blk_' + globalScope.blockIdCounter++ : 'blk_sol_' + Math.random().toString(36).slice(2, 9);
+      const item = { id: nextId, type: b.type };
+      if (b.type === 'repeat') item.count = Math.max(1, Math.min(20, Number(b.count) || 3));
+      if (b.type === 'if_cond') item.condition = b.condition || 'on_switch';
+      if (Array.isArray(b.children)) item.children = assignFreshBlockIds(b.children);
+      return item;
+    });
+  }
+
+  function loadSolutionIntoWorkspace(solution) {
+    if (!solution || !Array.isArray(solution.mainBlocks)) return false;
+    try {
+      clearCodingWorkspaceForNewLevel();
+      const freshMain = assignFreshBlockIds(solution.mainBlocks);
+      const freshF1 = assignFreshBlockIds(solution.f1Blocks || []);
+      if (Array.isArray(globalScope.mainBlocks)) globalScope.mainBlocks.push(...freshMain);
+      else globalScope.mainBlocks = freshMain;
+      if (Array.isArray(globalScope.f1Blocks)) globalScope.f1Blocks.push(...freshF1);
+      else globalScope.f1Blocks = freshF1;
+      if (typeof globalScope.resetBoardState === 'function') globalScope.resetBoardState();
+      if (typeof globalScope.renderWorkspace === 'function') globalScope.renderWorkspace();
+      if (typeof globalScope.renderLivePython === 'function') globalScope.renderLivePython();
+      return true;
+    } catch (err) { console.error('loadSolutionIntoWorkspace error:', err); return false; }
+  }
+
+  function applyGeneratedLevelToEditor(levelData, playImmediately = false) {
+    if (!levelData || !levelData.grid) return false;
+    try {
+      globalScope.editorSize = levelData.grid.length;
+      globalScope.editorGrid = levelData.grid.map((row) => row.slice());
+      globalScope.editorRobot = { ...levelData.start };
+      const sizeSel = typeof document !== 'undefined' && document.getElementById('editor-grid-size');
+      if (sizeSel) sizeSel.value = String(levelData.grid.length);
+      clearCodingWorkspaceForNewLevel();
+      if (playImmediately && typeof globalScope.playCustomLevel === 'function') {
+        globalScope.playCustomLevel();
+        if (globalScope.activeLevelData) {
+          globalScope.activeLevelData.par = levelData.par;
+          globalScope.activeLevelData.optOps = levelData.optOps;
+          globalScope.activeLevelData.verifiedSolutions = levelData.verifiedSolutions;
+          if (typeof globalScope.updateStatusHUD === 'function') globalScope.updateStatusHUD();
+          if (typeof globalScope.sync3DBoard === 'function') globalScope.sync3DBoard(true);
+        }
+      } else {
+        if (typeof globalScope.renderGrid === 'function') globalScope.renderGrid();
+        if (typeof globalScope.rebuild3DScene === 'function') globalScope.rebuild3DScene();
+        else if (typeof globalScope.sync3DBoard === 'function') globalScope.sync3DBoard(true);
+      }
+      return true;
+    } catch (err) { console.error('applyGeneratedLevelToEditor error:', err); return false; }
+  }
+
+  function formatBlocksReadable(blocks) {
+    if (!Array.isArray(blocks) || blocks.length === 0) return '';
+    return blocks.map((b) => {
+      if (b.type === 'repeat') return `repeat(${b.count}) { ${formatBlocksReadable(b.children || [])} }`;
+      if (b.type === 'repeat_until_goal') return `while(!goal) { ${formatBlocksReadable(b.children || [])} }`;
+      if (b.type === 'if_cond') return `if(${b.condition}) { ${formatBlocksReadable(b.children || [])} }`;
+      return b.type;
+    }).join(' → ');
+  }
+
+  function runSelfTest(count = 100) {
+    const sizes = [5, 6, 7, 8], diffs = ['easy', 'medium', 'hard'];
+    const presets = [
+      { gems: true, pits: true },
+      { gems: true, switchLaser: true, keyDoor: true },
+      { gems: true, pits: true, boots: true, cracked: true },
+      { gems: true, portals: true, ice: true },
+      { gems: true, timed: true, spinner: true },
+      { gems: true, jetpack: true, timed: true },
+      { gems: true, pits: true, switchLaser: true, keyDoor: true, portals: true, ice: true, timed: true, cracked: true },
+    ];
+    let bfsPassed = 0, replayPassed = 0, blockSimPassed = 0;
+    const failures = [];
+    for (let i = 0; i < count; i++) {
+      const size = sizes[i % sizes.length], difficulty = diffs[i % diffs.length], mechanics = presets[i % presets.length];
+      const seed = `SELFTEST-${i}-${size}-${difficulty}`;
+      const lvl = generateProceduralLevel({ size, difficulty, mechanics, seed, gemCount: 2 });
+      const bfs = solveLevelBFS(lvl);
+      const replayOk = bfs.solvable && verifySolutionExactReplay(lvl, bfs.actions);
+      const sols = findPossibleSolutions(lvl);
+      const simOk = sols.solvable && sols.solutions.length > 0 && sols.solutions.every((s) => simulateBlocksOnLevel(lvl, s.mainBlocks, s.f1Blocks).won);
+      if (bfs.solvable) bfsPassed++;
+      if (replayOk) replayPassed++;
+      if (simOk) blockSimPassed++;
+      if (!bfs.solvable || !replayOk || !simOk) failures.push({ index: i, seed, size, difficulty, bfs: bfs.solvable, replayOk, simOk });
+    }
+    return { tested: count, bfsPassed, replayPassed, blockSimPassed, allPassed: failures.length === 0, failures };
+  }
+
+  // --- واجهات النوافذ التفاعلية في المتصفح (Auto Generator + Solutions Viewer) ---
+  let lastGeneratedLevel = null;
+  let lastViewedSolutions = [];
+
+  function openGeneratorModal() {
+    if (typeof document === 'undefined') return;
+    ensureGeneratorModal();
+    const m = document.getElementById('generator-modal');
+    if (m) m.classList.remove('hidden');
+    if (typeof globalScope.playSound === 'function') globalScope.playSound('click');
+  }
+
+  function closeGeneratorModal() {
+    if (typeof document === 'undefined') return;
+    const m = document.getElementById('generator-modal');
+    if (m) m.classList.add('hidden');
+  }
+
+  function ensureGeneratorModal() {
+    if (typeof document === 'undefined' || document.getElementById('generator-modal')) return;
+    const div = document.createElement('div');
+    div.id = 'generator-modal';
+    div.className = 'hidden fixed inset-0 z-[72] bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5';
+    div.innerHTML = `
+      <div class="bg-white rounded-3xl max-w-lg w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden border border-slate-200">
+        <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between bg-gradient-to-l from-purple-50 to-indigo-50">
+          <h3 class="text-base sm:text-lg font-black text-slate-900" data-i18n="gen_title">✨ المولّد الإجرائي الذكي</h3>
+          <button type="button" onclick="closeGeneratorModal()" class="w-8 h-8 rounded-xl bg-white border border-slate-200 font-black">✕</button>
+        </div>
+        <div class="p-4 overflow-y-auto space-y-3 text-xs custom-scroll">
+          <div class="grid grid-cols-2 gap-2">
+            <label class="space-y-1 font-extrabold text-slate-700">
+              <span>Grid Size</span>
+              <select id="gen-size" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-bold">
+                <option value="5">5×5</option>
+                <option value="6" selected>6×6</option>
+                <option value="7">7×7</option>
+                <option value="8">8×8</option>
+              </select>
+            </label>
+            <label class="space-y-1 font-extrabold text-slate-700">
+              <span>Difficulty</span>
+              <select id="gen-diff" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-bold">
+                <option value="easy">Easy</option>
+                <option value="medium" selected>Medium</option>
+                <option value="hard">Hard</option>
+              </select>
+            </label>
+          </div>
+          <label class="block space-y-1 font-extrabold text-slate-700">
+            <span>Seed (optional)</span>
+            <input id="gen-seed" type="text" placeholder="e.g. GENIUS-2026" class="w-full px-3 py-2 rounded-xl border border-slate-300 font-mono text-xs" />
           </label>
-          <label class="space-y-1 font-extrabold text-slate-700">
-            <span>Difficulty</span>
-            <select id="gen-diff" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-bold">
-              <option value="easy">Easy</option>
-              <option value="medium" selected>Medium</option>
-              <option value="hard">Hard</option>
-            </select>
-          </label>
-        </div>
-        <label class="block space-y-1 font-extrabold text-slate-700">
-          <span>Seed (optional)</span>
-          <input id="gen-seed" type="text" placeholder="e.g. GENIUS-2026" class="w-full px-3 py-2 rounded-xl border border-slate-300 font-mono text-xs" />
-        </label>
-        <div class="grid grid-cols-2 gap-1.5 font-bold text-slate-700">
-          <label class="flex items-center gap-1.5 p-2 rounded-xl bg-slate-50 border border-slate-200"><input id="gen-m-gems" type="checkbox" checked class="accent-indigo-600" /> 💎 Gems</label>
-          <label class="flex items-center gap-1.5 p-2 rounded-xl bg-slate-50 border border-slate-200"><input id="gen-m-pits" type="checkbox" checked class="accent-indigo-600" /> 🌊 Pits</label>
-          <label class="flex items-center gap-1.5 p-2 rounded-xl bg-slate-50 border border-slate-200"><input id="gen-m-sw" type="checkbox" class="accent-indigo-600" /> 🔘 Switch/Laser</label>
-          <label class="flex items-center gap-1.5 p-2 rounded-xl bg-slate-50 border border-slate-200"><input id="gen-m-key" type="checkbox" class="accent-indigo-600" /> 🔑 Key/Door</label>
-          <label class="flex items-center gap-1.5 p-2 rounded-xl bg-slate-50 border border-slate-200"><input id="gen-m-portals" type="checkbox" class="accent-indigo-600" /> 🌀 Portals</label>
-          <label class="flex items-center gap-1.5 p-2 rounded-xl bg-slate-50 border border-slate-200"><input id="gen-m-ice" type="checkbox" class="accent-indigo-600" /> ❄️ Ice</label>
-          <label class="flex items-center gap-1.5 p-2 rounded-xl bg-slate-50 border border-slate-200"><input id="gen-m-cracked" type="checkbox" class="accent-indigo-600" /> 🟫 Cracked</label>
-          <label class="flex items-center gap-1.5 p-2 rounded-xl bg-slate-50 border border-slate-200"><input id="gen-m-spinner" type="checkbox" class="accent-indigo-600" /> ⚙️ Gears</label>
-          <label class="flex items-center gap-1.5 p-2 rounded-xl bg-slate-50 border border-slate-200"><input id="gen-m-jetpack" type="checkbox" class="accent-indigo-600" /> 🚀 Jetpack/H</label>
-          <label class="flex items-center gap-1.5 p-2 rounded-xl bg-slate-50 border border-slate-200"><input id="gen-m-drone" type="checkbox" class="accent-indigo-600" /> 🚁 Drone</label>
-        </div>
-        <div class="grid grid-cols-2 gap-2 pt-1">
-          <button type="button" onclick="runProceduralGeneratorFromModal(false)" class="py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black shadow transition">✨ Generate & Play</button>
-          <button type="button" onclick="runProceduralGeneratorFromModal(true)" class="py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-black shadow transition">🎲 Random Seed</button>
+          <div class="grid grid-cols-2 gap-1.5 font-bold text-slate-700">
+            <label class="flex items-center gap-1.5 p-2 rounded-xl bg-slate-50 border border-slate-200"><input id="gen-m-gems" type="checkbox" checked class="accent-indigo-600" /> 💎 Gems</label>
+            <label class="flex items-center gap-1.5 p-2 rounded-xl bg-slate-50 border border-slate-200"><input id="gen-m-pits" type="checkbox" checked class="accent-indigo-600" /> 🌊 Pits</label>
+            <label class="flex items-center gap-1.5 p-2 rounded-xl bg-slate-50 border border-slate-200"><input id="gen-m-boots" type="checkbox" class="accent-indigo-600" /> 🥾 Jump Boots</label>
+            <label class="flex items-center gap-1.5 p-2 rounded-xl bg-slate-50 border border-slate-200"><input id="gen-m-sw" type="checkbox" class="accent-indigo-600" /> 🔘 Switch/Laser</label>
+            <label class="flex items-center gap-1.5 p-2 rounded-xl bg-slate-50 border border-slate-200"><input id="gen-m-key" type="checkbox" class="accent-indigo-600" /> 🔑 Key/Door</label>
+            <label class="flex items-center gap-1.5 p-2 rounded-xl bg-slate-50 border border-slate-200"><input id="gen-m-portals" type="checkbox" class="accent-indigo-600" /> 🌀 Portals</label>
+            <label class="flex items-center gap-1.5 p-2 rounded-xl bg-slate-50 border border-slate-200"><input id="gen-m-ice" type="checkbox" class="accent-indigo-600" /> ❄️ Ice</label>
+            <label class="flex items-center gap-1.5 p-2 rounded-xl bg-slate-50 border border-slate-200"><input id="gen-m-cracked" type="checkbox" class="accent-indigo-600" /> 🟫 Cracked</label>
+            <label class="flex items-center gap-1.5 p-2 rounded-xl bg-slate-50 border border-slate-200"><input id="gen-m-timed" type="checkbox" class="accent-indigo-600" /> ⏳ Bridges/Lasers</label>
+            <label class="flex items-center gap-1.5 p-2 rounded-xl bg-slate-50 border border-slate-200"><input id="gen-m-spinner" type="checkbox" class="accent-indigo-600" /> ⚙️ Gears</label>
+            <label class="flex items-center gap-1.5 p-2 rounded-xl bg-slate-50 border border-slate-200 col-span-2"><input id="gen-m-jetpack" type="checkbox" class="accent-indigo-600" /> 🚀 Jetpack / H Pad</label>
+          </div>
+          <div class="grid grid-cols-2 gap-2 pt-1">
+            <button type="button" onclick="runProceduralGeneratorFromModal(false, true)" class="py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black shadow transition">✨ Generate & Play</button>
+            <button type="button" onclick="runProceduralGeneratorFromModal(true, true)" class="py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-black shadow transition">🎲 Random Seed</button>
+          </div>
+          <button type="button" onclick="runProceduralGeneratorFromModal(false, false)" class="w-full py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 font-extrabold transition">🛠️ Send to Level Editor</button>
         </div>
       </div>
-    </div>
-  `;
-  document.body.appendChild(div);
-}
+    `;
+    document.body.appendChild(div);
+  }
 
-function runProceduralGeneratorFromModal(forceRandom) {
-  const size = Number(document.getElementById('gen-size')?.value || 6);
-  const diff = document.getElementById('gen-diff')?.value || 'medium';
-  const seed = forceRandom ? '' : (document.getElementById('gen-seed')?.value || '').trim();
-  const lvl = generateProceduralLevel({
-    size,
-    difficulty: diff,
-    seed,
-    mechanics: {
+  function runProceduralGeneratorFromModal(forceRandom = false, playImmediately = true) {
+    const size = Number(document.getElementById('gen-size')?.value || 6);
+    const difficulty = document.getElementById('gen-diff')?.value || 'medium';
+    const seed = forceRandom ? '' : (document.getElementById('gen-seed')?.value || '').trim();
+    const mechanics = {
       gems: !!document.getElementById('gen-m-gems')?.checked,
       pits: !!document.getElementById('gen-m-pits')?.checked,
-      swLaser: !!document.getElementById('gen-m-sw')?.checked,
+      boots: !!document.getElementById('gen-m-boots')?.checked,
+      switchLaser: !!document.getElementById('gen-m-sw')?.checked,
       keyDoor: !!document.getElementById('gen-m-key')?.checked,
       portals: !!document.getElementById('gen-m-portals')?.checked,
       ice: !!document.getElementById('gen-m-ice')?.checked,
       cracked: !!document.getElementById('gen-m-cracked')?.checked,
+      timed: !!document.getElementById('gen-m-timed')?.checked,
       spinner: !!document.getElementById('gen-m-spinner')?.checked,
       jetpack: !!document.getElementById('gen-m-jetpack')?.checked,
-      drone: !!document.getElementById('gen-m-drone')?.checked,
-    },
-  });
-  lastGeneratedLevel = lvl;
-  closeGeneratorModal();
-  isCustomLevelActive = true;
-  activeLevelData = lvl;
-  setMode('play');
-  clearCodingWorkspaceForNewLevel();
-  resetBoardState();
-  renderGrid();
-  sync3DBoard(true);
-  if (typeof updateHeaderCounters === 'function') updateHeaderCounters();
-  showToast(`✅ BFS Verified • ${lvl.seed} • 🧩 ${lvl.par} • ⚡ ${lvl.optOps}`, 2600);
-  playSound('gem');
-}
+    };
+    const lvl = generateProceduralLevel({ size, difficulty, seed, mechanics, gemCount: difficulty === 'easy' ? 1 : 2 });
+    lastGeneratedLevel = lvl;
+    closeGeneratorModal();
+    applyGeneratedLevelToEditor(lvl, playImmediately);
+    if (typeof globalScope.showToast === 'function') {
+      globalScope.showToast(`✅ BFS Verified • ${lvl.seed} • 🧩 ${lvl.par} • ⚡ ${lvl.optOps}`, 2600);
+    }
+    if (typeof globalScope.playSound === 'function') globalScope.playSound('gem');
+  }
 
-function openSolutionsViewerModal() {
-  const lvl = activeLevelData;
-  if (!lvl) return;
-  let solutions = lvl.solutions;
-  if (!solutions || solutions.length === 0) {
-    const solved = solveLevelBFS(lvl);
-    if (!solved.solvable) {
-      showToast('⚠️ No automatic BFS solution found for this layout.', 2400);
+  function openSolutionsViewerModal() {
+    if (typeof document === 'undefined') return;
+    const isEditor = typeof globalScope.currentMode !== 'undefined' && globalScope.currentMode === 'editor';
+    const lvl = (isEditor && Array.isArray(globalScope.editorGrid) && globalScope.editorGrid.length)
+      ? { grid: globalScope.editorGrid, start: globalScope.editorRobot || { r: 0, c: 0, dir: 0 }, title: 'Editor Level' }
+      : globalScope.activeLevelData;
+    if (!lvl || !Array.isArray(lvl.grid)) return;
+
+    const bundle = (Array.isArray(lvl.verifiedSolutions) && lvl.verifiedSolutions.length > 0)
+      ? { solvable: true, solutions: lvl.verifiedSolutions }
+      : findPossibleSolutions(lvl);
+
+    if (!bundle.solvable || !bundle.solutions || bundle.solutions.length === 0) {
+      if (typeof globalScope.showToast === 'function') {
+        globalScope.showToast('⚠️ No automatic BFS solution found for this layout.', 2400);
+      }
       return;
     }
-    const comp = compressActionsToBlocks(solved.actions);
-    solutions = [
-      { id: 'fastest', title: '⚡ Fastest Path (Minimum Ops)', blocks: solved.actions.map((a) => ({ type: a })), ops: solved.ops, blockCount: solved.actions.length },
-      { id: 'compact', title: '🧩 Compact Loop Solution', blocks: comp, ops: solved.ops, blockCount: countCompressedBlocks(comp) },
-    ];
-    lvl.solutions = solutions;
-  }
 
-  let modal = document.getElementById('solutions-viewer-modal');
-  if (!modal) {
-    modal = document.createElement('div');
-    modal.id = 'solutions-viewer-modal';
-    modal.className = 'hidden fixed inset-0 z-[72] bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5';
-    document.body.appendChild(modal);
-  }
-  const describeBlock = (b) => b.type === 'repeat' ? `repeat(${b.count}) { ${b.children.map((c) => c.type).join(', ')} }` : b.type;
-  modal.innerHTML = `
-    <div class="bg-white rounded-3xl max-w-lg w-full max-h-[88vh] flex flex-col shadow-2xl overflow-hidden border border-slate-200">
-      <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between bg-amber-50">
-        <h3 class="text-base font-black text-slate-900" data-i18n="sol_title">💡 الحلول الممكنة (BFS)</h3>
-        <button type="button" onclick="document.getElementById('solutions-viewer-modal').classList.add('hidden')" class="w-8 h-8 rounded-xl bg-white border border-slate-200 font-black">✕</button>
-      </div>
-      <div class="p-4 space-y-3 overflow-y-auto text-xs custom-scroll">
-        ${solutions.map((s, idx) => `
-          <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
-            <div class="flex items-center justify-between font-black text-slate-900">
-              <span>${escapeHtml(s.title)}</span>
-              <span class="text-indigo-700">🧩 ${s.blockCount} • ⚡ ${s.ops}</span>
-            </div>
-            <div dir="ltr" class="font-mono text-[11px] bg-slate-900 text-emerald-300 rounded-xl p-2.5 overflow-x-auto">${escapeHtml(s.blocks.map(describeBlock).join(' → '))}</div>
-            <button type="button" onclick="loadSolutionIntoWorkspace(${idx})" class="w-full py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black transition">📥 Load into Workspace</button>
-          </div>
-        `).join('')}
-      </div>
-    </div>
-  `;
-  modal.classList.remove('hidden');
-  playSound('click');
-}
-
-function hydrateSolutionBlocks(list) {
-  return (list || []).map((b) => {
-    const inst = typeof createBlockInstance === 'function' ? createBlockInstance(b.type) : { id: 'blk_' + Date.now() + Math.random(), type: b.type };
-    if (b.type === 'repeat') {
-      inst.count = b.count || 2;
-      inst.children = hydrateSolutionBlocks(b.children || []);
+    lastViewedSolutions = bundle.solutions;
+    let modal = document.getElementById('solutions-viewer-modal');
+    if (!modal) {
+      modal = document.createElement('div');
+      modal.id = 'solutions-viewer-modal';
+      modal.className = 'hidden fixed inset-0 z-[72] bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5';
+      document.body.appendChild(modal);
     }
-    return inst;
-  });
-}
+    const esc = (s) => (typeof globalScope.escapeHtml === 'function' ? globalScope.escapeHtml(s) : String(s).replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])));
+    modal.innerHTML = `
+      <div class="bg-white rounded-3xl max-w-lg w-full max-h-[88vh] flex flex-col shadow-2xl overflow-hidden border border-slate-200">
+        <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between bg-amber-50">
+          <h3 class="text-base font-black text-slate-900" data-i18n="sol_title">💡 الحلول الممكنة (BFS)</h3>
+          <button type="button" onclick="document.getElementById('solutions-viewer-modal').classList.add('hidden')" class="w-8 h-8 rounded-xl bg-white border border-slate-200 font-black">✕</button>
+        </div>
+        <div class="p-4 space-y-3 overflow-y-auto text-xs custom-scroll">
+          ${lastViewedSolutions.map((s, idx) => {
+            const mainTxt = formatBlocksReadable(s.mainBlocks || []);
+            const f1Txt = (s.f1Blocks && s.f1Blocks.length) ? `\nF1: ${formatBlocksReadable(s.f1Blocks)}` : '';
+            return `
+              <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+                <div class="flex items-center justify-between font-black text-slate-900">
+                  <span>${esc(s.title)}</span>
+                  <span class="text-indigo-700">🧩 ${s.blocksUsed} • ⚡ ${s.ops}</span>
+                </div>
+                <div dir="ltr" class="font-mono text-[11px] bg-slate-900 text-emerald-300 rounded-xl p-2.5 overflow-x-auto whitespace-pre-wrap">${esc(mainTxt + f1Txt)}</div>
+                <button type="button" onclick="loadVerifiedSolutionByIndex(${idx})" class="w-full py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black transition">📥 Load into Workspace</button>
+              </div>`;
+          }).join('')}
+        </div>
+      </div>
+    `;
+    modal.classList.remove('hidden');
+    if (typeof globalScope.playSound === 'function') globalScope.playSound('click');
+  }
 
-function loadSolutionIntoWorkspace(idx) {
-  const sol = activeLevelData && activeLevelData.solutions && activeLevelData.solutions[idx];
-  if (!sol) return;
-  mainBlocks = hydrateSolutionBlocks(sol.blocks);
-  if (typeof renderWorkspace === 'function') renderWorkspace();
-  if (typeof renderLivePython === 'function') renderLivePython();
-  const modal = document.getElementById('solutions-viewer-modal');
-  if (modal) modal.classList.add('hidden');
-  showToast('✅ Loaded into workspace — press Run!', 2200);
-  playSound('gem');
-}
+  function loadVerifiedSolutionByIndex(idx) {
+    const sol = lastViewedSolutions[idx];
+    if (!sol) return;
+    if (loadSolutionIntoWorkspace(sol)) {
+      const modal = document.getElementById('solutions-viewer-modal');
+      if (modal) modal.classList.add('hidden');
+      if (typeof globalScope.showToast === 'function') globalScope.showToast('✅ Loaded into workspace — press Run!', 2200);
+      if (typeof globalScope.playSound === 'function') globalScope.playSound('gem');
+    }
+  }
+
+  const RobotLevelGen = {
+    TILE, VALID_GENERATOR_MECHANICS, createPRNG, solveLevelBFS, verifySolutionExactReplay,
+    simulateBlocksOnLevel, compressActionsToBlocksDP, findPossibleSolutions,
+    generateProceduralLevel, clearCodingWorkspaceForNewLevel, loadSolutionIntoWorkspace,
+    applyGeneratedLevelToEditor, formatBlocksReadable, runSelfTest,
+  };
+  globalScope.RobotLevelGen = RobotLevelGen;
+  globalScope.generateProceduralLevel = generateProceduralLevel;
+  globalScope.solveLevelBFS = solveLevelBFS;
+  globalScope.findPossibleSolutions = findPossibleSolutions;
+  globalScope.clearCodingWorkspaceForNewLevel = clearCodingWorkspaceForNewLevel;
+  globalScope.loadSolutionIntoWorkspace = loadSolutionIntoWorkspace;
+  globalScope.applyGeneratedLevelToEditor = applyGeneratedLevelToEditor;
+  globalScope.formatBlocksReadable = formatBlocksReadable;
+  globalScope.openGeneratorModal = openGeneratorModal;
+  globalScope.closeGeneratorModal = closeGeneratorModal;
+  globalScope.runProceduralGeneratorFromModal = runProceduralGeneratorFromModal;
+  globalScope.openSolutionsViewerModal = openSolutionsViewerModal;
+  globalScope.loadVerifiedSolutionByIndex = loadVerifiedSolutionByIndex;
+  if (typeof module !== 'undefined' && module.exports) module.exports = RobotLevelGen;
+})(typeof window !== 'undefined' ? window : globalThis);
