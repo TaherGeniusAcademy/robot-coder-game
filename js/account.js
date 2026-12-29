@@ -7,6 +7,8 @@ const GUEST_DRAFTS_KEY = 'robot_coder_v5_guest_drafts';
 const GUEST_LAST_LEVEL_KEY = 'robot_coder_v5_guest_last_level';
 const GUEST_AVATAR_KEY = 'robot_coder_v5_guest_avatar';
 const GUEST_ACK_SESSION_KEY = 'robot_coder_v5_guest_ack';
+let isTempGuestSession = false;
+let pendingDeleteTarget = null; // { kind: 'local' | 'cloud', username: string }
 
 // --- صور الحساب الجاهزة (SVG Data URLs تعمل بدون إنترنت وداخل Canvas بدون قيود CORS) ---
 function makePresetSvgUri(c1, c2, bodySvg) {
@@ -656,6 +658,10 @@ function saveActiveStateToStorage(options = {}) {
   } else if (typeof isCloudSignedIn === 'function' && isCloudSignedIn()) {
     // وضع السحابة: لا نكتب فوق بيانات الضيف المحلية إطلاقاً
     if (typeof scheduleCloudSync === 'function') scheduleCloudSync();
+  } else if (isTempGuestSession) {
+    // وضع الضيف المؤقت: حفظ في الذاكرة فقط (يُمسح بالكامل عند الخروج أو إغلاق الصفحة!)
+    updateAutoSaveBadge('saved', nowIso);
+    return;
   } else {
     // وضع الضيف: تحديث مفاتيح التوافق القديمة + المسودات وآخر مرحلة والصورة
     safeSetStorage('robot_coder_v4_progress', progress);
@@ -931,7 +937,7 @@ function renderAccountModalContent() {
     const localDeleteWrap = document.getElementById('account-local-delete-wrap');
     const cloudResetWrap = document.getElementById('account-cloud-reset-wrap');
     if (localPassForm) localPassForm.classList.toggle('hidden', isCloud);
-    if (localDeleteWrap) localDeleteWrap.classList.toggle('hidden', isCloud);
+    if (localDeleteWrap) localDeleteWrap.classList.toggle('hidden', false);
     if (cloudResetWrap) {
       const canReset = isCloud && typeof isCloudPasswordProvider === 'function' && isCloudPasswordProvider();
       cloudResetWrap.classList.toggle('hidden', !canReset);
@@ -1157,10 +1163,12 @@ async function handleLogoutClick() {
   }
 
   isLoadingAccountOrLevel = true;
+  isTempGuestSession = false;
   activeUsername = '';
   safeSetStorage(ACTIVE_USER_STORAGE_KEY, '');
   loadGuestDataIntoGlobals();
   isLoadingAccountOrLevel = false;
+  updateGuestWarningBanner();
 
   try {
     if (typeof deleteSessionCookie === 'function') {
@@ -1273,29 +1281,152 @@ async function handleChangePasswordSubmit(event) {
   playSound('gem');
 }
 
-function toggleDeleteAccountConfirm(show) {
-  pendingDeleteAccountConfirm = !!show;
-  renderAccountModalContent();
+function updateGuestWarningBanner() {
+  const banner = document.getElementById('guest-warning-banner');
+  if (banner) banner.classList.toggle('hidden', !isTempGuestSession);
 }
 
-function executeDeleteCurrentAccount() {
-  if (!activeUsername) return;
-  const key = activeUsername;
-  const accounts = loadAccountsMap();
-  delete accounts[key];
-  saveAccountsMap(accounts);
+async function enterTempGuestMode() {
+  if (typeof isCloudSignedIn === 'function' && isCloudSignedIn()) {
+    try { await firebaseSignOut(); } catch (_) {}
+  }
+  if (activeUsername) flushAutoSave();
 
   isLoadingAccountOrLevel = true;
   activeUsername = '';
-  safeSetStorage(ACTIVE_USER_STORAGE_KEY, '');
-  loadGuestDataIntoGlobals();
+  isTempGuestSession = true;
+  studentName = currentLang === 'ar' ? 'ضيف' : 'Guest';
+  playerAvatar = '';
+  applyPlayerDataToGlobals(createEmptyPlayerData());
   isLoadingAccountOrLevel = false;
 
-  pendingDeleteAccountConfirm = false;
-  refreshAppAfterAccountChange(lastSavedLevelIndex || 0, '🗑️ تم حذف الحساب من هذا المتصفح.');
+  updateGuestWarningBanner();
+  if (typeof closeWelcomeScreen === 'function') closeWelcomeScreen();
   closeAccountModal();
+  refreshAppAfterAccountChange(0);
+  showToast(t('guest_warn_msg'), 4500);
   playSound('click');
 }
+
+function openCurrentAccountDeleteModal() {
+  const isCloud = typeof isCloudSignedIn === 'function' && isCloudSignedIn();
+  if (isCloud) {
+    openDeleteAccountModal('cloud', fbUser.email || fbUser.displayName || 'Cloud');
+  } else if (activeUsername) {
+    openDeleteAccountModal('local', activeUsername);
+  }
+}
+
+function openDeleteAccountModal(kind, username = '') {
+  pendingDeleteTarget = { kind: kind === 'cloud' ? 'cloud' : 'local', username: String(username || '') };
+  const modal = document.getElementById('delete-account-modal');
+  const lbl = document.getElementById('delete-account-target-lbl');
+  const st = document.getElementById('delete-account-status');
+  if (st) { st.classList.add('hidden'); st.textContent = ''; }
+  if (lbl) {
+    lbl.textContent = kind === 'cloud'
+      ? `☁️ ${username || (fbUser && fbUser.email) || 'Cloud'}`
+      : `💻 ${((loadAccountsMap()[normalizeUsername(username)] || {}).displayName) || username}`;
+  }
+  if (modal) modal.classList.remove('hidden');
+  playSound('click');
+}
+
+function closeDeleteAccountModal() {
+  pendingDeleteTarget = null;
+  const modal = document.getElementById('delete-account-modal');
+  if (modal) modal.classList.add('hidden');
+}
+
+async function confirmDeleteAccountAction() {
+  if (!pendingDeleteTarget) return;
+  const { kind, username } = pendingDeleteTarget;
+  const st = document.getElementById('delete-account-status');
+  const btn = document.getElementById('btn-confirm-del-acc');
+  if (btn) btn.disabled = true;
+
+  try {
+    if (kind === 'local') {
+      const key = normalizeUsername(username);
+      const accounts = loadAccountsMap();
+      delete accounts[key];
+      saveAccountsMap(accounts);
+
+      if (activeUsername === key) {
+        isLoadingAccountOrLevel = true;
+        activeUsername = '';
+        safeSetStorage(ACTIVE_USER_STORAGE_KEY, '');
+        loadGuestDataIntoGlobals();
+        isLoadingAccountOrLevel = false;
+        closeAccountModal();
+        refreshAppAfterAccountChange(0);
+      }
+      closeDeleteAccountModal();
+      if (typeof renderWelcomeAccountsList === 'function') renderWelcomeAccountsList();
+      showToast(t('del_acc_done'), 2600);
+      if (typeof showWelcomeStatus === 'function') showWelcomeStatus(t('del_acc_done'), 'ok');
+      playSound('click');
+    } else if (kind === 'cloud') {
+      if (!(typeof isCloudSignedIn === 'function' && isCloudSignedIn()) || !fbUser) {
+        closeDeleteAccountModal();
+        return;
+      }
+      const uid = fbUser.uid;
+      try {
+        await fbUser.delete();
+      } catch (err) {
+        if (err && err.code === 'auth/requires-recent-login') {
+          if (st) { st.textContent = t('del_acc_reauth'); st.classList.remove('hidden'); }
+          playSound('error');
+          return;
+        }
+        throw err;
+      }
+      try {
+        if (fbDb && uid) await fbDb.collection('users').doc(uid).delete();
+      } catch (_) {}
+
+      fbUser = null;
+      fbPrevUid = null;
+      isLoadingAccountOrLevel = true;
+      activeUsername = '';
+      loadGuestDataIntoGlobals();
+      isLoadingAccountOrLevel = false;
+      closeDeleteAccountModal();
+      closeAccountModal();
+      refreshAppAfterAccountChange(0);
+      if (typeof openWelcomeScreen === 'function') {
+        openWelcomeScreen();
+        if (typeof showWelcomeStatus === 'function') showWelcomeStatus(t('del_acc_done'), 'ok');
+      }
+      showToast(t('del_acc_done'), 2600);
+    }
+  } catch (err) {
+    if (st) { st.textContent = `❌ ${err && err.message ? err.message : 'Error'}`; st.classList.remove('hidden'); }
+    playSound('error');
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+function toggleDeleteAccountConfirm(show) {
+  if (show) openCurrentAccountDeleteModal();
+}
+
+function executeDeleteCurrentAccount() {
+  openCurrentAccountDeleteModal();
+}
+
+window.addEventListener('beforeunload', () => {
+  if (isTempGuestSession) {
+    isTempGuestSession = false;
+    progress = {};
+    fastRecords = {};
+    earnedBadges = [];
+    savedSolutions = {};
+    coins = 0;
+  }
+});
 
 function refreshAppAfterAccountChange(targetLevelIndex, feedbackMsg = '') {
   isLoadingAccountOrLevel = true;
