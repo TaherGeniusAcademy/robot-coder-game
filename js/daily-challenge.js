@@ -1,0 +1,209 @@
+/*****************************************************************
+ * MODULE 3: التحدّي اليومي العالمي (Global Daily Challenge + Streak)
+ * يولّد نفس المرحلة المضمونة الحل لكل اللاعبين عالمياً حسب تاريخ YYYY-MM-DD،
+ * ويحفظ سلسلة الأيام المتتالية (Streak)، ويزامن المتصدرين عبر Firestore،
+ * ويوفر مشاركة Wordle-style خالية من الحرق!
+ *****************************************************************/
+const DAILY_STATE_KEY = 'robot_coder_v46_daily';
+
+function getTodayDateStr() {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function loadDailyState() {
+  const st = safeGetStorage(DAILY_STATE_KEY, { completedDates: {}, streak: 0, lastDate: '' });
+  return (st && typeof st === 'object') ? st : { completedDates: {}, streak: 0, lastDate: '' };
+}
+
+function saveDailyState(st) {
+  safeSetStorage(DAILY_STATE_KEY, st);
+}
+
+function getDailyChallengeLevel(dateStr = getTodayDateStr()) {
+  if (typeof generateProceduralLevel !== 'function') return null;
+  const lvl = generateProceduralLevel({
+    seed: `DAILY-${dateStr}`,
+    size: 6,
+    difficulty: 'medium',
+    mechanics: {
+      gems: true,
+      pits: true,
+      swLaser: true,
+      keyDoor: false,
+      portals: false,
+      ice: true,
+      cracked: false,
+      spinner: false,
+      jetpack: false,
+      drone: false,
+    },
+  });
+  lvl.id = `daily_${dateStr}`;
+  lvl.isDailyChallenge = true;
+  lvl.dailyDate = dateStr;
+  lvl.title = `🔥 Daily Challenge ${dateStr}`;
+  lvl.desc = 'Same verified puzzle for every player worldwide today!';
+  return lvl;
+}
+
+function startDailyChallenge() {
+  const lvl = getDailyChallengeLevel();
+  if (!lvl) return;
+  closeDailyChallengeModal();
+  isCustomLevelActive = true;
+  activeLevelData = lvl;
+  setMode('play');
+  mainBlocks = [];
+  f1Blocks = [];
+  f2Blocks = [];
+  resetBoardState();
+  renderGrid();
+  renderWorkspace();
+  sync3DBoard(true);
+  if (typeof updateHeaderCounters === 'function') updateHeaderCounters();
+  showToast(`🔥 Daily #${lvl.dailyDate}`, 2200);
+  playSound('gem');
+}
+
+function recordDailyChallengeWin(dateStr, stars, blocksUsed, opsUsed) {
+  const st = loadDailyState();
+  const already = !!st.completedDates[dateStr];
+  const prev = st.completedDates[dateStr];
+  if (!prev || stars > prev.stars || (stars === prev.stars && blocksUsed < prev.blocks)) {
+    st.completedDates[dateStr] = { stars, blocks: blocksUsed, ops: opsUsed, at: new Date().toISOString() };
+  }
+
+  if (!already) {
+    const yesterday = new Date(Date.now() - 86400000);
+    const yStr = `${yesterday.getFullYear()}-${String(yesterday.getMonth() + 1).padStart(2, '0')}-${String(yesterday.getDate()).padStart(2, '0')}`;
+    st.streak = (st.lastDate === yStr) ? (Number(st.streak || 0) + 1) : 1;
+    st.lastDate = dateStr;
+    // مكافأة عملات أول فوز يومي
+    if (typeof coins !== 'undefined') {
+      coins = (Number(coins) || 0) + 25;
+      if (typeof updateCoinsHeaderUI === 'function') updateCoinsHeaderUI();
+    }
+    if (typeof scheduleAutoSave === 'function') scheduleAutoSave();
+  }
+  saveDailyState(st);
+
+  // مزامنة النتيجة عبر Firestore عند توفر الاتصال
+  if (typeof isCloudSignedIn === 'function' && isCloudSignedIn() && typeof fbDb !== 'undefined' && fbDb) {
+    fbDb.collection('daily_challenges').doc(dateStr).collection('scores').doc(fbUser.uid).set({
+      name: studentName || fbUser.displayName || 'Coder',
+      avatar: playerAvatar || '',
+      stars,
+      blocks: blocksUsed,
+      ops: opsUsed,
+      streak: st.streak,
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+    }, { merge: true }).catch(() => {});
+  }
+}
+
+function buildDailyShareText() {
+  const today = getTodayDateStr();
+  const st = loadDailyState();
+  const rec = st.completedDates[today] || { stars: 0, blocks: 0, ops: 0 };
+  const starRow = '⭐'.repeat(rec.stars) + '☆'.repeat(Math.max(0, 3 - rec.stars));
+  const gridArt = rec.stars >= 3 ? '🟩🟩🟩\n🟩⭐🟩\n🏁🟦🟦' : (rec.stars > 0 ? '🟩🟩🟨\n🟩🟦⬜\n🏁⬜⬜' : '⬜⬜⬜');
+  return `🤖 Robot Coder Daily #${today}\n${gridArt}\n${starRow} (${rec.stars}/3) | 🧩 ${rec.blocks} blocks | ⚡ ${rec.ops} ops | 🔥 ${st.streak || 0}-day streak\nhttps://tahergeniusacademy.github.io/robot-coder-game/ #GeniusAcademy`;
+}
+
+async function shareDailyResult() {
+  const text = buildDailyShareText();
+  if (navigator.share) {
+    try { await navigator.share({ title: 'Robot Coder Daily', text }); return; } catch (_) {}
+  }
+  const ok = typeof copyTextSafe === 'function' ? await copyTextSafe(text) : false;
+  showToast(ok ? '✅ Daily result copied!' : text.slice(0, 60), 2600);
+  playSound('click');
+}
+
+function openDailyChallengeModal() {
+  ensureDailyChallengeModal();
+  renderDailyChallengeModal();
+  document.getElementById('daily-challenge-modal').classList.remove('hidden');
+  playSound('click');
+}
+
+function closeDailyChallengeModal() {
+  const m = document.getElementById('daily-challenge-modal');
+  if (m) m.classList.add('hidden');
+}
+
+function ensureDailyChallengeModal() {
+  if (document.getElementById('daily-challenge-modal')) return;
+  const div = document.createElement('div');
+  div.id = 'daily-challenge-modal';
+  div.className = 'hidden fixed inset-0 z-[72] bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5';
+  div.innerHTML = `
+    <div class="bg-white rounded-3xl max-w-md w-full shadow-2xl overflow-hidden border border-slate-200">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-gradient-to-l from-orange-50 to-amber-50">
+        <div>
+          <h3 class="text-base sm:text-lg font-black text-slate-900" data-i18n="daily_title">🔥 التحدّي اليومي العالمي</h3>
+          <p id="daily-date-lbl" class="text-[11px] font-bold text-amber-700 font-mono"></p>
+        </div>
+        <button type="button" onclick="closeDailyChallengeModal()" class="w-8 h-8 rounded-xl bg-white border border-slate-200 font-black">✕</button>
+      </div>
+      <div id="daily-modal-body" class="p-4 space-y-3 text-xs"></div>
+    </div>
+  `;
+  document.body.appendChild(div);
+}
+
+async function renderDailyChallengeModal() {
+  const today = getTodayDateStr();
+  const st = loadDailyState();
+  const rec = st.completedDates[today];
+  const dateEl = document.getElementById('daily-date-lbl');
+  if (dateEl) dateEl.textContent = today;
+  const body = document.getElementById('daily-modal-body');
+  if (!body) return;
+
+  body.innerHTML = `
+    <div class="grid grid-cols-2 gap-2 text-center">
+      <div class="p-3 rounded-2xl bg-orange-50 border border-orange-200">
+        <div class="text-2xl font-black text-orange-600">🔥 ${st.streak || 0}</div>
+        <div class="text-[10px] font-extrabold text-orange-900">Day Streak</div>
+      </div>
+      <div class="p-3 rounded-2xl bg-emerald-50 border border-emerald-200">
+        <div class="text-2xl font-black text-emerald-700">${rec ? '⭐'.repeat(rec.stars) : '—'}</div>
+        <div class="text-[10px] font-extrabold text-emerald-900">${rec ? `🧩 ${rec.blocks} • ⚡ ${rec.ops}` : 'Not played yet'}</div>
+      </div>
+    </div>
+    <button type="button" onclick="startDailyChallenge()" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-black shadow transition">▶️ ${rec ? 'Replay Today\'s Puzzle' : 'Play Daily Challenge'}</button>
+    <button type="button" onclick="shareDailyResult()" class="w-full py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-black transition">📋 Share Daily Result (Spoiler-Free)</button>
+    <div id="daily-leaderboard" class="space-y-1.5 pt-2 border-t border-slate-100">
+      <div class="text-[11px] font-black text-slate-600">🏆 Global Top Scores</div>
+      <div class="text-[11px] text-slate-400 font-bold">Loading...</div>
+    </div>
+  `;
+
+  const lb = document.getElementById('daily-leaderboard');
+  if (typeof fbDb !== 'undefined' && fbDb && typeof fbEnabled !== 'undefined' && fbEnabled) {
+    try {
+      const snap = await fbDb.collection('daily_challenges').doc(today).collection('scores').orderBy('ops', 'asc').limit(8).get();
+      if (snap.empty) {
+        lb.innerHTML = `<div class="text-[11px] font-black text-slate-600">🏆 Global Top Scores</div><div class="text-[11px] text-slate-400 font-bold">Be the first to clear today's challenge!</div>`;
+      } else {
+        const rows = [];
+        let rank = 1;
+        snap.forEach((doc) => {
+          const d = doc.data();
+          const av = typeof buildAvatarImgHtml === 'function' ? buildAvatarImgHtml(d.avatar, d.name, 'w-5 h-5') : '';
+          rows.push(`<div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-slate-50 border border-slate-200"><div class="flex items-center gap-1.5 min-w-0"><span class="font-black text-indigo-700">#${rank++}</span>${av}<span class="font-extrabold truncate">${escapeHtml(d.name || 'Coder')}</span></div><span class="font-mono text-[10px] font-black text-slate-700 shrink-0">🧩${d.blocks} ⚡${d.ops}</span></div>`);
+        });
+        lb.innerHTML = `<div class="text-[11px] font-black text-slate-600">🏆 Global Top Scores</div>${rows.join('')}`;
+      }
+    } catch (_) {
+      lb.innerHTML = `<div class="text-[11px] font-black text-slate-600">🏆 Global Top Scores</div><div class="text-[11px] text-slate-400 font-bold">Offline — showing local streak only.</div>`;
+    }
+  } else if (lb) {
+    lb.innerHTML = `<div class="text-[11px] font-black text-slate-600">🏆 Global Top Scores</div><div class="text-[11px] text-slate-400 font-bold">Offline — connect Firebase to see leaderboard.</div>`;
+  }
+}
