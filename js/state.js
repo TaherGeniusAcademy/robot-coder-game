@@ -3,6 +3,7 @@
  *****************************************************************/
 let currentMode = 'play';
 let isCustomLevelActive = false;
+let usedSolutionViewer = false;
 let currentLevelIndex = 0;
 let activeLevelData = null;
 
