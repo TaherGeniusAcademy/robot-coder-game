@@ -1,4 +1,4 @@
-const CACHE_NAME = 'robot-coder-v55';
+const CACHE_NAME = 'robot-coder-v56';
 const APP_ASSETS = [
   './',
   './index.html',
@@ -42,7 +42,13 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_ASSETS)).catch(() => {})
   );
-  self.skipWaiting();
+  // لا نفعّل skipWaiting() تلقائياً حتى لا نقطع جلسة اللاعب — ننتظر موافقة المستخدم عبر رسالة SKIP_WAITING
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
 });
 
 self.addEventListener('activate', (event) => {
