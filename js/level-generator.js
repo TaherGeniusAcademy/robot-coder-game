@@ -119,7 +119,7 @@
     if (r < 0 || r >= meta.rows || c < 0 || c >= meta.cols) return true;
     if (flying) return false;
     const t = tileAtState(grid, meta, r, c, crackedMask);
-    if (t === TILE.WALL) return true;
+    if (t === TILE.WALL || t === 26) return true;
     if (t === TILE.LASER && !las) return true;
     if (t === TILE.DOOR && !key) return true;
     if (t === TILE.BRIDGE_H || t === TILE.BRIDGE_V) {
@@ -193,7 +193,6 @@
           if (nt === TILE.GEM && meta.gemIdx[`${nr},${nc}`] !== undefined) ngm |= 1 << meta.gemIdx[`${nr},${nc}`];
           if (nt === TILE.KEY) nkey = 1;
           if (nt === TILE.BOOTS) njmp = 1;
-          if (nt === TILE.JETPACK) njp = 1;
           if (nt === TILE.PORTAL || nt === TILE.GOAL || nt === TILE.SPINNER) break;
         }
         t = tileAtState(grid, meta, nr, nc, ncm);
@@ -216,19 +215,16 @@
 
     if (action === 'jump_forward') {
       if (state.fly || !state.jmp) return null;
-      if (curTile === TILE.BRIDGE_H || curTile === TILE.BRIDGE_V || curTile === TILE.SPINNER) return null;
+      if (curTile === TILE.BRIDGE_H || curTile === TILE.BRIDGE_V || curTile === TILE.SPINNER || curTile === 18 || curTile === 19 || curTile === 20) return null;
       const mr = state.r + d.dr, mc = state.c + d.dc;
       if (mr < 0 || mr >= meta.rows || mc < 0 || mc >= meta.cols) return null;
       const mid = tileAtState(grid, meta, mr, mc, state.cm);
-      const midForbidden =
-        mid === TILE.WALL || (mid === TILE.LASER && !state.las) || (mid === TILE.DOOR && !state.key) ||
-        mid === TILE.BRIDGE_H || mid === TILE.BRIDGE_V || mid === TILE.SPINNER ||
-        mid === TILE.ILASER_CLOSED || mid === TILE.ILASER_OPEN;
-      if (midForbidden) return null;
+      // مطابق 100% لـ validateJump() في engine.js: القفز فوق فجوة مائية فقط (TILE.PIT === 2)!
+      if (mid !== TILE.PIT) return null;
       const jr = state.r + d.dr * 2, jc = state.c + d.dc * 2;
       if (jr < 0 || jr >= meta.rows || jc < 0 || jc >= meta.cols) return null;
       const land = tileAtState(grid, meta, jr, jc, state.cm);
-      if (land === TILE.BRIDGE_H || land === TILE.BRIDGE_V || land === TILE.SPINNER) return null;
+      if (land === TILE.BRIDGE_H || land === TILE.BRIDGE_V || land === TILE.SPINNER || land === 18 || land === 19 || land === 20) return null;
       if (isCellBlockedSim(grid, meta, jr, jc, state.dir, state.tick, state.key, state.las, state.cm, 0)) return null;
       return finishLanding(state.r, state.c, jr, jc, state.dir);
     }
@@ -1236,29 +1232,122 @@
     if (typeof globalScope.playSound === 'function') globalScope.playSound('gem');
   }
 
+  // --- واجهة الحلول المرئية بلبنات Scratch الملوّنة ---
+  let lastViewedSolutionsSource = null;
+
+  function getSolutionBlockCat(type) {
+    if (typeof globalScope.BLOCK_META === 'object' && globalScope.BLOCK_META && globalScope.BLOCK_META[type] && globalScope.BLOCK_META[type].cat) {
+      return globalScope.BLOCK_META[type].cat;
+    }
+    if (['move_forward', 'turn_left', 'turn_right', 'jump_forward'].includes(type)) return 'cat-motion';
+    if (['move_if_possible', 'if_blocked_right', 'if_blocked_left', 'if_pit_jump', 'if_cond'].includes(type)) return 'cat-logic';
+    if (['toggle_switch', 'fly_toggle', 'use_jetpack', 'fire_weapon'].includes(type)) return 'cat-action';
+    if (['wait', 'wait_until_open'].includes(type)) return 'cat-timing';
+    if (['repeat', 'repeat_until_goal'].includes(type)) return 'cat-control';
+    if (['call_f1', 'call_f2'].includes(type)) return 'cat-func';
+    return 'cat-motion';
+  }
+
+  function getSolBlockText(type) {
+    const mapped = type === 'use_jetpack' ? 'fly_toggle' : type;
+    if (typeof globalScope.getBlockLabel === 'function') {
+      const lbl = globalScope.getBlockLabel(mapped);
+      if (lbl && lbl !== mapped) return lbl;
+    }
+    const fallback = {
+      move_forward: '↑ Move Forward',
+      turn_left: '↺ Turn Left',
+      turn_right: '↻ Turn Right',
+      jump_forward: '🦘 Jump Forward',
+      toggle_switch: '🔘 Toggle Switch',
+      wait: '⏳ Wait (1 tick)',
+      wait_until_open: '⌛ Wait Until Open',
+      fly_toggle: '🛫 Fly / Land',
+      use_jetpack: '🛫 Fly / Land',
+      move_if_possible: '🧭 Move If Open',
+      if_blocked_right: '↪ If Blocked → Right',
+      if_blocked_left: '↩ If Blocked → Left',
+      if_pit_jump: '🌊 If Pit → Jump',
+      repeat: '🔁 Repeat',
+      repeat_until_goal: '🎯 Repeat Until Goal',
+      if_cond: '❓ If',
+      call_f1: '🧩 Call F1',
+    };
+    return fallback[type] || type;
+  }
+
+  function getSolCondText(cond) {
+    if (typeof globalScope.getCondLabel === 'function') return globalScope.getCondLabel(cond);
+    return cond || '';
+  }
+
+  function escSol(s) {
+    return (typeof globalScope.escapeHtml === 'function' ? globalScope.escapeHtml(s) : String(s).replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])));
+  }
+
+  function renderVisualSolutionBlocks(blocks) {
+    if (!Array.isArray(blocks) || blocks.length === 0) return '';
+    return blocks.map((b) => {
+      const cat = getSolutionBlockCat(b.type);
+      if (b.type === 'repeat') {
+        const inner = renderVisualSolutionBlocks(b.children || []);
+        return `<div class="rounded-xl p-2 ${cat} shadow-sm space-y-1.5 w-full">
+          <div class="flex items-center gap-1.5 text-[11px] font-black">
+            <span>🔁</span>
+            <span>${escSol(getSolBlockText('repeat').replace(/\[N\]/g, String(b.count || 2)))}</span>
+            <span class="px-1.5 py-0.5 rounded-md bg-white/25 text-white font-black text-[10px]">×${Number(b.count) || 2}</span>
+          </div>
+          <div class="rounded-lg bg-black/15 p-1.5 flex flex-wrap gap-1 border border-white/20">${inner}</div>
+        </div>`;
+      }
+      if (b.type === 'repeat_until_goal') {
+        const inner = renderVisualSolutionBlocks(b.children || []);
+        return `<div class="rounded-xl p-2 ${cat} shadow-sm space-y-1.5 w-full">
+          <div class="flex items-center gap-1.5 text-[11px] font-black">${escSol(getSolBlockText('repeat_until_goal'))}</div>
+          <div class="rounded-lg bg-black/15 p-1.5 flex flex-wrap gap-1 border border-white/20">${inner}</div>
+        </div>`;
+      }
+      if (b.type === 'if_cond') {
+        const inner = renderVisualSolutionBlocks(b.children || []);
+        return `<div class="rounded-xl p-2 ${cat} shadow-sm space-y-1.5 w-full">
+          <div class="flex items-center flex-wrap gap-1.5 text-[11px] font-black">
+            <span>${escSol(getSolBlockText('if_cond'))}</span>
+            <span class="px-1.5 py-0.5 rounded-md bg-white/25 text-white text-[10px] font-extrabold">${escSol(getSolCondText(b.condition))}</span>
+          </div>
+          <div class="rounded-lg bg-black/15 p-1.5 flex flex-wrap gap-1 border border-white/20">${inner}</div>
+        </div>`;
+      }
+      return `<span class="inline-flex items-center px-2.5 py-1 rounded-lg ${cat} text-[11px] font-black shadow-sm whitespace-nowrap">${escSol(getSolBlockText(b.type))}</span>`;
+    }).join('');
+  }
+
+  function getSolutionKindTitle(sol) {
+    const keyMap = {
+      fastest_compressed: 'sol_kind_fastest_compressed',
+      smart_ai: 'sol_kind_smart_ai',
+      function_f1: 'sol_kind_function_f1',
+      direct_steps: 'sol_kind_direct_steps',
+    };
+    const k = keyMap[sol.kind];
+    if (k) {
+      const tr = genT(k, '');
+      if (tr && tr !== k) return tr;
+    }
+    return sol.title || sol.kind || 'Solution';
+  }
+
   function openSolutionsViewerModal() {
     if (typeof document === 'undefined') return;
     const isEd = (typeof currentMode !== 'undefined' ? currentMode : globalScope.currentMode) === 'editor';
     const edGrid = typeof editorGrid !== 'undefined' ? editorGrid : globalScope.editorGrid;
     const edBot = typeof editorRobot !== 'undefined' ? editorRobot : globalScope.editorRobot;
     const curLvl = typeof activeLevelData !== 'undefined' ? activeLevelData : globalScope.activeLevelData;
+    const edTitleEl = document.getElementById('custom-level-name');
     const lvl = (isEd && Array.isArray(edGrid) && edGrid.length)
-      ? { grid: edGrid, start: edBot || { r: 0, c: 0, dir: 0 }, title: 'Editor Level' }
+      ? { grid: edGrid.map((r) => r.slice()), start: { ...(edBot || { r: 0, c: 0, dir: 0 }) }, title: (edTitleEl && edTitleEl.value.trim()) || 'Editor Level' }
       : curLvl;
     if (!lvl || !Array.isArray(lvl.grid)) return;
 
-    const bundle = (Array.isArray(lvl.verifiedSolutions) && lvl.verifiedSolutions.length > 0)
-      ? { solvable: true, solutions: lvl.verifiedSolutions }
-      : findPossibleSolutions(lvl);
-
-    if (!bundle.solvable || !bundle.solutions || bundle.solutions.length === 0) {
-      if (typeof globalScope.showToast === 'function') {
-        globalScope.showToast('⚠️ No automatic BFS solution found for this layout.', 2400);
-      }
-      return;
-    }
-
-    lastViewedSolutions = bundle.solutions;
     let modal = document.getElementById('solutions-viewer-modal');
     if (!modal) {
       modal = document.createElement('div');
@@ -1266,25 +1355,70 @@
       modal.className = 'hidden fixed inset-0 z-[72] bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5';
       document.body.appendChild(modal);
     }
-    const esc = (s) => (typeof globalScope.escapeHtml === 'function' ? globalScope.escapeHtml(s) : String(s).replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])));
+
+    const hasGoal = lvl.grid.some((row) => row.includes(TILE.GOAL));
+    const bundle = (!isEd && Array.isArray(lvl.verifiedSolutions) && lvl.verifiedSolutions.length > 0)
+      ? { solvable: true, solutions: lvl.verifiedSolutions, par: lvl.par, optOps: lvl.optOps }
+      : (hasGoal ? findPossibleSolutions(lvl) : { solvable: false, solutions: [] });
+
+    if (!bundle.solvable || !bundle.solutions || bundle.solutions.length === 0) {
+      const msg = hasGoal
+        ? genT('sol_unsolvable', '⚠️ No valid solution found for this level yet. Check walls, pits, keys, or switches!')
+        : genT('sol_no_goal', '⚠️ Place the Goal Flag 🏁 on the board first before checking solutions!');
+      if (typeof globalScope.showFeedback === 'function') globalScope.showFeedback(msg, 'warn');
+      modal.innerHTML = `
+        <div class="bg-white rounded-3xl max-w-md w-full shadow-2xl overflow-hidden border border-slate-200">
+          <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between bg-amber-50">
+            <h3 class="text-base font-black text-slate-900" data-i18n="sol_title">${escSol(genT('sol_title', '💡 Possible Solutions (BFS)'))}</h3>
+            <button type="button" onclick="document.getElementById('solutions-viewer-modal').classList.add('hidden')" class="w-8 h-8 rounded-xl bg-white border border-slate-200 font-black">✕</button>
+          </div>
+          <div class="p-6 text-center space-y-3">
+            <div class="text-3xl">🚧</div>
+            <p class="text-sm font-extrabold text-amber-900 leading-relaxed">${escSol(msg)}</p>
+            <button type="button" onclick="document.getElementById('solutions-viewer-modal').classList.add('hidden')" class="px-5 py-2 rounded-xl bg-slate-900 text-white text-xs font-black">OK</button>
+          </div>
+        </div>
+      `;
+      modal.classList.remove('hidden');
+      if (typeof globalScope.playSound === 'function') globalScope.playSound('error');
+      return;
+    }
+
+    lastViewedSolutions = bundle.solutions;
+    lastViewedSolutionsSource = isEd ? { fromEditor: true, level: lvl, par: bundle.par, optOps: bundle.optOps } : { fromEditor: false, level: lvl };
+    const btnLbl = isEd
+      ? genT('sol_load_test_btn', '📥 Load & Test Solution')
+      : genT('sol_load_btn', '📥 Load into Workspace');
+    const blocksLbl = genT('sol_blocks_lbl', 'blocks');
+    const opsLbl = genT('sol_ops_lbl', 'ops');
+
     modal.innerHTML = `
-      <div class="bg-white rounded-3xl max-w-lg w-full max-h-[88vh] flex flex-col shadow-2xl overflow-hidden border border-slate-200">
-        <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between bg-amber-50">
-          <h3 class="text-base font-black text-slate-900" data-i18n="sol_title">💡 الحلول الممكنة (BFS)</h3>
+      <div class="bg-white rounded-3xl max-w-xl w-full max-h-[88vh] flex flex-col shadow-2xl overflow-hidden border border-slate-200">
+        <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between bg-amber-50 shrink-0">
+          <h3 class="text-base font-black text-slate-900" data-i18n="sol_title">${escSol(genT('sol_title', '💡 Possible Solutions (BFS)'))}</h3>
           <button type="button" onclick="document.getElementById('solutions-viewer-modal').classList.add('hidden')" class="w-8 h-8 rounded-xl bg-white border border-slate-200 font-black">✕</button>
         </div>
-        <div class="p-4 space-y-3 overflow-y-auto text-xs custom-scroll">
+        <div class="p-4 space-y-3 overflow-y-auto text-xs custom-scroll flex-1">
           ${lastViewedSolutions.map((s, idx) => {
-            const mainTxt = formatBlocksReadable(s.mainBlocks || []);
-            const f1Txt = (s.f1Blocks && s.f1Blocks.length) ? `\nF1: ${formatBlocksReadable(s.f1Blocks)}` : '';
+            const visualMain = renderVisualSolutionBlocks(s.mainBlocks || []);
+            const visualF1 = (s.f1Blocks && s.f1Blocks.length)
+              ? `<div class="rounded-xl p-2 bg-rose-50 border border-rose-200 space-y-1.5 w-full">
+                   <div class="text-[10px] font-black text-rose-700">${escSol(genT('sol_f1_def', '🧩 Function F1 Definition'))}</div>
+                   <div class="flex flex-wrap gap-1.5 items-start">${renderVisualSolutionBlocks(s.f1Blocks)}</div>
+                 </div>`
+              : '';
             return `
-              <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
-                <div class="flex items-center justify-between font-black text-slate-900">
-                  <span>${esc(s.title)}</span>
-                  <span class="text-indigo-700">🧩 ${s.blocksUsed} • ⚡ ${s.ops}</span>
+              <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
+                <div class="flex items-center justify-between gap-2 font-black text-slate-900 flex-wrap">
+                  <span class="text-sm">${escSol(getSolutionKindTitle(s))}</span>
+                  <span class="inline-flex items-center gap-1.5 text-[11px] font-black">
+                    <span class="px-2 py-0.5 rounded-lg bg-indigo-100 text-indigo-800">🧩 ${s.blocksUsed} ${escSol(blocksLbl)}</span>
+                    <span class="px-2 py-0.5 rounded-lg bg-amber-100 text-amber-800">⚡ ${s.ops} ${escSol(opsLbl)}</span>
+                  </span>
                 </div>
-                <div dir="ltr" class="font-mono text-[11px] bg-slate-900 text-emerald-300 rounded-xl p-2.5 overflow-x-auto whitespace-pre-wrap">${esc(mainTxt + f1Txt)}</div>
-                <button type="button" onclick="loadVerifiedSolutionByIndex(${idx})" class="w-full py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black transition">📥 Load into Workspace</button>
+                ${visualF1}
+                <div class="flex flex-wrap gap-1.5 items-start p-2 rounded-xl bg-white border border-slate-200/80">${visualMain}</div>
+                <button type="button" onclick="loadVerifiedSolutionByIndex(${idx})" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black shadow-sm transition">${escSol(btnLbl)}</button>
               </div>`;
           }).join('')}
         </div>
@@ -1297,10 +1431,27 @@
   function loadVerifiedSolutionByIndex(idx) {
     const sol = lastViewedSolutions[idx];
     if (!sol) return;
+    if (lastViewedSolutionsSource && lastViewedSolutionsSource.fromEditor && lastViewedSolutionsSource.level && typeof globalScope.playCustomLevel === 'function') {
+      const srcLvl = lastViewedSolutionsSource.level;
+      globalScope.playCustomLevel({
+        grid: srcLvl.grid.map((r) => r.slice()),
+        start: { ...srcLvl.start },
+        title: srcLvl.title || 'Editor Level',
+        par: lastViewedSolutionsSource.par,
+        optOps: lastViewedSolutionsSource.optOps,
+      });
+      const curActive = typeof activeLevelData !== 'undefined' ? activeLevelData : globalScope.activeLevelData;
+      if (curActive) {
+        curActive.verifiedSolutions = lastViewedSolutions;
+        if (lastViewedSolutionsSource.par) curActive.par = lastViewedSolutionsSource.par;
+        if (lastViewedSolutionsSource.optOps) curActive.optOps = lastViewedSolutionsSource.optOps;
+      }
+    }
     if (loadSolutionIntoWorkspace(sol)) {
       const modal = document.getElementById('solutions-viewer-modal');
       if (modal) modal.classList.add('hidden');
-      if (typeof globalScope.showToast === 'function') globalScope.showToast('✅ Loaded into workspace — press Run!', 2200);
+      if (typeof globalScope.sync3DBoard === 'function') globalScope.sync3DBoard(true);
+      if (typeof globalScope.showToast === 'function') globalScope.showToast(genT('sol_loaded_toast', '✅ Loaded into workspace — press Run!'), 2400);
       if (typeof globalScope.playSound === 'function') globalScope.playSound('gem');
     }
   }
@@ -1324,6 +1475,7 @@
   globalScope.refreshGeneratorModalTranslations = refreshGeneratorModalTranslations;
   globalScope.runProceduralGeneratorFromModal = runProceduralGeneratorFromModal;
   globalScope.openSolutionsViewerModal = openSolutionsViewerModal;
+  globalScope.renderVisualSolutionBlocks = renderVisualSolutionBlocks;
   globalScope.loadVerifiedSolutionByIndex = loadVerifiedSolutionByIndex;
   if (typeof module !== 'undefined' && module.exports) module.exports = RobotLevelGen;
 })(typeof window !== 'undefined' ? window : globalThis);
