@@ -1013,9 +1013,12 @@
         }
       }
       clearCodingWorkspaceForNewLevel();
-      // قاعدة اللعب النظيف: استخدام عارض الحلول للتعلّم والمشاهدة فقط (بدون نجوم أو عملات أو إنجازات)
+      // قاعدة اللعب النظيف: تسجيل البصمة القياسية للحل المحمّل ومراقبة تغييره لاحقاً
       if (typeof usedSolutionViewer !== 'undefined') usedSolutionViewer = true;
       else globalScope.usedSolutionViewer = true;
+      if (typeof solutionViewedForLevel !== 'undefined') solutionViewedForLevel = true;
+      else globalScope.solutionViewedForLevel = true;
+      recordViewedSolutionSignatures([solution]);
       const curActAfter = typeof activeLevelData !== 'undefined' ? activeLevelData : globalScope.activeLevelData;
       if (curActAfter) curActAfter.solutionAssisted = true;
       const freshMain = assignFreshBlockIds(solution.mainBlocks);
@@ -1372,9 +1375,126 @@
     return sol.title || sol.kind || 'Solution';
   }
 
-  function openSolutionsViewerModal(forceFromEditor = false) {
+  // --- بصمة قياسية للحلول (تجاهل المعرّفات id للمقارنة العادلة) ---
+  function normalizeProgramBlocksForSig(blocks) {
+    if (!Array.isArray(blocks)) return [];
+    return blocks.map((b) => {
+      const node = { t: b.type === 'use_jetpack' ? 'fly_toggle' : b.type };
+      if (b.type === 'repeat') {
+        node.n = Math.max(1, Math.min(20, Number(b.count) || 1));
+        node.c = normalizeProgramBlocksForSig(b.children || []);
+      } else if (b.type === 'repeat_until_goal') {
+        node.c = normalizeProgramBlocksForSig(b.children || []);
+      } else if (b.type === 'if_cond') {
+        node.k = b.condition || b.cond || '';
+        node.c = normalizeProgramBlocksForSig(b.children || []);
+      } else if (b.type === 'if_else') {
+        node.k = b.condition || b.cond || '';
+        node.c = normalizeProgramBlocksForSig(b.children || []);
+        node.e = normalizeProgramBlocksForSig(b.elseChildren || []);
+      }
+      return node;
+    });
+  }
+
+  function getProgramCanonicalSignature(mainList, f1List) {
+    return JSON.stringify({
+      m: normalizeProgramBlocksForSig(mainList || []),
+      f: normalizeProgramBlocksForSig(f1List || []),
+    });
+  }
+
+  function isCurrentProgramInViewedSolutions() {
+    const sigs = typeof viewedSolutionSignatures !== 'undefined' ? viewedSolutionSignatures : globalScope.viewedSolutionSignatures;
+    if (!Array.isArray(sigs) || sigs.length === 0) return false;
+    const curMain = typeof mainBlocks !== 'undefined' ? mainBlocks : globalScope.mainBlocks;
+    const curF1 = typeof f1Blocks !== 'undefined' ? f1Blocks : globalScope.f1Blocks;
+    const curSig = getProgramCanonicalSignature(curMain, curF1);
+    return sigs.includes(curSig);
+  }
+
+  function resetSolutionViewedState() {
+    if (typeof usedSolutionViewer !== 'undefined') usedSolutionViewer = false;
+    else globalScope.usedSolutionViewer = false;
+    if (typeof solutionViewedForLevel !== 'undefined') solutionViewedForLevel = false;
+    else globalScope.solutionViewedForLevel = false;
+    if (typeof viewedSolutionSignatures !== 'undefined') viewedSolutionSignatures = [];
+    else globalScope.viewedSolutionSignatures = [];
+    const curAct = typeof activeLevelData !== 'undefined' ? activeLevelData : globalScope.activeLevelData;
+    if (curAct && curAct.solutionAssisted) curAct.solutionAssisted = false;
+  }
+
+  function recordViewedSolutionSignatures(sols) {
+    const existing = typeof viewedSolutionSignatures !== 'undefined'
+      ? viewedSolutionSignatures
+      : (Array.isArray(globalScope.viewedSolutionSignatures) ? globalScope.viewedSolutionSignatures : []);
+    const set = new Set(existing);
+    (sols || []).forEach((s) => {
+      if (s && Array.isArray(s.mainBlocks)) {
+        set.add(getProgramCanonicalSignature(s.mainBlocks, s.f1Blocks || []));
+      }
+    });
+    const arr = Array.from(set);
+    if (typeof viewedSolutionSignatures !== 'undefined') viewedSolutionSignatures = arr;
+    else globalScope.viewedSolutionSignatures = arr;
+  }
+
+  function showSolutionsPreviewWarningModal(onConfirm) {
+    if (typeof document === 'undefined') return;
+    let wm = document.getElementById('solution-preview-warn-modal');
+    if (!wm) {
+      wm = document.createElement('div');
+      wm.id = 'solution-preview-warn-modal';
+      wm.className = 'hidden fixed inset-0 z-[74] bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4';
+      document.body.appendChild(wm);
+    }
+    wm.innerHTML = `
+      <div class="bg-white rounded-3xl max-w-md w-full shadow-2xl overflow-hidden border-2 border-amber-300">
+        <div class="px-5 py-3.5 bg-amber-50 border-b border-amber-200 flex items-center justify-between gap-2">
+          <h3 class="text-base font-black text-amber-950">${escSol(genT('sol_preview_warn_title', '⚠️ Fair-Play Notice'))}</h3>
+          <button type="button" onclick="closeSolutionPreviewWarning()" class="w-8 h-8 rounded-xl bg-white border border-amber-200 font-black text-slate-700">✕</button>
+        </div>
+        <div class="p-5 space-y-4">
+          <p class="text-sm font-extrabold text-slate-800 leading-relaxed">${escSol(genT('sol_preview_warn_msg', '⚠️ Warning: If you view the solution, this level will be excluded from your score (no stars, coins, or achievements) — unless you submit a different solution of your own!'))}</p>
+          <div class="grid grid-cols-2 gap-2">
+            <button id="btn-sol-warn-confirm" type="button" class="py-2.5 px-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-black shadow-sm transition">${escSol(genT('sol_preview_confirm_btn', '👁️ Show Solution Anyway'))}</button>
+            <button id="btn-sol-warn-cancel" type="button" onclick="closeSolutionPreviewWarning()" class="py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 text-xs font-black transition">${escSol(genT('sol_preview_cancel_btn', 'Cancel'))}</button>
+          </div>
+        </div>
+      </div>
+    `;
+    const confBtn = document.getElementById('btn-sol-warn-confirm');
+    if (confBtn) {
+      confBtn.onclick = () => {
+        closeSolutionPreviewWarning();
+        if (typeof onConfirm === 'function') onConfirm();
+      };
+    }
+    wm.classList.remove('hidden');
+    if (typeof globalScope.playSound === 'function') globalScope.playSound('click');
+  }
+
+  function closeSolutionPreviewWarning() {
+    if (typeof document === 'undefined') return;
+    const wm = document.getElementById('solution-preview-warn-modal');
+    if (wm) wm.classList.add('hidden');
+  }
+
+  function openSolutionsViewerModal(forceFromEditor = false, skipWarning = false) {
     if (typeof document === 'undefined') return;
     const isEd = forceFromEditor === true || (typeof currentMode !== 'undefined' ? currentMode : globalScope.currentMode) === 'editor';
+    const alreadyViewed = Boolean(typeof solutionViewedForLevel !== 'undefined' ? solutionViewedForLevel : globalScope.solutionViewedForLevel);
+
+    // في وضع اللعب العادي/المصنّف: إظهار تحذير اللعب النظيف قبل كشف أي حل!
+    if (!isEd && !skipWarning && !alreadyViewed) {
+      showSolutionsPreviewWarningModal(() => {
+        if (typeof solutionViewedForLevel !== 'undefined') solutionViewedForLevel = true;
+        else globalScope.solutionViewedForLevel = true;
+        openSolutionsViewerModal(false, true);
+      });
+      return;
+    }
+
     const edGrid = typeof editorGrid !== 'undefined' ? editorGrid : globalScope.editorGrid;
     const edBot = typeof editorRobot !== 'undefined' ? editorRobot : globalScope.editorRobot;
     const curLvl = typeof activeLevelData !== 'undefined' ? activeLevelData : globalScope.activeLevelData;
@@ -1421,6 +1541,9 @@
     }
 
     lastViewedSolutions = bundle.solutions;
+    if (typeof solutionViewedForLevel !== 'undefined') solutionViewedForLevel = true;
+    else globalScope.solutionViewedForLevel = true;
+    recordViewedSolutionSignatures(bundle.solutions);
     lastViewedSolutionsSource = {
       openedFromEditor: isEd,
       targetLevel: {
@@ -1512,6 +1635,10 @@
   globalScope.refreshGeneratorModalTranslations = refreshGeneratorModalTranslations;
   globalScope.runProceduralGeneratorFromModal = runProceduralGeneratorFromModal;
   globalScope.openSolutionsViewerModal = openSolutionsViewerModal;
+  globalScope.closeSolutionPreviewWarning = closeSolutionPreviewWarning;
+  globalScope.getProgramCanonicalSignature = getProgramCanonicalSignature;
+  globalScope.isCurrentProgramInViewedSolutions = isCurrentProgramInViewedSolutions;
+  globalScope.resetSolutionViewedState = resetSolutionViewedState;
   globalScope.renderVisualSolutionBlocks = renderVisualSolutionBlocks;
   globalScope.loadVerifiedSolutionByIndex = loadVerifiedSolutionByIndex;
   if (typeof module !== 'undefined' && module.exports) module.exports = RobotLevelGen;
