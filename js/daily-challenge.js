@@ -50,7 +50,92 @@ function getDailyChallengeLevel(dateStr = getTodayDateStr()) {
   return lvl;
 }
 
+function dailyChallengeCompletedToday() {
+  const st = loadDailyState();
+  return Boolean(st && st.completedDates && st.completedDates[getTodayDateStr()]);
+}
+
+let dailyToastTimer = null;
+
+function getDailyToastDismissKey() {
+  return `robot_coder_daily_toast_dismissed_${getTodayDateStr()}`;
+}
+
+function repositionDailyChallengeToast() {
+  if (typeof document === 'undefined') return;
+  const toast = document.getElementById('daily-challenge-toast');
+  if (!toast || toast.classList.contains('hidden')) return;
+  const swBanner = document.getElementById('sw-update-banner');
+  const swVisible = Boolean(swBanner && !swBanner.classList.contains('hidden'));
+  toast.classList.toggle('bottom-20', swVisible);
+  toast.classList.toggle('bottom-4', !swVisible);
+}
+
+function refreshDailyToastTranslations() {
+  if (typeof document === 'undefined') return;
+  const msg = document.getElementById('daily-toast-msg');
+  if (msg) msg.textContent = (typeof t === 'function' ? t('daily_toast_msg') : '') || "🔥 Today's Daily Challenge is ready! Can you beat it?";
+  const playBtn = document.getElementById('daily-toast-play-btn');
+  if (playBtn) playBtn.textContent = (typeof t === 'function' ? t('daily_toast_play') : '') || 'Play Now';
+  const laterBtn = document.getElementById('daily-toast-later-btn');
+  if (laterBtn) laterBtn.textContent = (typeof t === 'function' ? t('daily_toast_later') : '') || 'Later';
+}
+
+function showDailyChallengeToast() {
+  if (typeof document === 'undefined') return;
+  if (dailyChallengeCompletedToday()) return;
+  if (document.body && document.body.classList.contains('auth-gate-active')) return;
+  try {
+    if (window.sessionStorage && window.sessionStorage.getItem(getDailyToastDismissKey()) === '1') return;
+  } catch (_) {}
+
+  let toast = document.getElementById('daily-challenge-toast');
+  if (!toast) {
+    toast = document.createElement('div');
+    toast.id = 'daily-challenge-toast';
+    toast.className = 'fixed bottom-4 left-1/2 -translate-x-1/2 z-[88] w-[calc(100%-24px)] max-w-md rounded-2xl bg-slate-900/95 text-white border border-amber-400/60 shadow-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2.5 backdrop-blur-md transition-all duration-200';
+    toast.innerHTML = `
+      <span id="daily-toast-msg" class="text-xs sm:text-sm font-extrabold leading-snug"></span>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="daily-toast-play-btn" type="button" class="px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-black transition shadow-sm"></button>
+        <button id="daily-toast-later-btn" type="button" class="px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-extrabold border border-white/20 transition"></button>
+      </div>
+    `;
+    document.body.appendChild(toast);
+    document.getElementById('daily-toast-play-btn').onclick = () => {
+      dismissDailyChallengeToast(false);
+      openDailyChallengeModal();
+    };
+    document.getElementById('daily-toast-later-btn').onclick = () => dismissDailyChallengeToast(true);
+  }
+  refreshDailyToastTranslations();
+  toast.classList.remove('hidden');
+  repositionDailyChallengeToast();
+}
+
+function dismissDailyChallengeToast(rememberForSession = true) {
+  if (dailyToastTimer) { clearTimeout(dailyToastTimer); dailyToastTimer = null; }
+  if (rememberForSession) {
+    try { if (window.sessionStorage) window.sessionStorage.setItem(getDailyToastDismissKey(), '1'); } catch (_) {}
+  }
+  const toast = document.getElementById('daily-challenge-toast');
+  if (toast) toast.classList.add('hidden');
+}
+
+function maybeShowDailyChallengeToast(delayMs = 1200) {
+  if (dailyToastTimer) { clearTimeout(dailyToastTimer); dailyToastTimer = null; }
+  if (dailyChallengeCompletedToday()) return;
+  try {
+    if (window.sessionStorage && window.sessionStorage.getItem(getDailyToastDismissKey()) === '1') return;
+  } catch (_) {}
+  dailyToastTimer = setTimeout(() => {
+    dailyToastTimer = null;
+    showDailyChallengeToast();
+  }, Math.max(0, Number(delayMs) || 0));
+}
+
 function startDailyChallenge() {
+  dismissDailyChallengeToast(false);
   const lvl = getDailyChallengeLevel();
   if (!lvl) return;
   closeDailyChallengeModal();
@@ -70,6 +155,7 @@ function startDailyChallenge() {
 }
 
 function recordDailyChallengeWin(dateStr, stars, blocksUsed, opsUsed) {
+  dismissDailyChallengeToast(false);
   const st = loadDailyState();
   const already = !!st.completedDates[dateStr];
   const prev = st.completedDates[dateStr];
