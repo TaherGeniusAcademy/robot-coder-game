@@ -41,8 +41,11 @@ function initGame() {
 
     if (typeof shouldShowWelcomeOnStart === 'function' && shouldShowWelcomeOnStart()) {
       openWelcomeScreen();
-    } else if (shouldPromptAccountOnStart()) {
-      openAccountModal();
+    } else {
+      document.body.classList.remove('auth-gate-active');
+      document.body.style.overflow = '';
+      requestAnimationFrame(() => { if (typeof resize3DRenderer === 'function') resize3DRenderer(); });
+      if (shouldPromptAccountOnStart()) openAccountModal();
     }
   } catch (err) {
     console.error('Initialization error:', err);
