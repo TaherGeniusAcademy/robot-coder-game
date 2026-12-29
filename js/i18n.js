@@ -2681,5 +2681,7 @@ function setLanguage(lang) {
   if (typeof refreshSwUpdateBannerTranslations === 'function') refreshSwUpdateBannerTranslations();
   if (typeof refreshDailyToastTranslations === 'function') refreshDailyToastTranslations();
   if (typeof refreshAlgoModeTranslations === 'function') refreshAlgoModeTranslations();
+  if (typeof refreshGoalFlagTextures === 'function') refreshGoalFlagTextures();
+  if (typeof renderGrid === 'function') renderGrid();
   playSound('click');
 }

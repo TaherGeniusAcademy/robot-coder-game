@@ -552,7 +552,8 @@ function renderGrid() {
         cell.innerHTML = '<span>🌊</span>';
       } else if (t === 3) {
         cell.classList.add('bg-emerald-100', 'border-2', 'border-emerald-400');
-        cell.innerHTML = '<span class="animate-float">🏁</span>';
+        const gFlag = (typeof getGoalFlagEmoji === 'function') ? getGoalFlagEmoji() : '🏁';
+        cell.innerHTML = `<span class="animate-float text-lg sm:text-xl leading-none">${gFlag}</span>`;
       } else if (t === 4) {
         cell.classList.add('bg-slate-100', 'border', 'border-cyan-200');
         cell.innerHTML = '<span class="animate-float">💎</span>';

@@ -1610,11 +1610,18 @@ function build3DTile(r, c, t, x, z, activeTick, isEd, th) {
     knob.position.set(-0.2, 1.06, -0.2);
     cellGroup.add(knob);
 
-    const flagGeo = new THREE.BoxGeometry(0.52, 0.32, 0.04);
-    flagGeo.translate(0.26, 0, 0);
-    const flagMat = new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x059669, emissiveIntensity: 0.35, roughness: 0.35 });
+    const flagGeo = new THREE.PlaneGeometry(0.58, 0.38, 1, 1);
+    flagGeo.translate(0.29, 0, 0);
+    const curFlagTex = createLanguageFlagTexture(typeof currentLang !== 'undefined' ? currentLang : 'ar');
+    const flagMat = new THREE.MeshStandardMaterial({
+      map: curFlagTex,
+      color: 0xffffff,
+      roughness: 0.45,
+      metalness: 0.05,
+      side: THREE.DoubleSide,
+    });
     const flag = new THREE.Mesh(flagGeo, flagMat);
-    flag.position.set(-0.18, 0.86, -0.2);
+    flag.position.set(-0.18, 0.85, -0.2);
     flag.castShadow = true;
     cellGroup.add(flag);
     r3d.animatedItems.push({ kind: 'flag', mesh: flag, ring, phase: 0 });
@@ -2358,6 +2365,19 @@ function sync3DRobot(allowSmooth = true) {
     r3d.robotPos.x = wp.x;
     r3d.robotPos.z = wp.z;
     r3d.robotRotY = r3d.robotTargetRotY;
+    r3d._idleOffX = 0;
+    r3d._idleOffZ = 0;
+    r3d._idleYaw = null;
+    r3d._idleBank = 0;
+    if (r3d.robotGroup) {
+      r3d.robotGroup.position.set(wp.x, r3d.robotY || 0, wp.z);
+    }
+    if (r3d.robotInner) {
+      r3d.robotInner.rotation.y = r3d.robotRotY;
+    }
+    if (r3d.cam && r3d.cam.preset === 'follow') {
+      r3d.cam.lookAt.set(wp.x, (r3d.robotY || 0) + 0.35, wp.z);
+    }
     r3d.robotGroup.position.set(wp.x, 0, wp.z);
     r3d.robotInner.rotation.y = r3d.robotRotY;
     r3d.robotHasSnap = true;
@@ -2387,32 +2407,7 @@ function start3DLoop() {
     const moveLambda = 18.5 * spdScale;
     const rotLambda = 20.0 * spdScale;
 
-    // سلاسة الكاميرا (وضع المتابعة follow يتتبع موقع وارتفاع الروبوت الفعلي حتى أثناء الخمول والطيران!)
-    const c = r3d.cam;
-    if (c.preset === 'follow' && r3d.robotGroup) {
-      const followTargetX = r3d.robotGroup.position.x;
-      const followTargetY = r3d.robotGroup.position.y + 0.35;
-      const followTargetZ = r3d.robotGroup.position.z;
-      c.lookAt.x = dampVal(c.lookAt.x, followTargetX, 7.5, dt);
-      c.lookAt.y = dampVal(c.lookAt.y, followTargetY, 7.5, dt);
-      c.lookAt.z = dampVal(c.lookAt.z, followTargetZ, 7.5, dt);
-    } else if (c.preset !== 'pov') {
-      c.lookAt.x = dampVal(c.lookAt.x, 0, 5.5, dt);
-      c.lookAt.y = dampVal(c.lookAt.y, 0.15, 5.5, dt);
-      c.lookAt.z = dampVal(c.lookAt.z, 0, 5.5, dt);
-    }
-    c.theta = dampVal(c.theta, c.targetTheta, 9.5, dt);
-    c.phi = dampVal(c.phi, c.targetPhi, 9.5, dt);
-    c.radius = dampVal(c.radius, c.targetRadius, 9.5, dt);
-    const sinPhi = Math.sin(c.phi);
-    r3d.camera.position.set(
-      c.lookAt.x + c.radius * sinPhi * Math.sin(c.theta),
-      c.lookAt.y + c.radius * Math.cos(c.phi),
-      c.lookAt.z + c.radius * sinPhi * Math.cos(c.theta)
-    );
-    r3d.camera.lookAt(c.lookAt.x, c.lookAt.y, c.lookAt.z);
-
-    // سلاسة حركة الروبوت وقفزه ودورانه وارتفاعه (مصعد + طيران)
+    // سلاسة حركة الروبوت وقفزه ودورانه وارتفاعه أولاً (تحديث الكاميرا بعدها مباشرة لمنع أي تأخير بإطار واحد!)
     const isEd = currentMode === 'editor';
     const baseElevY = (!isEd && typeof getRobotElevation === 'function')
       ? (getRobotElevation(tickCount) * 0.78)
@@ -2637,17 +2632,44 @@ function start3DLoop() {
     if (typeof updateGhost3D === 'function') updateGhost3D(dt);
     if (typeof updateVictoryOrbit3D === 'function') updateVictoryOrbit3D(dt);
 
-    // حساب موقع واتجاه عين الروبوت (يتتبع الموقع الفعلي والارتفاع والاتجاه حتى أثناء طيران jetpack_panic!)
-    const activeRobotX = r3d.robotPos.x + (r3d._idleOffX || 0);
-    const activeRobotZ = r3d.robotPos.z + (r3d._idleOffZ || 0);
-    const activeYaw = (typeof r3d._idleYaw === 'number') ? r3d._idleYaw : r3d.robotRotY;
+    // تحديث الكاميرات مباشرةً بعد تحديث حركة الروبوت والخمول لضمان صفر تأخير (POV / PiP / Follow)!
+    const livePosX = r3d.robotGroup ? r3d.robotGroup.position.x : (r3d.robotPos.x + (r3d._idleOffX || 0));
+    const livePosY = r3d.robotGroup ? r3d.robotGroup.position.y : robotY;
+    const livePosZ = r3d.robotGroup ? r3d.robotGroup.position.z : (r3d.robotPos.z + (r3d._idleOffZ || 0));
+    const c = r3d.cam;
+    if (c.preset === 'follow') {
+      c.lookAt.x = dampVal(c.lookAt.x, livePosX, 12.0, dt);
+      c.lookAt.y = dampVal(c.lookAt.y, livePosY + 0.35, 12.0, dt);
+      c.lookAt.z = dampVal(c.lookAt.z, livePosZ, 12.0, dt);
+    } else if (c.preset !== 'pov') {
+      c.lookAt.x = dampVal(c.lookAt.x, 0, 5.5, dt);
+      c.lookAt.y = dampVal(c.lookAt.y, 0.15, 5.5, dt);
+      c.lookAt.z = dampVal(c.lookAt.z, 0, 5.5, dt);
+    }
+    c.theta = dampVal(c.theta, c.targetTheta, 9.5, dt);
+    c.phi = dampVal(c.phi, c.targetPhi, 9.5, dt);
+    c.radius = dampVal(c.radius, c.targetRadius, 9.5, dt);
+    const sinPhi = Math.sin(c.phi);
+    r3d.camera.position.set(
+      c.lookAt.x + c.radius * sinPhi * Math.sin(c.theta),
+      c.lookAt.y + c.radius * Math.cos(c.phi),
+      c.lookAt.z + c.radius * sinPhi * Math.cos(c.theta)
+    );
+    r3d.camera.lookAt(c.lookAt.x, c.lookAt.y, c.lookAt.z);
+
+    // حساب موقع واتجاه عين الروبوت من الموقع والدوران الحيّين الفعليين (POV & PiP)
+    const activeRobotX = livePosX;
+    const activeRobotZ = livePosZ;
+    const activeYaw = (typeof r3d._idleYaw === 'number')
+      ? r3d._idleYaw
+      : (r3d.robotInner ? r3d.robotInner.rotation.y : r3d.robotRotY);
     const fx = Math.cos(activeYaw);
     const fz = -Math.sin(activeYaw);
     const eyeX = activeRobotX + fx * 0.14;
-    const eyeY = robotY + 0.58;
+    const eyeY = livePosY + 0.58;
     const eyeZ = activeRobotZ + fz * 0.14;
     const lookX = activeRobotX + fx * 2.5;
-    const lookY = robotY + 0.28;
+    const lookY = livePosY + 0.28;
     const lookZ = activeRobotZ + fz * 2.5;
 
     // تنعيم التفاتة الرأس الحرة في وضع POV فقط (لا يغيّر اتجاه الروبوت أو المنطق أبداً)
@@ -2713,7 +2735,9 @@ function start3DLoop() {
           r3d.povCamera.aspect = nextAspect;
           r3d.povCamera.updateProjectionMatrix();
         }
+        const bank = r3d._idleBank || 0;
         r3d.povCamera.position.set(eyeX, eyeY, eyeZ);
+        r3d.povCamera.up.set(Math.sin(bank) * Math.sin(activeYaw), Math.cos(bank), Math.sin(bank) * Math.cos(activeYaw));
         r3d.povCamera.lookAt(lookX, lookY, lookZ);
         const savedFog = r3d.scene.fog;
         r3d.scene.fog = null;
@@ -3054,3 +3078,141 @@ function init3DView() {
   updateCameraPresetButtonsUI();
   updateRobotPovHud();
 }
+
+// ================================================================
+// أعلام اللغات الإجرائية لعلم الهدف 🏁 (CanvasTexture — 0KB بدون صور خارجية)
+// ================================================================
+const LANG_FLAG_EMOJI_MAP = {
+  ar: '🇩🇿',
+  fr: '🇫🇷',
+  en: '🇺🇸',
+  de: '🇩🇪',
+  ja: '🇯🇵',
+  zh: '🇨🇳',
+  tr: '🇹🇷',
+};
+
+const _langFlagTexCache = {};
+
+function drawFivePointStar(ctx, cx, cy, outerR, innerR, color) {
+  ctx.save();
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + (i * Math.PI) / 5;
+    const rad = i % 2 === 0 ? outerR : innerR;
+    const x = cx + Math.cos(a) * rad;
+    const y = cy + Math.sin(a) * rad;
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.closePath();
+  ctx.fillStyle = color;
+  ctx.fill();
+  ctx.restore();
+}
+
+function createLanguageFlagTexture(lang = 'ar') {
+  const key = LANG_FLAG_EMOJI_MAP[lang] ? lang : 'en';
+  if (_langFlagTexCache[key]) return _langFlagTexCache[key];
+  const cv = document.createElement('canvas');
+  cv.width = 128; cv.height = 84;
+  const ctx = cv.getContext('2d');
+  const W = 128, H = 84;
+
+  if (key === 'ar') {
+    // علم الجزائر 🇩🇿
+    ctx.fillStyle = '#006233'; ctx.fillRect(0, 0, W / 2, H);
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(W / 2, 0, W / 2, H);
+    ctx.fillStyle = '#d21034';
+    ctx.beginPath(); ctx.arc(W / 2, H / 2, 22, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.arc(W / 2 + 5.5, H / 2, 17.5, 0, Math.PI * 2); ctx.fill();
+    ctx.save();
+    ctx.beginPath(); ctx.rect(0, 0, W / 2, H); ctx.clip();
+    ctx.fillStyle = '#006233';
+    ctx.beginPath(); ctx.arc(W / 2 + 5.5, H / 2, 17.5, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+    drawFivePointStar(ctx, W / 2 + 12, H / 2, 9, 3.6, '#d21034');
+  } else if (key === 'fr') {
+    // علم فرنسا 🇫🇷
+    ctx.fillStyle = '#0055a4'; ctx.fillRect(0, 0, W / 3, H);
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(W / 3, 0, W / 3, H);
+    ctx.fillStyle = '#ef4135'; ctx.fillRect((W * 2) / 3, 0, W / 3 + 1, H);
+  } else if (key === 'en') {
+    // علم الولايات المتحدة 🇺🇸
+    const stripeH = H / 13;
+    for (let i = 0; i < 13; i++) {
+      ctx.fillStyle = i % 2 === 0 ? '#b22234' : '#ffffff';
+      ctx.fillRect(0, i * stripeH, W, stripeH + 0.6);
+    }
+    ctx.fillStyle = '#3c3b6e';
+    ctx.fillRect(0, 0, W * 0.46, stripeH * 7);
+    for (let r = 0; r < 5; r++) {
+      for (let c = 0; c < 6; c++) {
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(5 + c * 9.5, 4.5 + r * 8.6, 1.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  } else if (key === 'de') {
+    // علم ألمانيا 🇩🇪
+    ctx.fillStyle = '#000000'; ctx.fillRect(0, 0, W, H / 3);
+    ctx.fillStyle = '#dd0000'; ctx.fillRect(0, H / 3, W, H / 3);
+    ctx.fillStyle = '#ffce00'; ctx.fillRect(0, (H * 2) / 3, W, H / 3 + 1);
+  } else if (key === 'ja') {
+    // علم اليابان 🇯🇵
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#bc002d';
+    ctx.beginPath(); ctx.arc(W / 2, H / 2, 23, 0, Math.PI * 2); ctx.fill();
+  } else if (key === 'zh') {
+    // علم الصين 🇨🇳
+    ctx.fillStyle = '#de2910'; ctx.fillRect(0, 0, W, H);
+    drawFivePointStar(ctx, 22, 22, 12, 4.6, '#ffde00');
+    drawFivePointStar(ctx, 41, 10, 4.2, 1.6, '#ffde00');
+    drawFivePointStar(ctx, 47, 19, 4.2, 1.6, '#ffde00');
+    drawFivePointStar(ctx, 47, 30, 4.2, 1.6, '#ffde00');
+    drawFivePointStar(ctx, 40, 39, 4.2, 1.6, '#ffde00');
+  } else if (key === 'tr') {
+    // علم تركيا 🇹🇷
+    ctx.fillStyle = '#e30a17'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.arc(48, H / 2, 22, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#e30a17';
+    ctx.beginPath(); ctx.arc(54, H / 2, 17.6, 0, Math.PI * 2); ctx.fill();
+    drawFivePointStar(ctx, 74, H / 2, 9.5, 3.8, '#ffffff');
+  }
+
+  ctx.strokeStyle = 'rgba(15,23,42,0.22)';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(1, 1, W - 2, H - 2);
+
+  if (typeof window !== 'undefined' && window.THREE && window.THREE.CanvasTexture) {
+    const tex = new window.THREE.CanvasTexture(cv);
+    if (window.THREE.SRGBColorSpace) tex.colorSpace = window.THREE.SRGBColorSpace;
+    tex.needsUpdate = true;
+    _langFlagTexCache[key] = tex;
+    return tex;
+  }
+  return cv;
+}
+
+function getGoalFlagEmoji(lang = (typeof currentLang !== 'undefined' ? currentLang : 'ar')) {
+  return LANG_FLAG_EMOJI_MAP[lang] || '🏁';
+}
+
+function refreshGoalFlagTextures() {
+  if (typeof r3d === 'undefined' || !Array.isArray(r3d.animatedItems)) return;
+  const lang = typeof currentLang !== 'undefined' ? currentLang : 'ar';
+  const tex = createLanguageFlagTexture(lang);
+  r3d.animatedItems.forEach((it) => {
+    if (it && it.kind === 'flag' && it.mesh && it.mesh.material) {
+      it.mesh.material.map = tex;
+      it.mesh.material.needsUpdate = true;
+    }
+  });
+}
+
+window.createLanguageFlagTexture = createLanguageFlagTexture;
+window.getGoalFlagEmoji = getGoalFlagEmoji;
+window.refreshGoalFlagTextures = refreshGoalFlagTextures;
