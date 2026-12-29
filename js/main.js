@@ -112,13 +112,14 @@ function setupKeyboardShortcuts() {
 let pendingSwRegistration = null;
 let userRequestedSwUpdate = false;
 let swUpdateDismissedThisSession = false;
+let swSuppressBannerThisLoad = false;
 
 function getSwText(key, fallback) {
   return (typeof t === 'function' ? t(key) : '') || fallback;
 }
 
 function showSwUpdateBanner(reg) {
-  if (swUpdateDismissedThisSession || typeof document === 'undefined') return;
+  if (swUpdateDismissedThisSession || swSuppressBannerThisLoad || typeof document === 'undefined') return;
   if (reg) pendingSwRegistration = reg;
   let banner = document.getElementById('sw-update-banner');
   if (!banner) {
@@ -138,6 +139,7 @@ function showSwUpdateBanner(reg) {
   }
   refreshSwUpdateBannerTranslations();
   banner.classList.remove('hidden');
+  if (typeof repositionDailyChallengeToast === 'function') repositionDailyChallengeToast();
 }
 
 function refreshSwUpdateBannerTranslations() {
@@ -159,6 +161,11 @@ function dismissSwUpdateBanner() {
 
 function applySwUpdateNow() {
   userRequestedSwUpdate = true;
+  swUpdateDismissedThisSession = true;
+  try { if (window.sessionStorage) window.sessionStorage.setItem('sw_just_updated', '1'); } catch (_) {}
+  const banner = document.getElementById('sw-update-banner');
+  if (banner) banner.classList.add('hidden');
+  if (typeof repositionDailyChallengeToast === 'function') repositionDailyChallengeToast();
   const nowBtn = document.getElementById('sw-update-now-btn');
   if (nowBtn) {
     nowBtn.disabled = true;
@@ -167,10 +174,10 @@ function applySwUpdateNow() {
   }
   try { if (typeof flushAutoSave === 'function') flushAutoSave(); } catch (_) {}
 
-  let reloaded = false;
+  let reloading = false;
   const safeReloadOnce = () => {
-    if (reloaded) return;
-    reloaded = true;
+    if (reloading) return;
+    reloading = true;
     try { window.location.reload(); } catch (_) {}
   };
 
@@ -190,12 +197,20 @@ function applySwUpdateNow() {
     }
   }
 
-  // ضمان إعادة التحميل دائماً حتى لو لم يُطلق controllerchange في المتصفح
-  setTimeout(safeReloadOnce, 600);
+  // مهلة أمان 2500ms حتى يكتمل SKIP_WAITING وتفعيل العامل الجديد قبل إعادة التحميل
+  setTimeout(safeReloadOnce, 2500);
 }
 
 function registerServiceWorker() {
   try {
+    // منع تكرار ظهور لافتة التحديث فوراً بعد أن ضغط اللاعب «تحديث الآن»
+    try {
+      if (window.sessionStorage && window.sessionStorage.getItem('sw_just_updated') === '1') {
+        window.sessionStorage.removeItem('sw_just_updated');
+        swSuppressBannerThisLoad = true;
+      }
+    } catch (_) {}
+
     if ('serviceWorker' in navigator && (location.protocol === 'http:' || location.protocol === 'https:')) {
       let swRefreshing = false;
       navigator.serviceWorker.addEventListener('controllerchange', () => {
@@ -207,6 +222,13 @@ function registerServiceWorker() {
       navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
         .then((reg) => {
           if (!reg) return;
+          pendingSwRegistration = reg;
+          if (swSuppressBannerThisLoad) {
+            if (reg.waiting) {
+              try { reg.waiting.postMessage({ type: 'SKIP_WAITING' }); } catch (_) {}
+            }
+            return;
+          }
           if (reg.waiting && navigator.serviceWorker.controller) {
             showSwUpdateBanner(reg);
           }
@@ -214,7 +236,7 @@ function registerServiceWorker() {
             const installing = reg.installing;
             if (!installing) return;
             installing.addEventListener('statechange', () => {
-              if (installing.state === 'installed' && navigator.serviceWorker.controller) {
+              if (!swSuppressBannerThisLoad && installing.state === 'installed' && navigator.serviceWorker.controller) {
                 showSwUpdateBanner(reg);
               }
             });
