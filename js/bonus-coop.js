@@ -99,15 +99,15 @@ function openBonusPackModal() {
   modal.innerHTML = `
     <div class="bg-white rounded-3xl max-w-lg w-full shadow-2xl overflow-hidden border border-slate-200">
       <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between bg-gradient-to-l from-rose-50 to-indigo-50">
-        <h3 class="text-base font-black text-slate-900" data-i18n="bonus_title">👾 تحدّيات الزعيم والتعاون الثنائي</h3>
+        <h3 class="text-base font-black text-slate-900" data-i18n="bonus_title">${escapeHtml(t('bonus_title'))}</h3>
         <button type="button" onclick="document.getElementById('bonus-coop-modal').classList.add('hidden')" class="w-8 h-8 rounded-xl bg-white border border-slate-200 font-black">✕</button>
       </div>
       <div class="p-4 space-y-2.5 text-xs">
         ${BONUS_CHALLENGE_LEVELS.map((l, idx) => `
           <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-3">
             <div class="min-w-0">
-              <div class="font-black text-sm text-slate-900">${escapeHtml(l.title)}</div>
-              <p class="text-[11px] text-slate-600 font-semibold">${escapeHtml(l.desc)}</p>
+              <div class="font-black text-sm text-slate-900">${escapeHtml(t('bonus_' + l.id + '_t') || l.title)}</div>
+              <p class="text-[11px] text-slate-600 font-semibold">${escapeHtml(t('bonus_' + l.id + '_d') || l.desc)}</p>
             </div>
             <button type="button" onclick="launchBonusLevel(${idx})" class="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black shrink-0">▶️</button>
           </div>
