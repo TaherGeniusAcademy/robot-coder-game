@@ -720,6 +720,7 @@ function playCustomLevel(customObj = null) {
   }
   currentMode = 'play';
   isCustomLevelActive = true;
+  if (typeof usedSolutionViewer !== 'undefined') usedSolutionViewer = false;
   document.getElementById('editor-bar').classList.add('hidden');
   document.getElementById('level-bar').classList.remove('hidden');
   document.getElementById('custom-level-indicator').classList.remove('hidden');
