@@ -5,6 +5,16 @@ function handleWin() {
   playSound('win');
   launchConfetti();
   if (typeof trigger3DEffect === 'function') trigger3DEffect('win', robot.r, robot.c);
+  if (typeof saveBestGhostRun === 'function') saveBestGhostRun();
+  if (typeof startVictoryOrbit3D === 'function') startVictoryOrbit3D();
+  if (typeof reportClassroomProgress === 'function') reportClassroomProgress();
+  if (activeLevelData && activeLevelData.isDailyChallenge && typeof recordDailyChallengeWin === 'function') {
+    const usedB = countBlocksRecursive(mainBlocks) + countBlocksRecursive(f1Blocks) + countBlocksRecursive(f2Blocks);
+    recordDailyChallengeWin(activeLevelData.dailyDate, 3, usedB, stepCount || 0);
+  }
+  if (activeLevelData && activeLevelData.communityDocId && typeof fbDb !== 'undefined' && fbDb) {
+    fbDb.collection('community_levels').doc(activeLevelData.communityDocId).update({ clears: firebase.firestore.FieldValue.increment(1) }).catch(() => {});
+  }
 
   const used = getTotalProgramBlocks();
   const par = activeLevelData.par;
