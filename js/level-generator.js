@@ -933,12 +933,18 @@
   function clearCodingWorkspaceForNewLevel() {
     try {
       if (typeof globalScope.stopExecution === 'function') globalScope.stopExecution();
-      if (Array.isArray(globalScope.mainBlocks)) globalScope.mainBlocks.length = 0;
-      if (Array.isArray(globalScope.f1Blocks)) globalScope.f1Blocks.length = 0;
-      if (Array.isArray(globalScope.f2Blocks)) globalScope.f2Blocks.length = 0;
-      if ('activeTab' in globalScope) globalScope.activeTab = 'main';
-      if ('activeContainerId' in globalScope) globalScope.activeContainerId = null;
-      if ('activeBranch' in globalScope) globalScope.activeBranch = 'children';
+      if (typeof mainBlocks !== 'undefined' && Array.isArray(mainBlocks)) mainBlocks.length = 0;
+      else if (Array.isArray(globalScope.mainBlocks)) globalScope.mainBlocks.length = 0;
+      if (typeof f1Blocks !== 'undefined' && Array.isArray(f1Blocks)) f1Blocks.length = 0;
+      else if (Array.isArray(globalScope.f1Blocks)) globalScope.f1Blocks.length = 0;
+      if (typeof f2Blocks !== 'undefined' && Array.isArray(f2Blocks)) f2Blocks.length = 0;
+      else if (Array.isArray(globalScope.f2Blocks)) globalScope.f2Blocks.length = 0;
+      if (typeof activeTab !== 'undefined') activeTab = 'main';
+      else if ('activeTab' in globalScope) globalScope.activeTab = 'main';
+      if (typeof activeContainerId !== 'undefined') activeContainerId = null;
+      else if ('activeContainerId' in globalScope) globalScope.activeContainerId = null;
+      if (typeof activeBranch !== 'undefined') activeBranch = 'children';
+      else if ('activeBranch' in globalScope) globalScope.activeBranch = 'children';
       if (typeof globalScope.resetWorkspaceHistory === 'function') globalScope.resetWorkspaceHistory();
       if (typeof document !== 'undefined') {
         const pyEd1 = document.getElementById('python-code-editor');
@@ -947,8 +953,10 @@
         if (pyEd2) pyEd2.value = '';
         const pyErr = document.getElementById('interactive-python-err');
         if (pyErr) pyErr.classList.add('hidden');
-        if (typeof globalScope.workspaceInputMode !== 'undefined' && globalScope.workspaceInputMode === 'python') {
-          globalScope.workspaceInputMode = 'blocks';
+        const wsMode = typeof workspaceInputMode !== 'undefined' ? workspaceInputMode : globalScope.workspaceInputMode;
+        if (wsMode === 'python') {
+          if (typeof workspaceInputMode !== 'undefined') workspaceInputMode = 'blocks';
+          else globalScope.workspaceInputMode = 'blocks';
           const wsList = document.getElementById('workspace-list');
           const pyBox = document.getElementById('interactive-python-wrap');
           if (wsList) wsList.classList.remove('hidden');
@@ -963,8 +971,11 @@
   function assignFreshBlockIds(blocks) {
     if (!Array.isArray(blocks)) return [];
     return blocks.map((b) => {
-      const nextId = typeof globalScope.blockIdCounter === 'number'
-        ? 'blk_' + globalScope.blockIdCounter++ : 'blk_sol_' + Math.random().toString(36).slice(2, 9);
+      const nextId = typeof blockIdCounter !== 'undefined'
+        ? 'blk_' + blockIdCounter++
+        : (typeof globalScope.blockIdCounter === 'number'
+          ? 'blk_' + globalScope.blockIdCounter++
+          : 'blk_sol_' + Math.random().toString(36).slice(2, 9));
       const item = { id: nextId, type: b.type };
       if (b.type === 'repeat') item.count = Math.max(1, Math.min(20, Number(b.count) || 3));
       if (b.type === 'if_cond') item.condition = b.condition || 'on_switch';
@@ -979,9 +990,11 @@
       clearCodingWorkspaceForNewLevel();
       const freshMain = assignFreshBlockIds(solution.mainBlocks);
       const freshF1 = assignFreshBlockIds(solution.f1Blocks || []);
-      if (Array.isArray(globalScope.mainBlocks)) globalScope.mainBlocks.push(...freshMain);
+      if (typeof mainBlocks !== 'undefined' && Array.isArray(mainBlocks)) mainBlocks.push(...freshMain);
+      else if (Array.isArray(globalScope.mainBlocks)) globalScope.mainBlocks.push(...freshMain);
       else globalScope.mainBlocks = freshMain;
-      if (Array.isArray(globalScope.f1Blocks)) globalScope.f1Blocks.push(...freshF1);
+      if (typeof f1Blocks !== 'undefined' && Array.isArray(f1Blocks)) f1Blocks.push(...freshF1);
+      else if (Array.isArray(globalScope.f1Blocks)) globalScope.f1Blocks.push(...freshF1);
       else globalScope.f1Blocks = freshF1;
       if (typeof globalScope.resetBoardState === 'function') globalScope.resetBoardState();
       if (typeof globalScope.renderWorkspace === 'function') globalScope.renderWorkspace();
@@ -991,24 +1004,47 @@
   }
 
   function applyGeneratedLevelToEditor(levelData, playImmediately = false) {
-    if (!levelData || !levelData.grid) return false;
+    if (!levelData || !Array.isArray(levelData.grid) || !levelData.grid.length) return false;
     try {
-      globalScope.editorSize = levelData.grid.length;
-      globalScope.editorGrid = levelData.grid.map((row) => row.slice());
-      globalScope.editorRobot = { ...levelData.start };
+      const clonedGrid = levelData.grid.map((row) => row.slice());
+      const clonedStart = { ...levelData.start };
+      const gridLen = clonedGrid.length;
+
+      // تحديث المتغيرات المعجمية الفعلية (let في state.js / editor.js) وليس window فقط!
+      if (typeof editorSize !== 'undefined') editorSize = gridLen;
+      else globalScope.editorSize = gridLen;
+      if (typeof editorGrid !== 'undefined') editorGrid = clonedGrid.map((r) => r.slice());
+      else globalScope.editorGrid = clonedGrid.map((r) => r.slice());
+      if (typeof editorRobot !== 'undefined') editorRobot = { ...clonedStart };
+      else globalScope.editorRobot = { ...clonedStart };
+
       const sizeSel = typeof document !== 'undefined' && document.getElementById('editor-grid-size');
-      if (sizeSel) sizeSel.value = String(levelData.grid.length);
+      if (sizeSel) sizeSel.value = String(gridLen);
+
       clearCodingWorkspaceForNewLevel();
+
       if (playImmediately && typeof globalScope.playCustomLevel === 'function') {
-        globalScope.playCustomLevel();
-        if (globalScope.activeLevelData) {
-          globalScope.activeLevelData.par = levelData.par;
-          globalScope.activeLevelData.optOps = levelData.optOps;
-          globalScope.activeLevelData.verifiedSolutions = levelData.verifiedSolutions;
+        globalScope.playCustomLevel({
+          grid: clonedGrid.map((r) => r.slice()),
+          start: { ...clonedStart },
+          title: levelData.title || '✨ Auto Generated Level',
+          par: levelData.par,
+          optOps: levelData.optOps,
+        });
+        const curActive = typeof activeLevelData !== 'undefined' ? activeLevelData : globalScope.activeLevelData;
+        if (curActive) {
+          curActive.grid = clonedGrid.map((r) => r.slice());
+          curActive.start = { ...clonedStart };
+          curActive.par = levelData.par;
+          curActive.optOps = levelData.optOps;
+          curActive.seed = levelData.seed || '';
+          curActive.verifiedSolutions = levelData.verifiedSolutions;
+          if (typeof globalScope.resetBoardState === 'function') globalScope.resetBoardState();
           if (typeof globalScope.updateStatusHUD === 'function') globalScope.updateStatusHUD();
           if (typeof globalScope.sync3DBoard === 'function') globalScope.sync3DBoard(true);
         }
       } else {
+        if (typeof globalScope.setMode === 'function') globalScope.setMode('editor');
         if (typeof globalScope.renderGrid === 'function') globalScope.renderGrid();
         if (typeof globalScope.rebuild3DScene === 'function') globalScope.rebuild3DScene();
         else if (typeof globalScope.sync3DBoard === 'function') globalScope.sync3DBoard(true);
@@ -1060,9 +1096,49 @@
   let lastGeneratedLevel = null;
   let lastViewedSolutions = [];
 
+  function genT(key, fallback) {
+    return (typeof globalScope.t === 'function' ? globalScope.t(key) : '') || fallback;
+  }
+
+  function refreshGeneratorModalTranslations() {
+    if (typeof document === 'undefined') return;
+    const modal = document.getElementById('generator-modal');
+    if (!modal) return;
+    const mapText = [
+      ['gen-lbl-title', 'gen_title', '✨ Smart Procedural Generator'],
+      ['gen-lbl-size', 'gen_grid_size', 'Grid Size'],
+      ['gen-lbl-diff', 'gen_difficulty', 'Difficulty'],
+      ['gen-opt-easy', 'gen_diff_easy', 'Easy'],
+      ['gen-opt-medium', 'gen_diff_medium', 'Medium'],
+      ['gen-opt-hard', 'gen_diff_hard', 'Hard'],
+      ['gen-lbl-seed', 'gen_seed_lbl', 'Seed (optional)'],
+      ['gen-lbl-gems', 'gen_m_gems', '💎 Gems'],
+      ['gen-lbl-pits', 'gen_m_pits', '🌊 Pits'],
+      ['gen-lbl-boots', 'gen_m_boots', '🥾 Jump Boots'],
+      ['gen-lbl-sw', 'gen_m_sw', '🔘 Switch/Laser'],
+      ['gen-lbl-key', 'gen_m_key', '🔑 Key/Door'],
+      ['gen-lbl-portals', 'gen_m_portals', '🌀 Portals'],
+      ['gen-lbl-ice', 'gen_m_ice', '❄️ Ice'],
+      ['gen-lbl-cracked', 'gen_m_cracked', '🟫 Cracked'],
+      ['gen-lbl-timed', 'gen_m_timed', '⏳ Bridges/Lasers'],
+      ['gen-lbl-spinner', 'gen_m_spinner', '⚙️ Gears'],
+      ['gen-lbl-jetpack', 'gen_m_jetpack', '🚀 Jetpack / H Pad'],
+      ['gen-btn-play', 'gen_btn_play', '✨ Generate & Play'],
+      ['gen-btn-rand', 'gen_btn_rand', '🎲 Random Seed'],
+      ['gen-btn-editor', 'gen_btn_editor', '🛠️ Send to Level Editor'],
+    ];
+    mapText.forEach(([id, key, fb]) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = genT(key, fb);
+    });
+    const seedEl = document.getElementById('gen-seed');
+    if (seedEl) seedEl.placeholder = genT('gen_seed_ph', 'e.g. GENIUS-2026');
+  }
+
   function openGeneratorModal() {
     if (typeof document === 'undefined') return;
     ensureGeneratorModal();
+    refreshGeneratorModalTranslations();
     const m = document.getElementById('generator-modal');
     if (m) m.classList.remove('hidden');
     if (typeof globalScope.playSound === 'function') globalScope.playSound('click');
@@ -1082,13 +1158,13 @@
     div.innerHTML = `
       <div class="bg-white rounded-3xl max-w-lg w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden border border-slate-200">
         <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between bg-gradient-to-l from-purple-50 to-indigo-50">
-          <h3 class="text-base sm:text-lg font-black text-slate-900" data-i18n="gen_title">✨ المولّد الإجرائي الذكي</h3>
+          <h3 id="gen-lbl-title" class="text-base sm:text-lg font-black text-slate-900" data-i18n="gen_title">${genT('gen_title', '✨ Smart Procedural Generator')}</h3>
           <button type="button" onclick="closeGeneratorModal()" class="w-8 h-8 rounded-xl bg-white border border-slate-200 font-black">✕</button>
         </div>
         <div class="p-4 overflow-y-auto space-y-3 text-xs custom-scroll">
           <div class="grid grid-cols-2 gap-2">
             <label class="space-y-1 font-extrabold text-slate-700">
-              <span>Grid Size</span>
+              <span id="gen-lbl-size" data-i18n="gen_grid_size">${genT('gen_grid_size', 'Grid Size')}</span>
               <select id="gen-size" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-bold">
                 <option value="5">5×5</option>
                 <option value="6" selected>6×6</option>
@@ -1097,36 +1173,36 @@
               </select>
             </label>
             <label class="space-y-1 font-extrabold text-slate-700">
-              <span>Difficulty</span>
+              <span id="gen-lbl-diff" data-i18n="gen_difficulty">${genT('gen_difficulty', 'Difficulty')}</span>
               <select id="gen-diff" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-bold">
-                <option value="easy">Easy</option>
-                <option value="medium" selected>Medium</option>
-                <option value="hard">Hard</option>
+                <option id="gen-opt-easy" value="easy" data-i18n="gen_diff_easy">${genT('gen_diff_easy', 'Easy')}</option>
+                <option id="gen-opt-medium" value="medium" selected data-i18n="gen_diff_medium">${genT('gen_diff_medium', 'Medium')}</option>
+                <option id="gen-opt-hard" value="hard" data-i18n="gen_diff_hard">${genT('gen_diff_hard', 'Hard')}</option>
               </select>
             </label>
           </div>
           <label class="block space-y-1 font-extrabold text-slate-700">
-            <span>Seed (optional)</span>
-            <input id="gen-seed" type="text" placeholder="e.g. GENIUS-2026" class="w-full px-3 py-2 rounded-xl border border-slate-300 font-mono text-xs" />
+            <span id="gen-lbl-seed" data-i18n="gen_seed_lbl">${genT('gen_seed_lbl', 'Seed (optional)')}</span>
+            <input id="gen-seed" type="text" placeholder="${genT('gen_seed_ph', 'e.g. GENIUS-2026')}" data-i18n-placeholder="gen_seed_ph" class="w-full px-3 py-2 rounded-xl border border-slate-300 font-mono text-xs" />
           </label>
           <div class="grid grid-cols-2 gap-1.5 font-bold text-slate-700">
-            <label class="flex items-center gap-1.5 p-2 rounded-xl bg-slate-50 border border-slate-200"><input id="gen-m-gems" type="checkbox" checked class="accent-indigo-600" /> 💎 Gems</label>
-            <label class="flex items-center gap-1.5 p-2 rounded-xl bg-slate-50 border border-slate-200"><input id="gen-m-pits" type="checkbox" checked class="accent-indigo-600" /> 🌊 Pits</label>
-            <label class="flex items-center gap-1.5 p-2 rounded-xl bg-slate-50 border border-slate-200"><input id="gen-m-boots" type="checkbox" class="accent-indigo-600" /> 🥾 Jump Boots</label>
-            <label class="flex items-center gap-1.5 p-2 rounded-xl bg-slate-50 border border-slate-200"><input id="gen-m-sw" type="checkbox" class="accent-indigo-600" /> 🔘 Switch/Laser</label>
-            <label class="flex items-center gap-1.5 p-2 rounded-xl bg-slate-50 border border-slate-200"><input id="gen-m-key" type="checkbox" class="accent-indigo-600" /> 🔑 Key/Door</label>
-            <label class="flex items-center gap-1.5 p-2 rounded-xl bg-slate-50 border border-slate-200"><input id="gen-m-portals" type="checkbox" class="accent-indigo-600" /> 🌀 Portals</label>
-            <label class="flex items-center gap-1.5 p-2 rounded-xl bg-slate-50 border border-slate-200"><input id="gen-m-ice" type="checkbox" class="accent-indigo-600" /> ❄️ Ice</label>
-            <label class="flex items-center gap-1.5 p-2 rounded-xl bg-slate-50 border border-slate-200"><input id="gen-m-cracked" type="checkbox" class="accent-indigo-600" /> 🟫 Cracked</label>
-            <label class="flex items-center gap-1.5 p-2 rounded-xl bg-slate-50 border border-slate-200"><input id="gen-m-timed" type="checkbox" class="accent-indigo-600" /> ⏳ Bridges/Lasers</label>
-            <label class="flex items-center gap-1.5 p-2 rounded-xl bg-slate-50 border border-slate-200"><input id="gen-m-spinner" type="checkbox" class="accent-indigo-600" /> ⚙️ Gears</label>
-            <label class="flex items-center gap-1.5 p-2 rounded-xl bg-slate-50 border border-slate-200 col-span-2"><input id="gen-m-jetpack" type="checkbox" class="accent-indigo-600" /> 🚀 Jetpack / H Pad</label>
+            <label class="flex items-center gap-1.5 p-2 rounded-xl bg-slate-50 border border-slate-200"><input id="gen-m-gems" type="checkbox" checked class="accent-indigo-600" /> <span id="gen-lbl-gems" data-i18n="gen_m_gems">${genT('gen_m_gems', '💎 Gems')}</span></label>
+            <label class="flex items-center gap-1.5 p-2 rounded-xl bg-slate-50 border border-slate-200"><input id="gen-m-pits" type="checkbox" checked class="accent-indigo-600" /> <span id="gen-lbl-pits" data-i18n="gen_m_pits">${genT('gen_m_pits', '🌊 Pits')}</span></label>
+            <label class="flex items-center gap-1.5 p-2 rounded-xl bg-slate-50 border border-slate-200"><input id="gen-m-boots" type="checkbox" class="accent-indigo-600" /> <span id="gen-lbl-boots" data-i18n="gen_m_boots">${genT('gen_m_boots', '🥾 Jump Boots')}</span></label>
+            <label class="flex items-center gap-1.5 p-2 rounded-xl bg-slate-50 border border-slate-200"><input id="gen-m-sw" type="checkbox" class="accent-indigo-600" /> <span id="gen-lbl-sw" data-i18n="gen_m_sw">${genT('gen_m_sw', '🔘 Switch/Laser')}</span></label>
+            <label class="flex items-center gap-1.5 p-2 rounded-xl bg-slate-50 border border-slate-200"><input id="gen-m-key" type="checkbox" class="accent-indigo-600" /> <span id="gen-lbl-key" data-i18n="gen_m_key">${genT('gen_m_key', '🔑 Key/Door')}</span></label>
+            <label class="flex items-center gap-1.5 p-2 rounded-xl bg-slate-50 border border-slate-200"><input id="gen-m-portals" type="checkbox" class="accent-indigo-600" /> <span id="gen-lbl-portals" data-i18n="gen_m_portals">${genT('gen_m_portals', '🌀 Portals')}</span></label>
+            <label class="flex items-center gap-1.5 p-2 rounded-xl bg-slate-50 border border-slate-200"><input id="gen-m-ice" type="checkbox" class="accent-indigo-600" /> <span id="gen-lbl-ice" data-i18n="gen_m_ice">${genT('gen_m_ice', '❄️ Ice')}</span></label>
+            <label class="flex items-center gap-1.5 p-2 rounded-xl bg-slate-50 border border-slate-200"><input id="gen-m-cracked" type="checkbox" class="accent-indigo-600" /> <span id="gen-lbl-cracked" data-i18n="gen_m_cracked">${genT('gen_m_cracked', '🟫 Cracked')}</span></label>
+            <label class="flex items-center gap-1.5 p-2 rounded-xl bg-slate-50 border border-slate-200"><input id="gen-m-timed" type="checkbox" class="accent-indigo-600" /> <span id="gen-lbl-timed" data-i18n="gen_m_timed">${genT('gen_m_timed', '⏳ Bridges/Lasers')}</span></label>
+            <label class="flex items-center gap-1.5 p-2 rounded-xl bg-slate-50 border border-slate-200"><input id="gen-m-spinner" type="checkbox" class="accent-indigo-600" /> <span id="gen-lbl-spinner" data-i18n="gen_m_spinner">${genT('gen_m_spinner', '⚙️ Gears')}</span></label>
+            <label class="flex items-center gap-1.5 p-2 rounded-xl bg-slate-50 border border-slate-200 col-span-2"><input id="gen-m-jetpack" type="checkbox" class="accent-indigo-600" /> <span id="gen-lbl-jetpack" data-i18n="gen_m_jetpack">${genT('gen_m_jetpack', '🚀 Jetpack / H Pad')}</span></label>
           </div>
           <div class="grid grid-cols-2 gap-2 pt-1">
-            <button type="button" onclick="runProceduralGeneratorFromModal(false, true)" class="py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black shadow transition">✨ Generate & Play</button>
-            <button type="button" onclick="runProceduralGeneratorFromModal(true, true)" class="py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-black shadow transition">🎲 Random Seed</button>
+            <button id="gen-btn-play" type="button" onclick="runProceduralGeneratorFromModal(false, true)" class="py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black shadow transition" data-i18n="gen_btn_play">${genT('gen_btn_play', '✨ Generate & Play')}</button>
+            <button id="gen-btn-rand" type="button" onclick="runProceduralGeneratorFromModal(true, true)" class="py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-black shadow transition" data-i18n="gen_btn_rand">${genT('gen_btn_rand', '🎲 Random Seed')}</button>
           </div>
-          <button type="button" onclick="runProceduralGeneratorFromModal(false, false)" class="w-full py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 font-extrabold transition">🛠️ Send to Level Editor</button>
+          <button id="gen-btn-editor" type="button" onclick="runProceduralGeneratorFromModal(false, false)" class="w-full py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 font-extrabold transition" data-i18n="gen_btn_editor">${genT('gen_btn_editor', '🛠️ Send to Level Editor')}</button>
         </div>
       </div>
     `;
@@ -1162,10 +1238,13 @@
 
   function openSolutionsViewerModal() {
     if (typeof document === 'undefined') return;
-    const isEditor = typeof globalScope.currentMode !== 'undefined' && globalScope.currentMode === 'editor';
-    const lvl = (isEditor && Array.isArray(globalScope.editorGrid) && globalScope.editorGrid.length)
-      ? { grid: globalScope.editorGrid, start: globalScope.editorRobot || { r: 0, c: 0, dir: 0 }, title: 'Editor Level' }
-      : globalScope.activeLevelData;
+    const isEd = (typeof currentMode !== 'undefined' ? currentMode : globalScope.currentMode) === 'editor';
+    const edGrid = typeof editorGrid !== 'undefined' ? editorGrid : globalScope.editorGrid;
+    const edBot = typeof editorRobot !== 'undefined' ? editorRobot : globalScope.editorRobot;
+    const curLvl = typeof activeLevelData !== 'undefined' ? activeLevelData : globalScope.activeLevelData;
+    const lvl = (isEd && Array.isArray(edGrid) && edGrid.length)
+      ? { grid: edGrid, start: edBot || { r: 0, c: 0, dir: 0 }, title: 'Editor Level' }
+      : curLvl;
     if (!lvl || !Array.isArray(lvl.grid)) return;
 
     const bundle = (Array.isArray(lvl.verifiedSolutions) && lvl.verifiedSolutions.length > 0)
@@ -1242,6 +1321,7 @@
   globalScope.formatBlocksReadable = formatBlocksReadable;
   globalScope.openGeneratorModal = openGeneratorModal;
   globalScope.closeGeneratorModal = closeGeneratorModal;
+  globalScope.refreshGeneratorModalTranslations = refreshGeneratorModalTranslations;
   globalScope.runProceduralGeneratorFromModal = runProceduralGeneratorFromModal;
   globalScope.openSolutionsViewerModal = openSolutionsViewerModal;
   globalScope.loadVerifiedSolutionByIndex = loadVerifiedSolutionByIndex;
