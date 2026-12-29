@@ -77,9 +77,9 @@
   <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css" />
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <meta name="google-site-verification" content="l6g_9hQH4zBJBvdZRJwbw-WvHDHel8wqNh0QQuNWmAM" />
-  <link rel="stylesheet" href="styles.css?v=44" />
+  <link rel="stylesheet" href="styles.css?v=45" />
 </head>
-<body class="pb-16 sm:pb-12">
+<body class="auth-gate-active pb-16 sm:pb-12">
   <canvas id="confetti-canvas" class="fixed inset-0 pointer-events-none z-[80]"></canvas>
 
   <!-- إشعار عائم خفيف -->
@@ -198,7 +198,7 @@
   <!-- شريط تنبيه دائم عند اللعب بوضع الضيف المؤقت -->
   <div id="guest-warning-banner" class="hidden bg-amber-50 border-b border-amber-300 text-amber-950 px-3 py-1.5 text-[11px] sm:text-xs font-extrabold flex flex-wrap items-center justify-center gap-2 text-center">
     <span data-i18n="guest_warn_msg">⚠️ تنبيه: أنت تلعب كضيف (Guest). سيتم حذف جميع النجوم والعملات والإنجازات بمجرد خروجك أو إغلاق الصفحة!</span>
-    <button type="button" onclick="openWelcomeScreen()" class="px-2.5 py-0.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[10px] font-black transition" data-i18n="header_login">تسجيل الدخول</button>
+    <button type="button" onclick="exitGuestMode()" class="px-2.5 py-0.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[10px] font-black transition" data-i18n="header_login">تسجيل الدخول</button>
   </div>
 
   <main class="max-w-7xl mx-auto px-2.5 sm:px-5 mt-3 sm:mt-4 space-y-3 sm:space-y-4">
@@ -1563,27 +1563,27 @@
   <!-- محرك Three.js للعرض ثلاثي الأبعاد الاحترافي (مع بديل CSS 3D تلقائي عند عدم توفر الإنترنت) -->
   <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
   <!-- الوحدات البرمجية بالترتيب (تعمل مباشرة عبر file:// أو HTTP/HTTPS) -->
-  <script src="js/utils.js?v=44"></script>
-  <script src="js/levels.js?v=44"></script>
-  <script src="js/data.js?v=44"></script>
-  <script src="js/state.js?v=44"></script>
-  <script src="js/shop.js?v=44"></script>
-  <script src="js/i18n.js?v=44"></script>
-  <script src="js/i18n_langs.js?v=44"></script>
-  <script src="js/i18n_de.js?v=44"></script>
-  <script src="js/menu.js?v=44"></script>
-  <script src="js/fullscreen.js?v=44"></script>
-  <script src="js/floating-board.js?v=44"></script>
-  <script src="js/tour.js?v=44"></script>
-  <script src="js/firebase-sync.js?v=44"></script>
-  <script src="js/account.js?v=44"></script>
-  <script src="js/social.js?v=44"></script>
-  <script src="js/robot-idle.js?v=44"></script>
-  <script src="js/renderer3d.js?v=44"></script>
-  <script src="js/engine.js?v=44"></script>
-  <script src="js/workspace.js?v=44"></script>
-  <script src="js/modals.js?v=44"></script>
-  <script src="js/editor.js?v=44"></script>
-  <script src="js/main.js?v=44"></script>
+  <script src="js/utils.js?v=45"></script>
+  <script src="js/levels.js?v=45"></script>
+  <script src="js/data.js?v=45"></script>
+  <script src="js/state.js?v=45"></script>
+  <script src="js/shop.js?v=45"></script>
+  <script src="js/i18n.js?v=45"></script>
+  <script src="js/i18n_langs.js?v=45"></script>
+  <script src="js/i18n_de.js?v=45"></script>
+  <script src="js/menu.js?v=45"></script>
+  <script src="js/fullscreen.js?v=45"></script>
+  <script src="js/floating-board.js?v=45"></script>
+  <script src="js/tour.js?v=45"></script>
+  <script src="js/firebase-sync.js?v=45"></script>
+  <script src="js/account.js?v=45"></script>
+  <script src="js/social.js?v=45"></script>
+  <script src="js/robot-idle.js?v=45"></script>
+  <script src="js/renderer3d.js?v=45"></script>
+  <script src="js/engine.js?v=45"></script>
+  <script src="js/workspace.js?v=45"></script>
+  <script src="js/modals.js?v=45"></script>
+  <script src="js/editor.js?v=45"></script>
+  <script src="js/main.js?v=45"></script>
 </body>
 </html>
