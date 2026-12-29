@@ -12,7 +12,9 @@ function loadLevel(index, options = {}) {
   currentLevelIndex = Math.max(0, Math.min(index, LEVELS.length - 1));
   lastSavedLevelIndex = currentLevelIndex;
   isCustomLevelActive = false;
+  if (typeof usedSolutionViewer !== 'undefined') usedSolutionViewer = false;
   activeLevelData = LEVELS[currentLevelIndex];
+  if (activeLevelData && activeLevelData.solutionAssisted) activeLevelData.solutionAssisted = false;
 
   const world = WORLDS.find((w) => w.id === activeLevelData.world) || WORLDS[0];
   const lt = getLevelText(activeLevelData);
@@ -807,7 +809,11 @@ function tryCollectBoardCoin(r, c) {
   collectedBoardCoinsRun++;
   playSound('coin');
   if (typeof trigger3DEffect === 'function') trigger3DEffect('coin', r, c);
-  if (!isCustomLevelActive && activeLevelData) {
+  const isAssistedCoin = Boolean(
+    (typeof usedSolutionViewer !== 'undefined' && usedSolutionViewer) ||
+    (activeLevelData && activeLevelData.solutionAssisted)
+  );
+  if (!isCustomLevelActive && !isAssistedCoin && activeLevelData) {
     if (!collectedBoardCoinsMap || typeof collectedBoardCoinsMap !== 'object') collectedBoardCoinsMap = {};
     const lid = activeLevelData.id;
     if (!Array.isArray(collectedBoardCoinsMap[lid])) collectedBoardCoinsMap[lid] = [];
