@@ -33,13 +33,27 @@ const JETPACK_FLIGHT_PATHS = [
 
 const BUDDY_ENTRANCES = ['emerge_ground', 'sky_parachute', 'portal_warp', 'jet_fly_in'];
 const BUDDY_SKITS = ['friendly_chat', 'high_five', 'rock_paper_scissors', 'secret_tip', 'dance_duo'];
+const JETPACK_FLIGHT_STYLES = ['smooth_cruise', 'turbo_zoom', 'bouncy_hover', 'playful_flip'];
+const BUDDY_PALETTES = [
+  { id: 'teal_orange', body: 0x14b8a6, head: 0x99f6e4, accent: 0xf97316, eye: 0xfde047 },
+  { id: 'mint_pink',   body: 0x10b981, head: 0xa7f3d0, accent: 0xec4899, eye: 0xfef08a },
+  { id: 'gold_indigo', body: 0xf59e0b, head: 0xfde68a, accent: 0x4f46e5, eye: 0x38bdf8 },
+  { id: 'coral_sky',   body: 0xf43f5e, head: 0xfecdd3, accent: 0x0ea5e9, eye: 0xfef9c3 },
+  { id: 'lime_slate',  body: 0x84cc16, head: 0xd9f99d, accent: 0x334155, eye: 0x22d3ee },
+  { id: 'violet_amb',  body: 0x8b5cf6, head: 0xddd6fe, accent: 0xf59e0b, eye: 0x67e8f9 },
+];
+const BUDDY_SHAPES = ['cube', 'round', 'visor'];
+const BUDDY_EYES = ['dots', 'happy', 'visor_bar'];
+const BUDDY_GEARS = ['bulb', 'twin', 'crown', 'cat', 'propeller', 'shades', 'none'];
 
 const robotIdleState = {
   cooldown: 6.0 + Math.random() * 4.0,
   lastId: '',
   lastFlightPath: '',
+  lastFlightStyle: '',
   lastBuddyEntrance: '',
   lastBuddySkit: '',
+  lastBuddyPalette: '',
   active: null,
   props: null,
   propsParent: null,
@@ -285,36 +299,94 @@ function ensureBuddyBot() {
   grp.visible = false;
 
   const inner = new THREE.Group();
-  const body = new THREE.Mesh(
-    new THREE.BoxGeometry(0.46, 0.42, 0.46),
-    new THREE.MeshStandardMaterial({ color: 0x14b8a6, roughness: 0.35, metalness: 0.3 })
-  );
-  body.position.y = 0.27;
-  const belly = new THREE.Mesh(
-    new THREE.BoxGeometry(0.05, 0.16, 0.28),
-    new THREE.MeshBasicMaterial({ color: 0xf97316 })
-  );
-  belly.position.set(0.24, 0.23, 0);
-  const head = new THREE.Mesh(
-    new THREE.SphereGeometry(0.22, 12, 12),
-    new THREE.MeshStandardMaterial({ color: 0x99f6e4, roughness: 0.28, metalness: 0.2 })
-  );
-  head.position.y = 0.56;
-  const visor = new THREE.Mesh(
-    new THREE.BoxGeometry(0.14, 0.12, 0.28),
-    new THREE.MeshBasicMaterial({ color: 0x0f172a })
-  );
-  visor.position.set(0.15, 0.56, 0);
+  const bodyMat = new THREE.MeshStandardMaterial({ color: 0x14b8a6, roughness: 0.35, metalness: 0.3 });
+  const headMat = new THREE.MeshStandardMaterial({ color: 0x99f6e4, roughness: 0.28, metalness: 0.2 });
+  const accentMat = new THREE.MeshBasicMaterial({ color: 0xf97316 });
   const eyeMat = new THREE.MeshBasicMaterial({ color: 0xfde047 });
+
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.42, 0.46), bodyMat);
+  body.position.y = 0.27;
+  const belly = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.16, 0.28), accentMat);
+  belly.position.set(0.24, 0.23, 0);
+
+  // 3 أشكال رأس محجوزة مسبقاً (بدون تسريب ذاكرة!)
+  const headRound = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 12), headMat);
+  headRound.position.y = 0.56;
+  const headCube = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.32, 0.38), headMat);
+  headCube.position.y = 0.56; headCube.visible = false;
+  const headVisor = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.22, 0.32, 10), headMat);
+  headVisor.position.y = 0.56; headVisor.visible = false;
+
+  const visor = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.12, 0.28), new THREE.MeshBasicMaterial({ color: 0x0f172a }));
+  visor.position.set(0.15, 0.56, 0);
+
+  // 3 أنماط عيون
+  const eyesDots = new THREE.Group();
   const eL = new THREE.Mesh(new THREE.SphereGeometry(0.036, 8, 8), eyeMat);
   eL.position.set(0.23, 0.57, -0.075);
   const eR = new THREE.Mesh(new THREE.SphereGeometry(0.036, 8, 8), eyeMat);
   eR.position.set(0.23, 0.57, 0.075);
-  const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.18, 6), new THREE.MeshBasicMaterial({ color: 0xf97316 }));
+  eyesDots.add(eL, eR);
+
+  const eyesHappy = new THREE.Group();
+  const hL = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.025, 0.085), eyeMat);
+  hL.position.set(0.23, 0.58, -0.075); hL.rotation.x = 0.3;
+  const hR = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.025, 0.085), eyeMat);
+  hR.position.set(0.23, 0.58, 0.075); hR.rotation.x = -0.3;
+  eyesHappy.add(hL, hR); eyesHappy.visible = false;
+
+  const eyesBar = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.045, 0.22), eyeMat);
+  eyesBar.position.set(0.23, 0.57, 0); eyesBar.visible = false;
+
+  // 6 إكسسوارات رأس عشوائية (bulb, twin, crown, cat, propeller, shades)
+  const gearBulb = new THREE.Group();
+  const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.18, 6), accentMat);
   ant.position.y = 0.8;
-  const antTip = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), new THREE.MeshBasicMaterial({ color: 0xfb923c }));
+  const antTip = new THREE.Mesh(new THREE.SphereGeometry(0.048, 8, 8), accentMat);
   antTip.position.y = 0.9;
-  inner.add(body, belly, head, visor, eL, eR, ant, antTip);
+  gearBulb.add(ant, antTip);
+
+  const gearTwin = new THREE.Group();
+  [-0.1, 0.1].forEach((zOff) => {
+    const tStem = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.18, 6), accentMat);
+    tStem.position.set(0, 0.8, zOff); tStem.rotation.x = zOff * 2.2;
+    const tBall = new THREE.Mesh(new THREE.SphereGeometry(0.038, 8, 8), eyeMat);
+    tBall.position.set(0, 0.9, zOff * 1.45);
+    gearTwin.add(tStem, tBall);
+  });
+  gearTwin.visible = false;
+
+  const gearCrown = new THREE.Group();
+  const cBase = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.12, 0.08, 6), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
+  cBase.position.y = 0.78;
+  gearCrown.add(cBase);
+  for (let i = 0; i < 4; i++) {
+    const spike = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.1, 4), new THREE.MeshBasicMaterial({ color: 0xfde047 }));
+    const a = (i / 4) * Math.PI * 2;
+    spike.position.set(Math.cos(a) * 0.09, 0.85, Math.sin(a) * 0.09);
+    gearCrown.add(spike);
+  }
+  gearCrown.visible = false;
+
+  const gearCat = new THREE.Group();
+  [-0.12, 0.12].forEach((zOff) => {
+    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.065, 0.16, 4), accentMat);
+    ear.position.set(0, 0.78, zOff);
+    gearCat.add(ear);
+  });
+  gearCat.visible = false;
+
+  const gearProp = new THREE.Group();
+  const pMast = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.12, 6), accentMat);
+  pMast.position.y = 0.78;
+  const pBlades = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.02, 0.05), eyeMat);
+  pBlades.position.y = 0.85;
+  gearProp.add(pMast, pBlades); gearProp.visible = false;
+
+  const gearShades = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.09, 0.3), new THREE.MeshBasicMaterial({ color: 0x020617 }));
+  gearShades.position.set(0.24, 0.56, 0); gearShades.visible = false;
+
+  inner.add(body, belly, headRound, headCube, headVisor, visor, eyesDots, eyesHappy, eyesBar, gearBulb, gearTwin, gearCrown, gearCat, gearProp, gearShades);
 
   // لهب نفاث صغير لدخول jet_fly_in
   const buddyJet = new THREE.Mesh(
@@ -390,8 +462,28 @@ function ensureBuddyBot() {
 
   r3d.rootGroup.add(grp);
   robotIdleState.buddyRoot = r3d.rootGroup;
-  robotIdleState.buddy = { grp, inner, parachute, buddyJet, portal, buddyDust, bubble, ribbon };
+  robotIdleState.buddy = {
+    grp, inner, parachute, buddyJet, portal, buddyDust, bubble, ribbon,
+    mats: { bodyMat, headMat, accentMat, eyeMat },
+    shapes: { cube: headCube, round: headRound, visor: headVisor },
+    eyes: { dots: eyesDots, happy: eyesHappy, visor_bar: eyesBar },
+    gears: { bulb: gearBulb, twin: gearTwin, crown: gearCrown, cat: gearCat, propeller: gearProp, shades: gearShades },
+    propBlades: pBlades,
+  };
   return robotIdleState.buddy;
+}
+
+function applyBuddyAppearance(appearance) {
+  const b = ensureBuddyBot();
+  if (!b || !appearance || !b.mats) return;
+  const pal = appearance.palette || BUDDY_PALETTES[0];
+  b.mats.bodyMat.color.setHex(pal.body);
+  b.mats.headMat.color.setHex(pal.head);
+  b.mats.accentMat.color.setHex(pal.accent);
+  b.mats.eyeMat.color.setHex(pal.eye);
+  Object.entries(b.shapes).forEach(([k, m]) => { m.visible = (k === appearance.shape); });
+  Object.entries(b.eyes).forEach(([k, m]) => { m.visible = (k === appearance.eyes); });
+  Object.entries(b.gears).forEach(([k, m]) => { m.visible = (k === appearance.gear); });
 }
 
 function hideJetpackRibbon() {
@@ -458,18 +550,20 @@ function cancelRobotIdleAnim() {
   }
 }
 
-// --- 5 مسارات طيران نفاث عالية وواسعة فوق كامل اللوحة (y = 2.6 → 3.6) ---
-function sampleJetpackFlightPath(pathId, p, originX, originZ, rows, cols) {
+// --- 5 مسارات طيران نفاث عالية وواسعة فوق كامل اللوحة (مع تنويع الارتفاع + الاتجاه + الأسلوب!) ---
+function sampleJetpackFlightPath(pathId, p, originX, originZ, rows, cols, opts = {}) {
   const halfW = Math.max(2.0, (Number(cols) || 6) * 0.5);
   const halfD = Math.max(2.0, (Number(rows) || 6) * 0.5);
   const env = Math.sin(Math.min(1, Math.max(0, p)) * Math.PI);
   const cx = -originX;
   const cz = -originZ;
-  let ox = 0, oy = env * 2.85, oz = 0, flipPitch = 0;
+  const dirSign = opts.dirSign === -1 ? -1 : 1;
+  const altScale = Number(opts.altScale) || 1.0; // لتنويع الارتفاع بين 2.6 و3.8
+  const style = opts.style || 'smooth_cruise';
+  let ox = 0, oy = env * 2.85 * altScale, oz = 0, flipPitch = 0, barrelRoll = 0;
 
   if (pathId === 'full_board_orbit') {
-    // جولة كاملة حول المحيط الخارجي للوحة مع ارتفاع واضح فوق الجدران
-    const ang = p * Math.PI * 2;
+    const ang = p * Math.PI * 2 * dirSign;
     const cosA = Math.cos(ang), sinA = Math.sin(ang);
     const rx = halfW * 0.92;
     const rz = halfD * 0.92;
@@ -477,42 +571,47 @@ function sampleJetpackFlightPath(pathId, p, originX, originZ, rows, cols) {
     const superZ = Math.sign(sinA) * Math.pow(Math.abs(sinA), 0.55) * rz;
     ox = (cx + superX) * env;
     oz = (cz + superZ) * env;
-    oy = env * 3.05 + Math.sin(ang * 2) * 0.18 * env;
+    oy = (env * 3.0 + Math.sin(ang * 2) * 0.18 * env) * altScale;
   } else if (pathId === 'forward_climb_loop') {
-    // اندفاع مستقيم للأمام عبر اللوحة، ارتفاع عالٍ، دوران للعودة وهبوط نظيف
-    const t = p * Math.PI * 2;
+    const t = p * Math.PI * 2 * dirSign;
     const spanX = halfW * 0.95;
     const spanZ = halfD * 0.72;
     ox = Math.sin(t) * spanX * env + cx * env * 0.65;
     oz = (1 - Math.cos(t)) * spanZ * 0.65 * env + cz * env * 0.5;
-    oy = env * 3.35;
+    oy = env * 3.2 * altScale;
     if (p > 0.32 && p < 0.68) {
       const fp = (p - 0.32) / 0.36;
       flipPitch = -fp * Math.PI * 2;
     }
   } else if (pathId === 'figure_eight_wide') {
-    // مسار اللانهاية ∞ واسع يغطي معظم اللوحة
-    const t = p * Math.PI * 2;
+    const t = p * Math.PI * 2 * dirSign;
     ox = (cx + Math.sin(t) * halfW * 0.95) * env;
     oz = (cz + Math.sin(t * 2) * halfD * 0.78) * env;
-    oy = env * 2.95 + Math.sin(t * 2) * 0.25 * env;
+    oy = (env * 2.9 + Math.sin(t * 2) * 0.25 * env) * altScale;
   } else if (pathId === 'diagonal_swoop') {
-    // انقضاض مائل قطري من زاوية إلى أخرى ثم قوس العودة
-    const t = p * Math.PI * 2;
+    const t = p * Math.PI * 2 * dirSign;
     const diag = Math.sin(t);
     const arc = Math.sin(t * 2) * 0.35;
     ox = (cx + diag * halfW * 0.95) * env;
     oz = (cz + (diag * 0.8 + arc) * halfD * 0.85) * env;
-    oy = env * 3.1 + Math.abs(Math.cos(t)) * 0.4 * env;
+    oy = (env * 3.0 + Math.abs(Math.cos(t)) * 0.4 * env) * altScale;
   } else {
-    // spiral_tower_dive: حلزون عالٍ فوق المركز ثم غوص هادئ لنقطة البداية
-    const t = p * Math.PI * 4;
+    const t = p * Math.PI * 4 * dirSign;
     const rad = Math.sin(p * Math.PI) * Math.min(halfW, halfD) * 0.78;
     ox = (cx * env) + Math.cos(t) * rad;
     oz = (cz * env) + Math.sin(t) * rad;
-    oy = p < 0.45 ? (p / 0.45) * 3.6 : (p < 0.58 ? 3.6 + Math.sin((p - 0.45) * Math.PI * 6) * 0.08 : ((1 - p) / 0.42) * 3.6);
+    oy = (p < 0.45 ? (p / 0.45) * 3.35 : (p < 0.58 ? 3.35 + Math.sin((p - 0.45) * Math.PI * 6) * 0.08 : ((1 - p) / 0.42) * 3.35)) * altScale;
   }
-  return { ox, oy, oz, flipPitch };
+
+  // تأثيرات أسلوب الطيران الشخصي
+  if (style === 'bouncy_hover') {
+    oy += Math.sin(p * Math.PI * 8) * 0.32 * env;
+  } else if (style === 'playful_flip' && flipPitch === 0 && p > 0.32 && p < 0.68) {
+    const fp = (p - 0.32) / 0.36;
+    if (dirSign > 0) flipPitch = -fp * Math.PI * 2;
+    else barrelRoll = fp * Math.PI * 2;
+  }
+  return { ox, oy, oz, flipPitch, barrelRoll };
 }
 
 function chooseBuddyOffset(rows, cols, pr, pc) {
@@ -542,6 +641,10 @@ function pickNextIdleAnim(forcedId = null, forcedSub = null) {
   robotIdleState.lastId = chosen.id;
 
   let flightPath = JETPACK_FLIGHT_PATHS[0];
+  let flightStyle = JETPACK_FLIGHT_STYLES[0];
+  let flightDirSign = Math.random() < 0.5 ? 1 : -1;
+  let flightAltScale = 0.88 + Math.random() * 0.25; // نطاق ارتفاع ≈ 2.6 → 3.8
+  let animDur = chosen.dur;
   if (chosen.id === 'jetpack_panic') {
     if (forcedSub && JETPACK_FLIGHT_PATHS.includes(forcedSub)) {
       flightPath = forcedSub;
@@ -550,11 +653,17 @@ function pickNextIdleAnim(forcedId = null, forcedSub = null) {
       flightPath = fPool[Math.floor(Math.random() * fPool.length)] || JETPACK_FLIGHT_PATHS[0];
     }
     robotIdleState.lastFlightPath = flightPath;
+
+    const stPool = JETPACK_FLIGHT_STYLES.filter((st) => st !== robotIdleState.lastFlightStyle);
+    flightStyle = stPool[Math.floor(Math.random() * stPool.length)] || JETPACK_FLIGHT_STYLES[0];
+    robotIdleState.lastFlightStyle = flightStyle;
+    animDur = flightStyle === 'turbo_zoom' ? 3.9 : (flightStyle === 'smooth_cruise' ? 5.6 : (flightStyle === 'bouncy_hover' ? 5.2 : 5.0));
   }
 
   let buddyEntrance = BUDDY_ENTRANCES[0];
   let buddySkit = BUDDY_SKITS[0];
   let buddySpot = { offX: 0.92, offZ: 0, airHover: false };
+  let buddyAppearance = null;
   if (chosen.id === 'buddy_visit') {
     const ePool = BUDDY_ENTRANCES.filter((x) => x !== robotIdleState.lastBuddyEntrance);
     buddyEntrance = (forcedSub && BUDDY_ENTRANCES.includes(forcedSub)) ? forcedSub : (ePool[Math.floor(Math.random() * ePool.length)] || BUDDY_ENTRANCES[0]);
@@ -563,6 +672,18 @@ function pickNextIdleAnim(forcedId = null, forcedSub = null) {
     const sPool = BUDDY_SKITS.filter((x) => x !== robotIdleState.lastBuddySkit);
     buddySkit = sPool[Math.floor(Math.random() * sPool.length)] || BUDDY_SKITS[0];
     robotIdleState.lastBuddySkit = buddySkit;
+
+    const pPool = BUDDY_PALETTES.filter((p) => p.id !== robotIdleState.lastBuddyPalette);
+    const chosenPal = pPool[Math.floor(Math.random() * pPool.length)] || BUDDY_PALETTES[0];
+    robotIdleState.lastBuddyPalette = chosenPal.id;
+    buddyAppearance = {
+      palette: chosenPal,
+      shape: BUDDY_SHAPES[Math.floor(Math.random() * BUDDY_SHAPES.length)],
+      eyes: BUDDY_EYES[Math.floor(Math.random() * BUDDY_EYES.length)],
+      gear: BUDDY_GEARS[Math.floor(Math.random() * BUDDY_GEARS.length)],
+      scale: Number((0.78 + Math.random() * 0.20).toFixed(2)),
+    };
+    applyBuddyAppearance(buddyAppearance);
 
     const rNow = (typeof robot !== 'undefined' && robot) ? robot.r : 0;
     const cNow = (typeof robot !== 'undefined' && robot) ? robot.c : 0;
@@ -576,11 +697,15 @@ function pickNextIdleAnim(forcedId = null, forcedSub = null) {
   robotIdleState.active = {
     id: chosen.id,
     t: 0,
-    dur: chosen.dur,
+    dur: animDur,
     flightPath,
+    flightStyle,
+    flightDirSign,
+    flightAltScale,
     buddyEntrance,
     buddySkit,
     buddySpot,
+    buddyAppearance,
     rpsIcons: ['✊', '✌️', '✋'][Math.floor(Math.random() * 3)],
     rpsBuddy: ['✊', '✌️', '✋'][Math.floor(Math.random() * 3)],
     soundDone: false,
@@ -770,9 +895,13 @@ function updateBuddyVisitAnim(a, p, dt, baseRobotY, pr) {
     }
   }
 
+  const visScale = (a.buddyAppearance && a.buddyAppearance.scale) ? a.buddyAppearance.scale : 0.9;
+  if (b.propBlades && b.gears && b.gears.propeller && b.gears.propeller.visible) {
+    b.propBlades.rotation.y += dt * 22;
+  }
   b.grp.position.set(bx, by, bz);
   b.inner.rotation.set(0, bYaw, bTiltZ);
-  b.inner.scale.setScalar(bScale);
+  b.inner.scale.setScalar(bScale * visScale);
 
   r3d.robotInner.rotation.y = pYaw;
   r3d.robotInner.rotation.z = pTiltZ;
@@ -832,8 +961,9 @@ function updateRobotIdleAnim(dt, baseRobotY, canPlayIdle) {
     pr.miniJet.visible = true;
     const rows = r3d.rows || 6, cols = r3d.cols || 6;
     const fpId = a.flightPath || JETPACK_FLIGHT_PATHS[0];
-    const sample = sampleJetpackFlightPath(fpId, p, r3d.robotPos.x, r3d.robotPos.z, rows, cols);
-    const ahead = sampleJetpackFlightPath(fpId, Math.min(0.999, p + 0.008), r3d.robotPos.x, r3d.robotPos.z, rows, cols);
+    const fOpts = { dirSign: a.flightDirSign, altScale: a.flightAltScale, style: a.flightStyle };
+    const sample = sampleJetpackFlightPath(fpId, p, r3d.robotPos.x, r3d.robotPos.z, rows, cols, fOpts);
+    const ahead = sampleJetpackFlightPath(fpId, Math.min(0.999, p + 0.008), r3d.robotPos.x, r3d.robotPos.z, rows, cols, fOpts);
     ox = sample.ox;
     oy = sample.oy;
     oz = sample.oz;
@@ -847,7 +977,6 @@ function updateRobotIdleAnim(dt, baseRobotY, canPlayIdle) {
 
     let turnRate = 0;
     if (speedSq > 1e-7) {
-      // محور الأمام للروبوت هو +X لذا atan2(-dz, dx) يطابق اتجاه الحركة 100%
       const tangentYaw = Math.atan2(-dz, dx);
       const delta = normalizeAngleDelta(tangentYaw - a.flightYaw);
       turnRate = delta / Math.max(0.016, dt);
@@ -863,10 +992,12 @@ function updateRobotIdleAnim(dt, baseRobotY, canPlayIdle) {
     }
     const bank = Math.max(-0.38, Math.min(0.38, turnRate * 0.06)) * env;
     r3d.robotInner.rotation.z = (-0.28 * env) + (sample.flipPitch || 0);
-    r3d.robotInner.rotation.x = bank;
+    r3d.robotInner.rotation.x = bank + (sample.barrelRoll || 0);
     r3d._idleYaw = r3d.robotInner.rotation.y;
     r3d._idleBank = bank * 0.35;
-    pr.miniJet.scale.set(1, 0.9 + Math.sin(a.t * 42) * 0.22, 1);
+    // لهب توربو أزرق/برتقالي أسرع في turbo_zoom
+    const flameMul = a.flightStyle === 'turbo_zoom' ? 1.32 : 1.0;
+    pr.miniJet.scale.set(flameMul, (0.9 + Math.sin(a.t * 42) * 0.22) * flameMul, flameMul);
 
     updateJetpackRibbon(dt, true, r3d.robotPos.x + ox, baseRobotY + oy, r3d.robotPos.z + oz);
   } else if (a.id === 'buddy_visit') {
@@ -1403,6 +1534,9 @@ window.ensureBuddyBot = ensureBuddyBot;
 window.cancelRobotIdleAnim = cancelRobotIdleAnim;
 window.forceTriggerIdleAnim = forceTriggerIdleAnim;
 window.JETPACK_FLIGHT_PATHS = JETPACK_FLIGHT_PATHS;
+window.JETPACK_FLIGHT_STYLES = JETPACK_FLIGHT_STYLES;
+window.BUDDY_PALETTES = BUDDY_PALETTES;
 window.BUDDY_ENTRANCES = BUDDY_ENTRANCES;
 window.BUDDY_SKITS = BUDDY_SKITS;
 window.sampleJetpackFlightPath = sampleJetpackFlightPath;
+window.robotIdleState = robotIdleState;
