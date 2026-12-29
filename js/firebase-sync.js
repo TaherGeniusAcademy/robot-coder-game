@@ -113,6 +113,7 @@ function initFirebaseSync() {
         }
         // إغلاق أي نافذة دخول أو حساب مفتوحة تلقائياً عند استعادة الجلسة السحابية
         document.body.classList.remove('auth-gate-active');
+  if (typeof maybeShowDailyChallengeToast === 'function') maybeShowDailyChallengeToast(1200);
         document.body.style.overflow = '';
         const wScr = document.getElementById('welcome-screen');
         if (wScr && !wScr.classList.contains('hidden')) {
@@ -314,6 +315,7 @@ async function pullAndMergeCloudUserData(user) {
       if (typeof WELCOME_SHOWN_SESSION_KEY !== 'undefined') setSessionCookie(WELCOME_SHOWN_SESSION_KEY, '1');
     }
     document.body.classList.remove('auth-gate-active');
+  if (typeof maybeShowDailyChallengeToast === 'function') maybeShowDailyChallengeToast(1200);
     document.body.style.overflow = '';
     const wScr2 = document.getElementById('welcome-screen');
     if (wScr2 && !wScr2.classList.contains('hidden')) {
