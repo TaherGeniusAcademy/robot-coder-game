@@ -192,11 +192,16 @@ function renderCommunityListCards() {
     return;
   }
   const likedMap = safeGetStorage(COMMUNITY_LOCAL_LIKES_KEY, {});
+  const curUid = (typeof fbUser !== 'undefined' && fbUser && fbUser.uid) ? fbUser.uid : '';
   list.innerHTML = communityCache.map((lvl, idx) => {
     const diff = getAutoDifficultyLabel(lvl.plays || 0, lvl.clears || 0);
     const av = typeof buildAvatarImgHtml === 'function' ? buildAvatarImgHtml(lvl.authorAvatar, lvl.authorName, 'w-6 h-6') : '';
     const isLiked = !!likedMap[lvl.id];
+    const isOwner = Boolean(curUid && lvl.authorUid && lvl.authorUid === curUid);
     const tags = (lvl.mechanicsTags || []).join(' ');
+    const delBtn = isOwner
+      ? `<button type="button" onclick="deleteCommunityLevel(${idx})" title="${escapeHtml(t('comm_delete'))}" aria-label="${escapeHtml(t('comm_delete'))}" class="px-2.5 py-1.5 rounded-xl bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 text-[11px] font-black transition">🗑️</button>`
+      : '';
     return `
       <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-3">
         <div class="min-w-0 space-y-1">
@@ -211,12 +216,47 @@ function renderCommunityListCards() {
           </div>
         </div>
         <div class="flex items-center gap-1.5 shrink-0">
+          ${delBtn}
           <button type="button" onclick="likeCommunityLevel(${idx})" class="px-2.5 py-1.5 rounded-xl border text-[11px] font-black transition ${isLiked ? 'bg-rose-500 text-white border-rose-600' : 'bg-white text-rose-600 border-rose-200 hover:bg-rose-50'}">❤️ ${lvl.likes || 0}</button>
           <button type="button" onclick="playCommunityLevel(${idx})" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-black transition">${t('comm_play')}</button>
         </div>
       </div>
     `;
   }).join('');
+}
+
+async function deleteCommunityLevel(idx) {
+  const lvl = communityCache[idx];
+  const curUid = (typeof fbUser !== 'undefined' && fbUser && fbUser.uid) ? fbUser.uid : '';
+  if (!lvl || !curUid || !lvl.authorUid || lvl.authorUid !== curUid) {
+    showToast(t('comm_delete_err'), 2800);
+    if (typeof playSound === 'function') playSound('error');
+    return;
+  }
+  const okConfirm = typeof window !== 'undefined' && typeof window.confirm === 'function'
+    ? window.confirm(t('comm_delete_confirm'))
+    : false;
+  if (!okConfirm) return;
+  if (!(typeof fbDb !== 'undefined' && fbDb && typeof fbEnabled !== 'undefined' && fbEnabled)) {
+    showToast(t('comm_delete_err'), 2800);
+    if (typeof playSound === 'function') playSound('error');
+    return;
+  }
+  try {
+    await fbDb.collection('community_levels').doc(lvl.id).delete();
+    communityCache.splice(idx, 1);
+    const likedMap = safeGetStorage(COMMUNITY_LOCAL_LIKES_KEY, {});
+    if (likedMap && likedMap[lvl.id]) {
+      delete likedMap[lvl.id];
+      safeSetStorage(COMMUNITY_LOCAL_LIKES_KEY, likedMap);
+    }
+    renderCommunityListCards();
+    showToast(t('comm_delete_ok'), 2600);
+    if (typeof playSound === 'function') playSound('click');
+  } catch (err) {
+    showToast(t('comm_delete_err'), 3000);
+    if (typeof playSound === 'function') playSound('error');
+  }
 }
 
 async function likeCommunityLevel(idx) {
