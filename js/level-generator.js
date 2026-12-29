@@ -941,6 +941,10 @@
       else if ('activeContainerId' in globalScope) globalScope.activeContainerId = null;
       if (typeof activeBranch !== 'undefined') activeBranch = 'children';
       else if ('activeBranch' in globalScope) globalScope.activeBranch = 'children';
+      if (typeof usedSolutionViewer !== 'undefined') usedSolutionViewer = false;
+      else globalScope.usedSolutionViewer = false;
+      const curAct = typeof activeLevelData !== 'undefined' ? activeLevelData : globalScope.activeLevelData;
+      if (curAct && curAct.solutionAssisted) curAct.solutionAssisted = false;
       if (typeof globalScope.resetWorkspaceHistory === 'function') globalScope.resetWorkspaceHistory();
       if (typeof document !== 'undefined') {
         const pyEd1 = document.getElementById('python-code-editor');
@@ -1009,6 +1013,11 @@
         }
       }
       clearCodingWorkspaceForNewLevel();
+      // قاعدة اللعب النظيف: استخدام عارض الحلول للتعلّم والمشاهدة فقط (بدون نجوم أو عملات أو إنجازات)
+      if (typeof usedSolutionViewer !== 'undefined') usedSolutionViewer = true;
+      else globalScope.usedSolutionViewer = true;
+      const curActAfter = typeof activeLevelData !== 'undefined' ? activeLevelData : globalScope.activeLevelData;
+      if (curActAfter) curActAfter.solutionAssisted = true;
       const freshMain = assignFreshBlockIds(solution.mainBlocks);
       const freshF1 = assignFreshBlockIds(solution.f1Blocks || []);
       if (typeof mainBlocks !== 'undefined' && Array.isArray(mainBlocks)) mainBlocks.push(...freshMain);
