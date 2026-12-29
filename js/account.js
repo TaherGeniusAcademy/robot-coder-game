@@ -1146,14 +1146,18 @@ function continueAsGuest() {
   showToast('يمكنك إنشاء حساب لاحقاً من زر «دخول اللاعب» في الأعلى.', 2400);
 }
 
+function exitGuestMode() {
+  return handleLogoutClick();
+}
+
 async function handleLogoutClick() {
   const wasCloud = typeof isCloudSignedIn === 'function' && isCloudSignedIn();
   const wasLocal = !!activeUsername;
+  const wasGuest = !!isTempGuestSession;
 
-  if (!wasCloud && !wasLocal) {
-    closeAccountModal();
-    return;
-  }
+  // إيقاف أي برنامج قيد التشغيل وإلغاء حركات الخمول فوراً
+  if (typeof stopExecution === 'function') stopExecution();
+  if (typeof cancelRobotIdleAnim === 'function') cancelRobotIdleAnim();
 
   if (wasLocal) {
     flushAutoSave();
@@ -1166,7 +1170,13 @@ async function handleLogoutClick() {
   isTempGuestSession = false;
   activeUsername = '';
   safeSetStorage(ACTIVE_USER_STORAGE_KEY, '');
-  loadGuestDataIntoGlobals();
+  if (wasGuest) {
+    studentName = '';
+    playerAvatar = '';
+    applyPlayerDataToGlobals(createEmptyPlayerData());
+  } else {
+    loadGuestDataIntoGlobals();
+  }
   isLoadingAccountOrLevel = false;
   updateGuestWarningBanner();
 
@@ -1188,12 +1198,9 @@ async function handleLogoutClick() {
   closeAccountModal();
   if (typeof openWelcomeScreen === 'function') {
     openWelcomeScreen();
-    if (typeof showWelcomeStatus === 'function') {
+    if (typeof showWelcomeStatus === 'function' && (wasCloud || wasLocal || wasGuest)) {
       showWelcomeStatus(t('acc_logged_out_msg'), 'ok');
     }
-  } else {
-    openAccountModal(Object.keys(loadAccountsMap()).length > 0 ? 'login' : 'register');
-    showAccountStatus(t('acc_logged_out_msg'), 'ok');
   }
   playSound('click');
 }
