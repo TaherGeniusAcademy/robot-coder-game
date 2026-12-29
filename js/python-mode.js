@@ -163,7 +163,7 @@ function parsePythonToBlocksSafe(srcText) {
     if (trimmed === 'else:') {
       const lastBlk = curFrame.list[curFrame.list.length - 1];
       if (!lastBlk || (lastBlk.type !== 'if_cond' && lastBlk.type !== 'if_else')) {
-        return { ok: false, error: `Line ${lineNo}: 'else:' without matching 'if'` };
+        return { ok: false, error: `${t('py_err_line')} ${lineNo}: ${t('py_err_else')}` };
       }
       lastBlk.type = 'if_else';
       if (!Array.isArray(lastBlk.elseChildren)) lastBlk.elseChildren = [];
@@ -176,13 +176,13 @@ function parsePythonToBlocksSafe(srcText) {
     if (callM) {
       const bType = PY_CALL_TO_BLOCK[callM[1]];
       if (!bType) {
-        return { ok: false, error: `Line ${lineNo}: Unknown command '${callM[1]}()'` };
+        return { ok: false, error: `${t('py_err_line')} ${lineNo}: ${t('py_err_unknown')} '${callM[1]}()'` };
       }
       curFrame.list.push(makeBlk(bType));
       continue;
     }
 
-    return { ok: false, error: `Line ${lineNo}: Syntax error → "${trimmed}"` };
+    return { ok: false, error: `${t('py_err_line')} ${lineNo}: ${t('py_err_syntax')} → "${trimmed}"` };
   }
 
   return { ok: true, main: mainOut, f1: f1Out, f2: f2Out };
@@ -233,7 +233,7 @@ function ensurePythonModePanel() {
     <div class="flex flex-wrap gap-1" dir="ltr">
       ${['robot.move_forward()','robot.turn_left()','robot.turn_right()','robot.jump_forward()','robot.wait()','for _ in range(3):','if robot.pit_ahead():','    '].map((s) => `<button type="button" onclick="insertPythonSnippet('${s.replace(/'/g, "\\'")}')" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-300 font-mono text-[10px] font-bold transition">${s === '    ' ? '⇥ Tab' : s}</button>`).join('')}
     </div>
-    <button type="button" onclick="applyEditablePythonToBlocks()" class="w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black transition">✅ Sync Python → Blocks</button>
+    <button type="button" onclick="applyEditablePythonToBlocks()" class="w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black transition" data-i18n="py_sync_btn">${t('py_sync_btn')}</button>
   `;
   wsList.parentNode.insertBefore(box, wsList.nextSibling);
 }
@@ -265,6 +265,6 @@ function applyEditablePythonToBlocks() {
   if (res.f2.length > 0) f2Blocks = res.f2;
   if (typeof renderLivePython === 'function') renderLivePython();
   if (typeof scheduleAutoSave === 'function') scheduleAutoSave();
-  showToast('🐍 Python synced!', 1600);
+  showToast(t('py_synced_toast'), 1600);
   return true;
 }
