@@ -456,6 +456,10 @@ function clearCurrentTabBlocks() {
   if (activeTab === 'main') mainBlocks = [];
   else if (activeTab === 'f1') f1Blocks = [];
   else f2Blocks = [];
+  if (mainBlocks.length === 0 && f1Blocks.length === 0 && f2Blocks.length === 0) {
+    if (typeof usedSolutionViewer !== 'undefined') usedSolutionViewer = false;
+    if (typeof activeLevelData !== 'undefined' && activeLevelData && activeLevelData.solutionAssisted) activeLevelData.solutionAssisted = false;
+  }
   activeContainerId = null;
   activeBranch = 'children';
   playSound('click');
