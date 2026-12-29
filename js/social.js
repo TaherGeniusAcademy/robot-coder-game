@@ -713,22 +713,31 @@ async function shareProgressToFacebook() {
   } catch (_) {}
 }
 
-// --- شاشة الترحيب وتسجيل الدخول الأولية ---
+// --- شاشة الترحيب وتسجيل الدخول الأولية (بوابة مستقلة تماماً عن واجهة اللعب) ---
 function openWelcomeScreen() {
+  if (typeof stopExecution === 'function') stopExecution();
+  if (typeof cancelRobotIdleAnim === 'function') cancelRobotIdleAnim();
+  if (typeof menuDrawerOpen !== 'undefined' && menuDrawerOpen && typeof toggleGameMenu === 'function') toggleGameMenu(false);
+  if (typeof execFullscreenOpen !== 'undefined' && execFullscreenOpen && typeof closeExecFullscreen === 'function') closeExecFullscreen();
+  if (typeof closeFloatingMiniBoard === 'function') closeFloatingMiniBoard();
+
+  document.body.classList.add('auth-gate-active');
+  document.body.style.overflow = 'hidden';
+
   renderWelcomeAccountsList();
   renderVisitedCountriesPanels();
   const isSigned = (typeof isCloudSignedIn === 'function' && isCloudSignedIn()) || !!(activeUsername && getActiveAccount());
   switchWelcomeAuthTab(isSigned ? 'active' : (Object.keys(loadAccountsMap()).length > 0 ? 'login' : 'register'));
   const screen = document.getElementById('welcome-screen');
   if (screen) screen.classList.remove('hidden');
-  document.body.style.overflow = 'hidden';
   if (typeof refreshLucideIcons === 'function') refreshLucideIcons();
 }
 
 function closeWelcomeScreen() {
+  document.body.classList.remove('auth-gate-active');
+  document.body.style.overflow = '';
   const screen = document.getElementById('welcome-screen');
   if (screen) screen.classList.add('hidden');
-  document.body.style.overflow = '';
   try {
     if (typeof setSessionCookie === 'function') {
       setSessionCookie(WELCOME_SHOWN_SESSION_KEY, '1');
@@ -739,6 +748,13 @@ function closeWelcomeScreen() {
       window.sessionStorage.setItem(WELCOME_SHOWN_SESSION_KEY, '1');
     }
   } catch (e) {}
+  requestAnimationFrame(() => {
+    const grid = currentMode === 'editor' ? editorGrid : gridState;
+    if (grid && grid.length > 0 && typeof positionRobotSprite === 'function') {
+      positionRobotSprite(grid.length, grid[0].length);
+    }
+    if (typeof resize3DRenderer === 'function') resize3DRenderer();
+  });
   playSound('click');
 }
 
