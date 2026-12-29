@@ -1,4 +1,4 @@
-const CACHE_NAME = 'robot-coder-v57';
+const CACHE_NAME = 'robot-coder-v58';
 const APP_ASSETS = [
   './',
   './index.html',
@@ -53,22 +53,23 @@ self.addEventListener('message', (event) => {
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-    )
+    caches.keys()
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim())
   );
-  self.clients.claim();
 });
 
-// استراتيجية Network-First لملفات التطبيق لضمان وصول التحديثات فوراً بدون تعلّق في الكاش القديم
+// استراتيجية Network-First صارمة (no-store للتنقل و index.html) لضمان تحميل أحدث نسخة فوراً
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
   const isSameOrigin = url.origin === self.location.origin;
 
   if (isSameOrigin) {
+    const isNav = event.request.mode === 'navigate' || url.pathname.endsWith('/') || url.pathname.endsWith('/index.html');
+    const fetchOpts = isNav ? { cache: 'no-store' } : { cache: 'no-cache' };
     event.respondWith(
-      fetch(event.request, { cache: 'no-cache' })
+      fetch(event.request, fetchOpts)
         .then((res) => {
           if (res && res.status === 200) {
             const copy = res.clone();
@@ -76,7 +77,7 @@ self.addEventListener('fetch', (event) => {
           }
           return res;
         })
-        .catch(() => caches.match(event.request))
+        .catch(() => caches.match(event.request).then((m) => m || (isNav ? caches.match('./index.html') : undefined)))
     );
     return;
   }
