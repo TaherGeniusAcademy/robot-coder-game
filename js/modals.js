@@ -2,18 +2,26 @@
  * الفوز، الأوسمة، الخريطة، عارض Python الحي، ونظام .TBOT / تقارير المعلم
  *****************************************************************/
 function handleWin() {
+  const isAssisted = Boolean(
+    (typeof usedSolutionViewer !== 'undefined' && usedSolutionViewer) ||
+    (activeLevelData && activeLevelData.solutionAssisted)
+  );
   playSound('win');
   launchConfetti();
   if (typeof trigger3DEffect === 'function') trigger3DEffect('win', robot.r, robot.c);
-  if (typeof saveBestGhostRun === 'function') saveBestGhostRun();
   if (typeof startVictoryOrbit3D === 'function') startVictoryOrbit3D();
-  if (typeof reportClassroomProgress === 'function') reportClassroomProgress();
-  if (activeLevelData && activeLevelData.isDailyChallenge && typeof recordDailyChallengeWin === 'function') {
-    const usedB = countBlocksRecursive(mainBlocks) + countBlocksRecursive(f1Blocks) + countBlocksRecursive(f2Blocks);
-    recordDailyChallengeWin(activeLevelData.dailyDate, 3, usedB, stepCount || 0);
-  }
-  if (activeLevelData && activeLevelData.communityDocId && typeof fbDb !== 'undefined' && fbDb) {
-    fbDb.collection('community_levels').doc(activeLevelData.communityDocId).update({ clears: firebase.firestore.FieldValue.increment(1) }).catch(() => {});
+
+  // قاعدة اللعب النظيف: لا تُسجَّل نتائج أو شبح أو تحدّي يومي أو مجتمع أو قسم دراسي عند استخدام الحل المعروض
+  if (!isAssisted) {
+    if (typeof saveBestGhostRun === 'function') saveBestGhostRun();
+    if (typeof reportClassroomProgress === 'function') reportClassroomProgress();
+    if (activeLevelData && activeLevelData.isDailyChallenge && typeof recordDailyChallengeWin === 'function') {
+      const usedB = countBlocksRecursive(mainBlocks) + countBlocksRecursive(f1Blocks) + countBlocksRecursive(f2Blocks);
+      recordDailyChallengeWin(activeLevelData.dailyDate, 3, usedB, stepCount || 0);
+    }
+    if (activeLevelData && activeLevelData.communityDocId && typeof fbDb !== 'undefined' && fbDb) {
+      fbDb.collection('community_levels').doc(activeLevelData.communityDocId).update({ clears: firebase.firestore.FieldValue.increment(1) }).catch(() => {});
+    }
   }
 
   const used = getTotalProgramBlocks();
@@ -40,7 +48,7 @@ function handleWin() {
   let newTrackUnlocked = false;
   let skillReport = null;
 
-  if (!isCustomLevelActive) {
+  if (!isCustomLevelActive && !isAssisted) {
     if (typeof ensureCosmeticsInitialized === 'function') ensureCosmeticsInitialized();
     const lid = activeLevelData.id;
     let stateChanged = false;
@@ -161,9 +169,11 @@ function handleWin() {
   document.getElementById('win-subtitle').textContent = subtitle;
 
   document.getElementById('win-stars-display').innerHTML =
-    (earnedCoinsNow > 0 ? `<div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-100 border border-amber-300 text-amber-800 text-sm font-black mb-1">+${earnedCoinsNow} 🪙${newTrackUnlocked ? ` • ${t('learn_track_done_short')}` : ''}</div><br/>` : '') +
-    '⭐'.repeat(stars) + '<span class="opacity-25">⭐</span>'.repeat(3 - stars) +
-    (achievedFast ? ' <span class="inline-block text-2xl sm:text-3xl" title="Optimal Efficiency">⚡</span>' : '');
+    (!isAssisted && earnedCoinsNow > 0 ? `<div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-100 border border-amber-300 text-amber-800 text-sm font-black mb-1">+${earnedCoinsNow} 🪙${newTrackUnlocked ? ` • ${t('learn_track_done_short')}` : ''}</div><br/>` : '') +
+    (isAssisted
+      ? `<div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky-100 border border-sky-300 text-sky-900 text-xs font-extrabold mb-1">${t('win_assisted_notice')}</div>`
+      : '⭐'.repeat(stars) + '<span class="opacity-25">⭐</span>'.repeat(3 - stars) +
+        (achievedFast ? ' <span class="inline-block text-2xl sm:text-3xl" title="Optimal Efficiency">⚡</span>' : ''));
 
   const whoStr = activeUsername ? ` (${escapeHtml(studentName || activeUsername)})` : '';
   const blkStarsHtml = '⭐'.repeat(starsBlocks) + '<span class="opacity-25">⭐</span>'.repeat(3 - starsBlocks);
@@ -171,19 +181,20 @@ function handleWin() {
   document.getElementById('win-stats').innerHTML = `
     <div class="p-2 rounded-xl bg-white border ${achievedPar ? 'border-emerald-300 bg-emerald-50/40' : 'border-slate-200/80'}">
       <div class="text-[10px] text-slate-500 font-extrabold">${t('win_stat_blocks')}</div>
-      <div class="text-sm leading-tight mt-0.5">${blkStarsHtml}</div>
+      <div class="text-sm leading-tight mt-0.5">${isAssisted ? '—' : blkStarsHtml}</div>
       <div class="text-xs font-black text-indigo-700 mt-0.5">${used} <span class="text-[10px] text-emerald-600">${t('win_stat_opt_blocks', { par })}</span></div>
     </div>
     <div class="p-2 rounded-xl bg-white border ${achievedFast ? 'border-amber-300 bg-amber-50/60' : 'border-slate-200/80'}">
       <div class="text-[10px] text-slate-500 font-extrabold">${t('win_stat_ops')}</div>
-      <div class="text-sm leading-tight mt-0.5">${opsStarsHtml}</div>
-      <div class="text-xs font-black ${achievedFast ? 'text-amber-600' : 'text-slate-700'} mt-0.5">${opsCount} ${optOps != null ? `<span class="text-[10px] text-emerald-600">${t('win_stat_opt_ops', { opt: optOps })}</span>` : ''} ${achievedFast ? '⚡' : ''}</div>
+      <div class="text-sm leading-tight mt-0.5">${isAssisted ? '—' : opsStarsHtml}</div>
+      <div class="text-xs font-black ${achievedFast ? 'text-amber-600' : 'text-slate-700'} mt-0.5">${opsCount} ${optOps != null ? `<span class="text-[10px] text-emerald-600">${t('win_stat_opt_ops', { opt: optOps })}</span>` : ''} ${!isAssisted && achievedFast ? '⚡' : ''}</div>
     </div>
     <div class="col-span-2 text-[11px] text-slate-600 pt-1 border-t border-slate-200/70">
       ${t('win_stat_detail', { steps: stepCount, checks: checkCount, ops: opsCount })}
     </div>
-    ${skillReport ? `<div class="col-span-2 p-2 rounded-xl bg-indigo-50/80 border border-indigo-200 text-[11px] font-bold text-indigo-900">🎓 ${escapeHtml(skillReport.advice)} (${skillReport.masteredCount}/${skillReport.totalSkills})</div>` : ''}
-    ${!isCustomLevelActive ? `<div class="col-span-2 text-[11px] text-emerald-700 font-extrabold">${t('win_autosaved', { who: whoStr })}</div>` : ''}
+    ${isAssisted ? `<div class="col-span-2 p-2.5 rounded-xl bg-sky-50 border border-sky-300 text-[11px] font-extrabold text-sky-900 leading-relaxed">${t('win_assisted_notice')}</div>` : ''}
+    ${!isAssisted && skillReport ? `<div class="col-span-2 p-2 rounded-xl bg-indigo-50/80 border border-indigo-200 text-[11px] font-bold text-indigo-900">🎓 ${escapeHtml(skillReport.advice)} (${skillReport.masteredCount}/${skillReport.totalSkills})</div>` : ''}
+    ${!isCustomLevelActive && !isAssisted ? `<div class="col-span-2 text-[11px] text-emerald-700 font-extrabold">${t('win_autosaved', { who: whoStr })}</div>` : ''}
   `;
 
   const nextBtn = document.getElementById('btn-next-level');
