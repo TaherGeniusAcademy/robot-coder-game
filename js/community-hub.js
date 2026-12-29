@@ -223,7 +223,8 @@ function playCommunityLevel(idx) {
     optOps: lvl.optOps || 10,
   };
   setMode('play');
-  mainBlocks = []; f1Blocks = []; f2Blocks = [];
+  if (typeof clearCodingWorkspaceForNewLevel === 'function') clearCodingWorkspaceForNewLevel();
+  else { mainBlocks = []; f1Blocks = []; f2Blocks = []; renderWorkspace(); }
   resetBoardState();
   renderGrid();
   renderWorkspace();
