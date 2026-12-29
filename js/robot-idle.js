@@ -7,7 +7,7 @@
 const ROBOT_IDLE_LIST = [
   { id: 'cool_sunglasses', dur: 3.1 },
   { id: 'sleepy_zzz',      dur: 3.6 },
-  { id: 'jetpack_panic',   dur: 4.0 },
+  { id: 'jetpack_panic',   dur: 4.6 },
   { id: 'funny_fart',      dur: 2.4 },
   { id: 'angry_glare',     dur: 3.0 },
   { id: 'happy_spin',      dur: 2.1 },
@@ -242,10 +242,77 @@ function cancelRobotIdleAnim() {
   }
 }
 
+const JETPACK_FLIGHT_PATHS = ['figure_eight', 'spiral_climb_dive', 'board_patrol', 'zigzag_slalom', 'high_orbit_flip'];
+
+function sampleJetpackFlightPath(pathId, p, originX, originZ, rows, cols) {
+  const halfW = Math.max(1.4, (Number(cols) || 6) * 0.42);
+  const halfD = Math.max(1.4, (Number(rows) || 6) * 0.42);
+  const env = Math.sin(Math.min(1, Math.max(0, p)) * Math.PI); // 0 في البداية والنهاية
+  let ox = 0, oy = env * 1.65, oz = 0, flipPitch = 0;
+
+  if (pathId === 'figure_eight') {
+    // مسار اللانهاية ∞ عبر منحنيات ليساجو
+    const t = p * Math.PI * 2;
+    const ax = Math.min(2.1, halfW * 0.85);
+    const az = Math.min(1.35, halfD * 0.65);
+    ox = Math.sin(t) * ax * env;
+    oz = Math.sin(t * 2) * az * env;
+    oy = env * 1.6 + Math.sin(t * 2) * 0.18 * env;
+  } else if (pathId === 'spiral_climb_dive') {
+    // صعود لولبي، توقف خفيف في القمة، ثم هبوط لولبي ناعم
+    const t = p * Math.PI * 4;
+    const rad = Math.sin(p * Math.PI) * Math.min(1.55, Math.min(halfW, halfD) * 0.72);
+    ox = Math.cos(t) * rad;
+    oz = Math.sin(t) * rad;
+    oy = p < 0.42 ? (p / 0.42) * 2.55 : (p < 0.58 ? 2.55 + Math.sin((p - 0.42) * Math.PI * 6) * 0.08 : ((1 - p) / 0.42) * 2.55);
+  } else if (pathId === 'board_patrol') {
+    // دورية حول محيط الساحة مع العودة لنقطة الانطلاق
+    const cx = -originX;
+    const cz = -originZ;
+    const rx = Math.max(1.1, halfW * 0.78);
+    const rz = Math.max(1.1, halfD * 0.78);
+    const ang = p * Math.PI * 2;
+    const cosA = Math.cos(ang), sinA = Math.sin(ang);
+    // شكل مستطيل دائري ناعم (superellipse)
+    const superX = Math.sign(cosA) * Math.pow(Math.abs(cosA), 0.65) * rx;
+    const superZ = Math.sign(sinA) * Math.pow(Math.abs(sinA), 0.65) * rz;
+    const blend = Math.sin(p * Math.PI);
+    ox = (cx + superX) * blend;
+    oz = (cz + superZ) * blend;
+    oy = env * 1.75;
+  } else if (pathId === 'zigzag_slalom') {
+    // تعرّج انسيابي S-curve ذهاباً وإياباً عبر عرض الساحة
+    const sweep = Math.sin(p * Math.PI * 2);
+    const zigzag = Math.sin(p * Math.PI * 6);
+    ox = sweep * Math.min(2.2, halfW * 0.85) * env;
+    oz = zigzag * Math.min(1.05, halfD * 0.52) * env;
+    oy = env * 1.55 + Math.abs(zigzag) * 0.22 * env;
+  } else {
+    // high_orbit_flip: تحليق عالٍ مع شقلبة أمامية مرحة وهبوط ناعم
+    const t = p * Math.PI * 2;
+    const rad = env * Math.min(1.3, Math.min(halfW, halfD) * 0.58);
+    ox = Math.sin(t) * rad;
+    oz = (1 - Math.cos(t)) * rad * 0.55;
+    oy = env * 2.15;
+    if (p > 0.3 && p < 0.7) {
+      const fp = (p - 0.3) / 0.4;
+      flipPitch = -fp * Math.PI * 2;
+      oy += Math.sin(fp * Math.PI) * 0.55;
+    }
+  }
+  return { ox, oy, oz, flipPitch };
+}
+
 function pickNextIdleAnim() {
   const pool = ROBOT_IDLE_LIST.filter((x) => x.id !== robotIdleState.lastId);
   const chosen = pool[Math.floor(Math.random() * pool.length)] || ROBOT_IDLE_LIST[0];
   robotIdleState.lastId = chosen.id;
+  let flightPath = JETPACK_FLIGHT_PATHS[0];
+  if (chosen.id === 'jetpack_panic') {
+    const fPool = JETPACK_FLIGHT_PATHS.filter((fp) => fp !== robotIdleState.lastFlightPath);
+    flightPath = fPool[Math.floor(Math.random() * fPool.length)] || JETPACK_FLIGHT_PATHS[0];
+    robotIdleState.lastFlightPath = flightPath;
+  }
   const eyeLColor = (r3d.robotEyeL && r3d.robotEyeL.material) ? r3d.robotEyeL.material.color.getHex() : null;
   const eyeLEmis = (r3d.robotEyeL && r3d.robotEyeL.material && r3d.robotEyeL.material.emissive) ? r3d.robotEyeL.material.emissive.getHex() : 0;
   const eyeRColor = (r3d.robotEyeR && r3d.robotEyeR.material) ? r3d.robotEyeR.material.color.getHex() : null;
@@ -254,7 +321,7 @@ function pickNextIdleAnim() {
     id: chosen.id,
     t: 0,
     dur: chosen.dur,
-    variant: Math.floor(Math.random() * 3), // لتنويع مسار الطيران في jetpack_panic
+    flightPath,
     soundDone: false,
     eyeLColor, eyeLEmis, eyeRColor, eyeREmis,
   };
@@ -319,32 +386,28 @@ function updateRobotIdleAnim(dt, baseRobotY, canPlayIdle) {
     pr.spZzz.material.opacity = Math.sin(zp * Math.PI);
   } else if (a.id === 'jetpack_panic') {
     pr.miniJet.visible = true;
-    const env = Math.sin(p * Math.PI); // يصعد من 0 إلى 1 ويعود بدقة إلى 0 على مربعه!
-    oy = env * 1.65;
-    const ang = p * Math.PI * 2 * (a.variant === 1 ? 2 : 1);
-    const rad = env * (a.variant === 2 ? 0.65 : 1.05);
-    ox = Math.cos(ang) * rad - (env * 0.15 * Math.cos(0));
-    oz = Math.sin(ang) * rad;
+    const rows = r3d.rows || 6, cols = r3d.cols || 6;
+    const fpId = a.flightPath || JETPACK_FLIGHT_PATHS[0];
+    const sample = sampleJetpackFlightPath(fpId, p, r3d.robotPos.x, r3d.robotPos.z, rows, cols);
+    const ahead = sampleJetpackFlightPath(fpId, Math.min(0.999, p + 0.008), r3d.robotPos.x, r3d.robotPos.z, rows, cols);
+    ox = sample.ox;
+    oy = sample.oy;
+    oz = sample.oz;
+    const env = Math.sin(p * Math.PI);
 
-    // حساب متجه السرعة الأمامي (Tangent) حتى يواجه الروبوت اتجاه الطيران دائماً ولا يطير للخلف أبداً!
-    if (a.prevOx === undefined) {
-      a.prevOx = ox;
-      a.prevOz = oz;
-      a.flightYaw = r3d.robotRotY;
-    }
-    const dx = ox - a.prevOx;
-    const dz = oz - a.prevOz;
+    // متجه السرعة الأمامي الدقيق من العينة الحالية واللاحقة (لا يطير للخلف أبداً!)
+    const dx = ahead.ox - sample.ox;
+    const dz = ahead.oz - sample.oz;
     const speedSq = dx * dx + dz * dz;
-    a.prevOx = ox;
-    a.prevOz = oz;
+    if (a.flightYaw === undefined) a.flightYaw = r3d.robotRotY;
 
     let turnRate = 0;
-    if (speedSq > 1e-6) {
-      // محور الأمام للروبوت هو +X لذا atan2(-dz, dx) يطابق اتجاه الحركة بدقة 100%
+    if (speedSq > 1e-7) {
+      // محور الأمام للروبوت هو +X لذا atan2(-dz, dx) يطابق اتجاه الحركة 100%
       const tangentYaw = Math.atan2(-dz, dx);
       const delta = normalizeAngleDelta(tangentYaw - a.flightYaw);
       turnRate = delta / Math.max(0.016, dt);
-      a.flightYaw += delta * Math.min(1, dt * 12);
+      a.flightYaw += delta * Math.min(1, dt * 16);
     }
 
     // مزج سلس للعودة إلى اتجاه robot.dir المنطقي عند الهبوط في آخر 14%
@@ -355,9 +418,9 @@ function updateRobotIdleAnim(dt, baseRobotY, canPlayIdle) {
     } else {
       r3d.robotInner.rotation.y = a.flightYaw;
     }
-    // ميلان أمامي خفيف + التفاف جانبي (Banking roll) أثناء الدوران
-    r3d.robotInner.rotation.z = -0.26 * env;
-    r3d.robotInner.rotation.x = Math.max(-0.34, Math.min(0.34, turnRate * 0.055)) * env;
+    // ميلان أمامي + التفاف جانبي (banking roll) + شقلبة أمامية في high_orbit_flip
+    r3d.robotInner.rotation.z = (-0.26 * env) + (sample.flipPitch || 0);
+    r3d.robotInner.rotation.x = Math.max(-0.36, Math.min(0.36, turnRate * 0.06)) * env;
     pr.miniJet.scale.set(1, 0.92 + Math.sin(a.t * 36) * 0.18, 1);
   } else if (a.id === 'funny_fart') {
     if (!a.soundDone && p > 0.2) { a.soundDone = true; playIdleFunnySound('fart'); }
@@ -543,51 +606,64 @@ function ensureRobotFxPool() {
   const THREE = window.THREE;
   const grp = new THREE.Group();
   grp.name = 'robot-fx-pool';
+  grp.renderOrder = 25;
 
-  // 18 مكعب شظايا محجوز مسبقاً
-  const debrisGeo = new THREE.BoxGeometry(0.11, 0.11, 0.11);
+  // 24 مكعب شظايا وشرارات عالية التباين محجوزة مسبقاً
+  const debrisGeo = new THREE.BoxGeometry(0.15, 0.15, 0.15);
   const debris = [];
-  for (let i = 0; i < 18; i++) {
-    const mat = new THREE.MeshStandardMaterial({ color: 0x4f46e5, roughness: 0.35, metalness: 0.4, transparent: true, opacity: 1 });
+  for (let i = 0; i < 24; i++) {
+    const mat = new THREE.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 1 });
     const mesh = new THREE.Mesh(debrisGeo, mat);
     mesh.visible = false;
+    mesh.renderOrder = 26;
     grp.add(mesh);
     debris.push({ mesh, vx: 0, vy: 0, vz: 0, rx: 0, ry: 0, sx: 0, sy: 0, sz: 0 });
   }
 
+  // وميض انفجار برتقالي/أصفر مركزي خاطف
+  const flashGeo = new THREE.SphereGeometry(0.38, 14, 14);
+  const flashMat = new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0 });
+  const flash = new THREE.Mesh(flashGeo, flashMat);
+  flash.visible = false;
+  flash.renderOrder = 27;
+  grp.add(flash);
+
   // 8 سحب دخان/غبار ناعمة
-  const smokeGeo = new THREE.SphereGeometry(0.14, 10, 10);
+  const smokeGeo = new THREE.SphereGeometry(0.18, 10, 10);
   const smokes = [];
   for (let i = 0; i < 8; i++) {
-    const mat = new THREE.MeshBasicMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.85 });
+    const mat = new THREE.MeshBasicMaterial({ color: 0xf8fafc, transparent: true, opacity: 0.9 });
     const mesh = new THREE.Mesh(smokeGeo, mat);
     mesh.visible = false;
+    mesh.renderOrder = 25;
     grp.add(mesh);
     smokes.push({ mesh, vx: 0, vy: 0, vz: 0 });
   }
 
   // حلقة صدمة/وميض/غبار أرضي
-  const ringGeo = new THREE.TorusGeometry(0.32, 0.045, 8, 28);
+  const ringGeo = new THREE.TorusGeometry(0.36, 0.055, 8, 28);
   ringGeo.rotateX(Math.PI / 2);
   const ringMat = new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0 });
   const ring = new THREE.Mesh(ringGeo, ringMat);
   ring.visible = false;
+  ring.renderOrder = 26;
   grp.add(ring);
 
   // 12 جزيئة دوامة هواء (wind_assemble)
-  const swirlGeo = new THREE.OctahedronGeometry(0.065, 0);
+  const swirlGeo = new THREE.OctahedronGeometry(0.085, 0);
   const swirls = [];
   for (let i = 0; i < 12; i++) {
-    const mat = new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? 0x38bdf8 : 0xfef08a, transparent: true, opacity: 0.9 });
+    const mat = new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? 0x38bdf8 : 0xfef08a, transparent: true, opacity: 0.95 });
     const mesh = new THREE.Mesh(swirlGeo, mat);
     mesh.visible = false;
+    mesh.renderOrder = 26;
     grp.add(mesh);
     swirls.push({ mesh, baseAng: (i / 12) * Math.PI * 2, hOff: (i % 4) * 0.22 });
   }
 
   r3d.rootGroup.add(grp);
   robotFxState.poolRoot = r3d.rootGroup;
-  robotFxState.pool = { grp, debris, smokes, ring, swirls };
+  robotFxState.pool = { grp, debris, flash, smokes, ring, swirls };
   return robotFxState.pool;
 }
 
@@ -597,6 +673,7 @@ function hideRobotFxPool() {
   pl.debris.forEach((d) => { d.mesh.visible = false; });
   pl.smokes.forEach((s) => { s.mesh.visible = false; });
   pl.swirls.forEach((w) => { w.mesh.visible = false; });
+  if (pl.flash) pl.flash.visible = false;
   pl.ring.visible = false;
 }
 
@@ -605,6 +682,7 @@ function cancelRobotExplosionRespawn() {
   robotFxState.pendingAutoRespawn = false;
   robotFxState.t = 0;
   hideRobotFxPool();
+  if (typeof r3d !== 'undefined' && r3d.robotGroup) r3d.robotGroup.visible = true;
   if (typeof r3d !== 'undefined' && r3d.robotInner) {
     r3d.robotInner.visible = true;
     r3d.robotInner.scale.set(1, 1, 1);
@@ -622,42 +700,51 @@ function triggerRobotExplosion() {
 
   robotFxState.mode = 'explode';
   robotFxState.t = 0;
-  robotFxState.dur = 0.46;
+  robotFxState.dur = 0.56;
   robotFxState.originX = r3d.robotPos.x;
   robotFxState.originY = r3d.robotY;
   robotFxState.originZ = r3d.robotPos.z;
   robotFxState.pendingAutoRespawn = true;
 
-  const pal = getRobotExplosionPalette();
+  const basePal = getRobotExplosionPalette();
+  const pal = [...basePal, 0xf97316, 0xfacc15, 0xfef08a];
   pl.debris.forEach((d, i) => {
-    const ang = (i / pl.debris.length) * Math.PI * 2 + (Math.random() - 0.5) * 0.4;
-    const spd = 1.6 + Math.random() * 2.2;
+    const ang = (i / pl.debris.length) * Math.PI * 2 + (Math.random() - 0.5) * 0.45;
+    const spd = 1.9 + Math.random() * 2.5;
     d.vx = Math.cos(ang) * spd;
     d.vz = Math.sin(ang) * spd;
-    d.vy = 2.6 + Math.random() * 2.4;
-    d.rx = (Math.random() - 0.5) * 18;
-    d.ry = (Math.random() - 0.5) * 18;
+    d.vy = 2.9 + Math.random() * 2.6;
+    d.rx = (Math.random() - 0.5) * 20;
+    d.ry = (Math.random() - 0.5) * 20;
     d.mesh.material.color.setHex(pal[i % pal.length]);
     d.mesh.material.opacity = 1;
-    d.mesh.position.set(robotFxState.originX, robotFxState.originY + 0.35, robotFxState.originZ);
-    d.mesh.scale.setScalar(0.85 + Math.random() * 0.5);
+    d.mesh.position.set(robotFxState.originX, robotFxState.originY + 0.36, robotFxState.originZ);
+    d.mesh.scale.setScalar(0.9 + Math.random() * 0.55);
     d.mesh.visible = true;
   });
 
+  if (pl.flash) {
+    pl.flash.material.color.setHex(0xfef08a);
+    pl.flash.material.opacity = 0.95;
+    pl.flash.position.set(robotFxState.originX, robotFxState.originY + 0.38, robotFxState.originZ);
+    pl.flash.scale.setScalar(0.5);
+    pl.flash.visible = true;
+  }
+
   pl.smokes.forEach((s, i) => {
     const ang = (i / pl.smokes.length) * Math.PI * 2;
-    s.vx = Math.cos(ang) * (0.45 + Math.random() * 0.55);
-    s.vz = Math.sin(ang) * (0.45 + Math.random() * 0.55);
-    s.vy = 1.0 + Math.random() * 0.8;
-    s.mesh.material.color.setHex(i % 2 === 0 ? 0xf8fafc : 0xcbd5e1);
-    s.mesh.material.opacity = 0.88;
+    s.vx = Math.cos(ang) * (0.55 + Math.random() * 0.6);
+    s.vz = Math.sin(ang) * (0.55 + Math.random() * 0.6);
+    s.vy = 1.15 + Math.random() * 0.85;
+    s.mesh.material.color.setHex(i % 2 === 0 ? 0xf8fafc : 0xe2e8f0);
+    s.mesh.material.opacity = 0.92;
     s.mesh.position.set(robotFxState.originX, robotFxState.originY + 0.25, robotFxState.originZ);
-    s.mesh.scale.setScalar(0.6);
+    s.mesh.scale.setScalar(0.65);
     s.mesh.visible = true;
   });
 
-  pl.ring.material.color.setHex(0xfef08a);
-  pl.ring.material.opacity = 0.95;
+  pl.ring.material.color.setHex(0xf97316);
+  pl.ring.material.opacity = 0.98;
   pl.ring.position.set(robotFxState.originX, robotFxState.originY + 0.14, robotFxState.originZ);
   pl.ring.scale.setScalar(0.45);
   pl.ring.visible = true;
@@ -767,15 +854,28 @@ function updateRobotFx(dt, baseElevY) {
         s.mesh.scale.setScalar(0.6 + p * 1.45);
         s.mesh.material.opacity = Math.max(0, (1 - p) * 0.75);
       });
-      pl.ring.scale.setScalar(0.45 + p * 2.6);
-      pl.ring.material.opacity = Math.max(0, (1 - p) * 0.9);
+      if (pl.flash) {
+        const fp = Math.min(1, p / 0.38);
+        pl.flash.visible = fp < 1;
+        pl.flash.scale.setScalar(0.5 + fp * 2.1);
+        pl.flash.material.opacity = Math.max(0, (1 - fp) * 0.95);
+        pl.flash.material.color.setHex(fp < 0.45 ? 0xfef08a : 0xf97316);
+      }
+      pl.ring.scale.setScalar(0.45 + p * 2.8);
+      pl.ring.material.opacity = Math.max(0, (1 - p) * 0.95);
     }
     if (p >= 1) {
+      const shouldAuto = !!robotFxState.pendingAutoRespawn;
       hideRobotFxPool();
       robotFxState.mode = null;
-      // إبقاؤه مخفياً لحظياً حتى يضغط اللاعب إعادة الضبط أو التشغيل — أو عرض ظهور خفيف تلقائياً
-      if (r3d.robotInner) r3d.robotInner.visible = true;
-      if (r3d.robotThruster) r3d.robotThruster.visible = true;
+      robotFxState.pendingAutoRespawn = false;
+      if (shouldAuto) {
+        // إعادة التموضع الظاهري مع تشغيل إحدى حركات الظهور الـ 3 العشوائية تلقائياً!
+        triggerRandomRobotRespawn();
+      } else {
+        if (r3d.robotInner) r3d.robotInner.visible = true;
+        if (r3d.robotThruster) r3d.robotThruster.visible = true;
+      }
     }
     return { active: true, oy: 0 };
   }
@@ -858,4 +958,6 @@ window.triggerRobotExplosion = triggerRobotExplosion;
 window.triggerRandomRobotRespawn = triggerRandomRobotRespawn;
 window.cancelRobotExplosionRespawn = cancelRobotExplosionRespawn;
 window.ensureRobotFxPool = ensureRobotFxPool;
+window.JETPACK_FLIGHT_PATHS = JETPACK_FLIGHT_PATHS;
+window.sampleJetpackFlightPath = sampleJetpackFlightPath;
 window.updateRobotFx = updateRobotFx;

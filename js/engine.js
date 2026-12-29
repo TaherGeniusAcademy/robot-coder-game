@@ -1356,6 +1356,7 @@ async function runProgram() {
     for (const item of gen) {
       if (stopRequested) break;
       if (item.error) {
+        if (typeof triggerRobotExplosion === 'function') triggerRobotExplosion();
         showFeedback(item.error, 'error');
         playSound('error');
         stopExecution();
@@ -1383,6 +1384,7 @@ async function runProgram() {
     }
   } catch (execErr) {
     console.error('Execution error:', execErr);
+    if (typeof triggerRobotExplosion === 'function') triggerRobotExplosion();
     showFeedback(String(execErr && execErr.message ? execErr.message : execErr), 'error');
     playSound('error');
     stopExecution();
@@ -1431,6 +1433,7 @@ function stepProgram() {
 
   const item = next.value;
   if (item.error) {
+    if (typeof triggerRobotExplosion === 'function') triggerRobotExplosion();
     showFeedback(item.error, 'error');
     playSound('error');
     stepGenerator = null;
@@ -1441,6 +1444,7 @@ function stepProgram() {
   try {
     const res = executeSingleBlock(item.block);
     if (res.status === 'error') {
+      if (typeof triggerVisualDebugPulse === 'function') triggerVisualDebugPulse(robot.r, robot.c, res.message);
       if (typeof triggerRobotExplosion === 'function') triggerRobotExplosion();
       showFeedback(res.message, 'error');
       playSound('error');
@@ -1451,6 +1455,7 @@ function stepProgram() {
     }
   } catch (execErr) {
     console.error('Step execution error:', execErr);
+    if (typeof triggerRobotExplosion === 'function') triggerRobotExplosion();
     showFeedback(String(execErr && execErr.message ? execErr.message : execErr), 'error');
     playSound('error');
     stepGenerator = null;
