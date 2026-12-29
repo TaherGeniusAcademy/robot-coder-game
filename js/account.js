@@ -576,6 +576,7 @@ function applyPlayerDataToGlobals(data) {
   lastAutoSaveTime = src.lastSavedAt || null;
   if (typeof ensureCosmeticsInitialized === 'function') ensureCosmeticsInitialized();
   if (typeof applyCosmeticsTo3D === 'function') applyCosmeticsTo3D();
+  if (typeof applyCustomRobotTo2D === 'function') applyCustomRobotTo2D();
   if (typeof updateCoinsHeaderUI === 'function') updateCoinsHeaderUI();
 }
 
