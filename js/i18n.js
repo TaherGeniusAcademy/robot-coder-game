@@ -155,6 +155,9 @@ const I18N_UI = {
     sol_preview_warn_msg: '⚠️ تنبيه: إذا شاهدت الحل، سيتم إلغاء احتساب هذه المرحلة من تقييمك (بدون نجوم أو عملات أو إنجازات) — إلا إذا قدّمت حلاً مختلفاً من إبداعك!',
     sol_preview_confirm_btn: '👁️ اعرض الحل على أي حال',
     sol_preview_cancel_btn: 'إلغاء',
+    sw_update_msg: '🚀 يتوفر تحديث جديد للعبة',
+    sw_update_now: 'تحديث الآن',
+    sw_update_later: 'لاحقاً',
 
     map_title: '🗺️ خريطة العوالم العشرة (90 مرحلة)',
     map_sub: 'جميع المراحل مفتوحة للتجربة مباشرة — اجمع 270 نجمة!',
@@ -808,6 +811,9 @@ const I18N_UI = {
     sol_preview_warn_msg: '⚠️ Attention : si vous consultez la solution, ce niveau sera exclu de votre évaluation (aucune étoile, pièce ou réussite) — sauf si vous proposez une autre solution !',
     sol_preview_confirm_btn: '👁️ Voir quand même',
     sol_preview_cancel_btn: 'Annuler',
+    sw_update_msg: '🚀 Une nouvelle mise à jour est disponible',
+    sw_update_now: 'Mettre à jour',
+    sw_update_later: 'Plus tard',
 
     map_title: '🗺️ Carte des 13 mondes (90 niveaux)',
     map_sub: 'Tous les niveaux sont accessibles librement — récolte 270 étoiles !',
@@ -1461,6 +1467,9 @@ const I18N_UI = {
     sol_preview_warn_msg: '⚠️ Warning: If you view the solution, this level will be excluded from your score (no stars, coins, or achievements) — unless you submit a different solution of your own!',
     sol_preview_confirm_btn: '👁️ Show Solution Anyway',
     sol_preview_cancel_btn: 'Cancel',
+    sw_update_msg: '🚀 A new game update is available',
+    sw_update_now: 'Update Now',
+    sw_update_later: 'Later',
 
     map_title: '🗺️ Ten Worlds Map (90 Levels)',
     map_sub: 'All levels are unlocked to try right away — collect 270 stars!',
@@ -2597,5 +2606,6 @@ function setLanguage(lang) {
   if (typeof refreshCommunityHubTranslations === 'function') refreshCommunityHubTranslations();
   if (typeof refreshClassroomTranslations === 'function') refreshClassroomTranslations();
   if (typeof refreshRobotStudioTranslations === 'function') refreshRobotStudioTranslations();
+  if (typeof refreshSwUpdateBannerTranslations === 'function') refreshSwUpdateBannerTranslations();
   playSound('click');
 }
