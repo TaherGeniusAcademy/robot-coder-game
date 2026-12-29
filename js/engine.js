@@ -221,7 +221,14 @@ function resetBoardState() {
   const bubble = document.getElementById('robot-wait-bubble');
   if (bubble) bubble.classList.add('hidden');
   hideFeedback();
-  if (typeof r3d !== 'undefined') r3d.robotHasSnap = false;
+  if (typeof cancelRobotIdleAnim === 'function') cancelRobotIdleAnim();
+  if (typeof r3d !== 'undefined') {
+    r3d.robotHasSnap = false;
+    r3d._idleOffX = 0;
+    r3d._idleOffZ = 0;
+    r3d._idleYaw = null;
+    r3d._idleBank = 0;
+  }
   if (typeof applyCustomRobotTo2D === 'function') applyCustomRobotTo2D();
   renderGrid();
   updateStatusHUD();
@@ -1333,6 +1340,7 @@ async function runProgram() {
     stopExecution();
     return;
   }
+  if (typeof cancelRobotIdleAnim === 'function') cancelRobotIdleAnim();
   if (typeof cancelRobotExplosionRespawn === 'function') cancelRobotExplosionRespawn();
   if (typeof workspaceInputMode !== 'undefined' && workspaceInputMode === 'python' && typeof applyEditablePythonToBlocks === 'function') {
     if (!applyEditablePythonToBlocks()) return;
@@ -1416,6 +1424,7 @@ function stepProgram() {
     return;
   }
 
+  if (typeof cancelRobotIdleAnim === 'function') cancelRobotIdleAnim();
   if (typeof cancelRobotExplosionRespawn === 'function') cancelRobotExplosionRespawn();
   if (!stepGenerator) {
     resetBoardState();

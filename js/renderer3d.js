@@ -2387,8 +2387,20 @@ function start3DLoop() {
     const moveLambda = 18.5 * spdScale;
     const rotLambda = 20.0 * spdScale;
 
-    // سلاسة الكاميرا
+    // سلاسة الكاميرا (وضع المتابعة follow يتتبع موقع وارتفاع الروبوت الفعلي حتى أثناء الخمول والطيران!)
     const c = r3d.cam;
+    if (c.preset === 'follow' && r3d.robotGroup) {
+      const followTargetX = r3d.robotGroup.position.x;
+      const followTargetY = r3d.robotGroup.position.y + 0.35;
+      const followTargetZ = r3d.robotGroup.position.z;
+      c.lookAt.x = dampVal(c.lookAt.x, followTargetX, 7.5, dt);
+      c.lookAt.y = dampVal(c.lookAt.y, followTargetY, 7.5, dt);
+      c.lookAt.z = dampVal(c.lookAt.z, followTargetZ, 7.5, dt);
+    } else if (c.preset !== 'pov') {
+      c.lookAt.x = dampVal(c.lookAt.x, 0, 5.5, dt);
+      c.lookAt.y = dampVal(c.lookAt.y, 0.15, 5.5, dt);
+      c.lookAt.z = dampVal(c.lookAt.z, 0, 5.5, dt);
+    }
     c.theta = dampVal(c.theta, c.targetTheta, 9.5, dt);
     c.phi = dampVal(c.phi, c.targetPhi, 9.5, dt);
     c.radius = dampVal(c.radius, c.targetRadius, 9.5, dt);
@@ -2461,8 +2473,8 @@ function start3DLoop() {
         ? updateRobotFx(dt, r3d.robotY)
         : { active: false, oy: 0 };
 
-      // حركات الخمول العشوائية الـ 14 (تُلغى فوراً لحظة بدء التشغيل أو أثناء الانفجار/الظهور!)
-      const canPlayIdle = !fxRes.active && !isEd && !isRunning && !r3d.jumpAnim.active && !robot.flying && r3d.cam.preset !== 'pov';
+      // حركات الخمول العشوائية الـ 15 (تُلغى فوراً لحظة بدء التشغيل أو أثناء الانفجار/الظهور — وتعمل أيضاً في follow و POV!)
+      const canPlayIdle = !fxRes.active && !isEd && !isRunning && !r3d.jumpAnim.active && !robot.flying;
       const idleOff = (typeof updateRobotIdleAnim === 'function')
         ? updateRobotIdleAnim(dt, robotY, canPlayIdle)
         : { ox: 0, oy: 0, oz: 0 };
@@ -2625,15 +2637,18 @@ function start3DLoop() {
     if (typeof updateGhost3D === 'function') updateGhost3D(dt);
     if (typeof updateVictoryOrbit3D === 'function') updateVictoryOrbit3D(dt);
 
-    // حساب موقع واتجاه عين الروبوت (Robot First-Person Camera)
-    const fx = Math.cos(r3d.robotRotY);
-    const fz = -Math.sin(r3d.robotRotY);
-    const eyeX = r3d.robotPos.x + fx * 0.14;
+    // حساب موقع واتجاه عين الروبوت (يتتبع الموقع الفعلي والارتفاع والاتجاه حتى أثناء طيران jetpack_panic!)
+    const activeRobotX = r3d.robotPos.x + (r3d._idleOffX || 0);
+    const activeRobotZ = r3d.robotPos.z + (r3d._idleOffZ || 0);
+    const activeYaw = (typeof r3d._idleYaw === 'number') ? r3d._idleYaw : r3d.robotRotY;
+    const fx = Math.cos(activeYaw);
+    const fz = -Math.sin(activeYaw);
+    const eyeX = activeRobotX + fx * 0.14;
     const eyeY = robotY + 0.58;
-    const eyeZ = r3d.robotPos.z + fz * 0.14;
-    const lookX = r3d.robotPos.x + fx * 2.5;
+    const eyeZ = activeRobotZ + fz * 0.14;
+    const lookX = activeRobotX + fx * 2.5;
     const lookY = robotY + 0.28;
-    const lookZ = r3d.robotPos.z + fz * 2.5;
+    const lookZ = activeRobotZ + fz * 2.5;
 
     // تنعيم التفاتة الرأس الحرة في وضع POV فقط (لا يغيّر اتجاه الروبوت أو المنطق أبداً)
     r3d.povYawOffset = dampVal(r3d.povYawOffset, r3d.targetPovYaw, 12.0, dt);
@@ -2657,13 +2672,15 @@ function start3DLoop() {
         r3d.camera.fov = r3d.povFov;
         r3d.camera.updateProjectionMatrix();
       }
-      const headYaw = r3d.robotRotY + r3d.povYawOffset;
+      const headYaw = activeYaw + r3d.povYawOffset;
       const cosPitch = Math.cos(r3d.povPitchOffset);
       const povLookX = eyeX + Math.cos(headYaw) * cosPitch * 2.5;
       const povLookY = eyeY - 0.26 + Math.sin(r3d.povPitchOffset) * 2.5;
       const povLookZ = eyeZ - Math.sin(headYaw) * cosPitch * 2.5;
       r3d.scene.fog = null;
       r3d.camera.position.set(eyeX, eyeY, eyeZ);
+      const bank = r3d._idleBank || 0;
+      r3d.camera.up.set(Math.sin(bank) * Math.sin(headYaw), Math.cos(bank), Math.sin(bank) * Math.cos(headYaw));
       r3d.camera.lookAt(povLookX, povLookY, povLookZ);
       if (r3d.robotGroup) r3d.robotGroup.visible = false;
       if (r3d.robotContactShadow) r3d.robotContactShadow.visible = false;
@@ -2671,6 +2688,7 @@ function start3DLoop() {
       r3d.renderer.setViewport(0, 0, fullW, fullH);
       r3d.renderer.render(r3d.scene, r3d.camera);
     } else {
+      r3d.camera.up.set(0, 1, 0);
       if (r3d.lastCamFov !== 38) {
         r3d.lastCamFov = 38;
         r3d.camera.fov = 38;
