@@ -8,6 +8,10 @@ const floatBoardState = {
   pipWindow: null,
   pipRunBtn: null,
   pipResizeObserver: null,
+  pipMirrorCanvas: null,
+  pipMirrorCtx: null,
+  pipMirrorRaf: null,
+  pipMirrorMode: false,
   homeParent: null,
   placeholder: null,
   boardEl: null,
@@ -273,8 +277,53 @@ function openFloatingMiniBoard() {
   playSound('click');
 }
 
+function stopPipMirrorLoop() {
+  if (floatBoardState.pipMirrorRaf) {
+    cancelAnimationFrame(floatBoardState.pipMirrorRaf);
+    floatBoardState.pipMirrorRaf = null;
+  }
+  floatBoardState.pipMirrorCanvas = null;
+  floatBoardState.pipMirrorCtx = null;
+  floatBoardState.pipMirrorMode = false;
+}
+
+function renderPipMirrorFrameNow() {
+  const pipWin = floatBoardState.pipWindow;
+  const mc = floatBoardState.pipMirrorCanvas;
+  const ctx = floatBoardState.pipMirrorCtx;
+  if (!pipWin || pipWin.closed || !mc || !ctx || !floatBoardState.pipMirrorMode) {
+    if (floatBoardState.pipMirrorMode) stopPipMirrorLoop();
+    return false;
+  }
+  const srcCanvas = (typeof r3d !== 'undefined' && r3d.renderer && r3d.renderer.domElement)
+    ? r3d.renderer.domElement
+    : (floatBoardState.wrap3dEl && floatBoardState.wrap3dEl.querySelector('canvas'));
+  if (srcCanvas && srcCanvas.width > 0 && srcCanvas.height > 0 && mc.width > 0 && mc.height > 0) {
+    try {
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.clearRect(0, 0, mc.width, mc.height);
+      const srcAR = srcCanvas.width / srcCanvas.height;
+      const dstAR = mc.width / mc.height;
+      let dw = mc.width, dh = mc.height, dx = 0, dy = 0;
+      if (srcAR > dstAR) {
+        dh = Math.round(mc.width / srcAR);
+        dy = Math.round((mc.height - dh) / 2);
+      } else {
+        dw = Math.round(mc.height * srcAR);
+        dx = Math.round((mc.width - dw) / 2);
+      }
+      ctx.drawImage(srcCanvas, dx, dy, dw, dh);
+      return true;
+    } catch (_) {}
+  }
+  return false;
+}
+window.renderPipMirrorFrameNow = renderPipMirrorFrameNow;
+
 function closeFloatingMiniBoard() {
   if (!floatBoardState.floating && !floatBoardState.pipWindow) return;
+  stopPipMirrorLoop();
   if (floatBoardState.pipWindow) {
     try { floatBoardState.pipWindow.close(); } catch (_) {}
     floatBoardState.pipWindow = null;
@@ -333,6 +382,8 @@ async function openDocumentPipBoard() {
   const board = floatBoardState.boardEl;
   if (!board) return;
 
+  const is3DNow = typeof viewMode3D !== 'undefined' && viewMode3D && typeof r3d !== 'undefined' && r3d.available && r3d.renderer && r3d.renderer.domElement;
+
   try {
     const pipW = 440;
     const pipH = 480;
@@ -368,7 +419,8 @@ async function openDocumentPipBoard() {
       .pip-bar { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 11px; font-weight: 800; flex-shrink: 0; }
       .pip-btn { border: 0; border-radius: 9px; padding: 5px 12px; font-size: 12px; font-weight: 800; cursor: pointer; color: #fff; background: #4f46e5; white-space: nowrap; }
       .pip-btn.run { background: #059669; }
-      .pip-stage { flex: 1; min-height: 0; width: 100%; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+      .pip-stage { flex: 1; min-height: 0; width: 100%; display: flex; align-items: center; justify-content: center; overflow: hidden; background: #090d16; border-radius: 14px; }
+      #pip-mirror-canvas { display: block; width: 100%; height: 100%; border-radius: 14px; }
       #board-container { position: relative !important; margin: 0 !important; overflow: hidden !important; flex-shrink: 0; border-radius: 16px !important; box-sizing: border-box !important; max-width: none !important; max-height: none !important; }
       #board-3d-wrap { position: absolute !important; inset: 0 !important; width: 100% !important; height: 100% !important; }
       #board-3d-wrap canvas { display: block !important; width: 100% !important; height: 100% !important; }
@@ -396,23 +448,65 @@ async function openDocumentPipBoard() {
     stage.className = 'pip-stage';
     doc.body.appendChild(stage);
 
-    // نقل اللوحة الحية مباشرة (بدون إنشاء سياق WebGL ثانٍ)
-    stage.appendChild(board);
     const shell = document.getElementById('floating-board-shell');
+
+    if (is3DNow) {
+      // حل جذري بدون انهيار WebGL: نبقي لوحة 3D داخل الصفحة الرئيسية، ونعرض Mirror Canvas عالي الدقة في PiP!
+      floatBoardState.pipMirrorMode = true;
+      const mirror = doc.createElement('canvas');
+      mirror.id = 'pip-mirror-canvas';
+      stage.appendChild(mirror);
+      floatBoardState.pipMirrorCanvas = mirror;
+      floatBoardState.pipMirrorCtx = mirror.getContext('2d', { alpha: false });
+
+      const fitMirror = () => {
+        if (!floatBoardState.pipWindow || floatBoardState.pipWindow.closed || !floatBoardState.pipMirrorCanvas) return;
+        const rect = stage.getBoundingClientRect();
+        const availW = Math.max(160, Math.round(rect.width || (pipWin.innerWidth - 16)));
+        const availH = Math.max(160, Math.round(rect.height || (pipWin.innerHeight - 58)));
+        const dpr = Math.min(pipWin.devicePixelRatio || window.devicePixelRatio || 1, 2);
+        floatBoardState.pipMirrorCanvas.width = Math.round(availW * dpr);
+        floatBoardState.pipMirrorCanvas.height = Math.round(availH * dpr);
+        floatBoardState.pipMirrorCanvas.style.width = `${availW}px`;
+        floatBoardState.pipMirrorCanvas.style.height = `${availH}px`;
+      };
+      fitMirror();
+      requestAnimationFrame(fitMirror);
+      setTimeout(fitMirror, 120);
+      pipWin.addEventListener('resize', fitMirror);
+      if (typeof pipWin.ResizeObserver === 'function') {
+        try {
+          floatBoardState.pipResizeObserver = new pipWin.ResizeObserver(fitMirror);
+          floatBoardState.pipResizeObserver.observe(stage);
+        } catch (_) {}
+      }
+      renderPipMirrorFrameNow();
+
+      pipWin.addEventListener('pagehide', () => {
+        stopPipMirrorLoop();
+        floatBoardState.pipRunBtn = null;
+        if (floatBoardState.pipResizeObserver) {
+          try { floatBoardState.pipResizeObserver.disconnect(); } catch (_) {}
+          floatBoardState.pipResizeObserver = null;
+        }
+        if (floatBoardState.pipWindow === pipWin) floatBoardState.pipWindow = null;
+        syncFloatBoardToggleUI();
+      });
+
+      syncFloatBoardToggleUI();
+      playSound('click');
+      return;
+    }
+
+    // في الوضع ثنائي الأبعاد فقط (بدون WebGL canvas) يمكن نقل عنصر DOM مباشرة بأمان
+    stage.appendChild(board);
     if (shell) shell.classList.add('hidden');
 
     const fitPip = () => {
       const availW = Math.max(180, Math.floor(stage.clientWidth || (pipWin.innerWidth - 16)));
       const availH = Math.max(180, Math.floor(stage.clientHeight || (pipWin.innerHeight - 58)));
-      const is3DNow = typeof viewMode3D !== 'undefined' && viewMode3D && typeof r3d !== 'undefined' && r3d.available;
-      if (is3DNow) {
-        // في الوضع ثلاثي الأبعاد تملأ الساحة كامل عرض وارتفاع النافذة المستقلة بدون حواف فارغة!
-        resizeLiveBoardCanvas(availW, availH, true);
-      } else {
-        // في الوضع ثنائي الأبعاد نحافظ على أكبر مربّع متناسب 1:1
-        const side = Math.floor(Math.min(availW, availH));
-        resizeLiveBoardCanvas(side, side, true);
-      }
+      const side = Math.floor(Math.min(availW, availH));
+      resizeLiveBoardCanvas(side, side, true);
     };
     fitPip();
     requestAnimationFrame(fitPip);
