@@ -230,6 +230,7 @@ function resetBoardState() {
     r3d._idleBank = 0;
   }
   if (typeof applyCustomRobotTo2D === 'function') applyCustomRobotTo2D();
+  if (typeof sync2DRobotSpriteVisibility === 'function') sync2DRobotSpriteVisibility();
   renderGrid();
   updateStatusHUD();
   highlightExecutingBlock(null);
@@ -677,6 +678,14 @@ function renderGrid() {
 function positionRobotSprite(rows, cols) {
   const sprite = document.getElementById('robot-sprite');
   const inner = document.getElementById('robot-inner');
+  if (typeof sync2DRobotSpriteVisibility === 'function') sync2DRobotSpriteVisibility();
+  const hide2d = typeof isWebGL3DActive === 'function' ? isWebGL3DActive() : Boolean(viewMode3D && typeof r3d !== 'undefined' && r3d.available && !r3d.usingCssFallback);
+  if (sprite && hide2d) {
+    sprite.style.display = 'none';
+    sprite.style.visibility = 'hidden';
+    if (typeof sync3DRobot === 'function') sync3DRobot(true);
+    return;
+  }
   const boardContainer = document.getElementById('board-container');
   const rObj = currentMode === 'editor'
     ? { r: editorRobot.r, c: editorRobot.c, visualAngle: DIR_ANGLES[editorRobot.dir] }

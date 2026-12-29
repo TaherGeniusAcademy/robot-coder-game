@@ -2985,6 +2985,30 @@ function zoom3DCamera(delta) {
   r3d.cam.targetRadius = Math.max(4.6, Math.min(18, r3d.cam.targetRadius + delta));
 }
 
+function isWebGL3DActive() {
+  return Boolean(viewMode3D && typeof r3d !== 'undefined' && r3d.available && !r3d.usingCssFallback);
+}
+
+function sync2DRobotSpriteVisibility() {
+  const sprite2d = document.getElementById('robot-sprite');
+  if (!sprite2d) return;
+  const hide2d = isWebGL3DActive();
+  if (hide2d) {
+    sprite2d.classList.add('hidden');
+    sprite2d.setAttribute('data-hidden-3d', '1');
+    sprite2d.style.display = 'none';
+    sprite2d.style.visibility = 'hidden';
+  } else {
+    sprite2d.classList.remove('hidden');
+    sprite2d.removeAttribute('data-hidden-3d');
+    sprite2d.style.display = '';
+    sprite2d.style.visibility = '';
+  }
+}
+
+window.isWebGL3DActive = isWebGL3DActive;
+window.sync2DRobotSpriteVisibility = sync2DRobotSpriteVisibility;
+
 function apply2DOr3DContainerClasses() {
   const container = document.getElementById('board-container');
   const board2d = document.getElementById('game-board');
@@ -3005,10 +3029,9 @@ function apply2DOr3DContainerClasses() {
   }
 
   if (viewMode3D) {
-    if (r3d.available) {
+    if (r3d.available && !r3d.usingCssFallback) {
       container.classList.remove('board-css3d-mode');
       board2d.classList.add('hidden');
-      sprite2d.classList.add('hidden');
       if (wrap3d) wrap3d.classList.remove('hidden');
       if (camBar) camBar.classList.remove('hidden');
     } else {
@@ -3016,7 +3039,6 @@ function apply2DOr3DContainerClasses() {
       container.classList.add('board-css3d-mode');
       container.style.background = '';
       board2d.classList.remove('hidden');
-      sprite2d.classList.remove('hidden');
       if (wrap3d) wrap3d.classList.add('hidden');
       if (camBar) camBar.classList.add('hidden');
     }
@@ -3024,10 +3046,10 @@ function apply2DOr3DContainerClasses() {
     container.classList.remove('board-css3d-mode');
     container.style.background = '';
     board2d.classList.remove('hidden');
-    sprite2d.classList.remove('hidden');
     if (wrap3d) wrap3d.classList.add('hidden');
     if (camBar) camBar.classList.add('hidden');
   }
+  sync2DRobotSpriteVisibility();
   if (typeof updateRobotPovHud === 'function') updateRobotPovHud();
 }
 
@@ -3053,6 +3075,7 @@ function setViewMode3D(enabled) {
 }
 
 function resize3DRenderer() {
+  sync2DRobotSpriteVisibility();
   if (!r3d.available || !r3d.initialized || !r3d.renderer || !r3d.camera) return;
   const host = document.getElementById('board-3d-wrap');
   if (!host) return;

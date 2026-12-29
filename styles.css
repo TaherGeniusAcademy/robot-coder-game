@@ -124,6 +124,13 @@ button:disabled {
   transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
   pointer-events: none;
 }
+#robot-sprite.hidden,
+#robot-sprite[data-hidden-3d="1"] {
+  display: none !important;
+  visibility: hidden !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
 #robot-inner {
   will-change: transform;
   transition: transform 0.2s ease-out;
