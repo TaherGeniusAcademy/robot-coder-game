@@ -447,16 +447,56 @@ function build3DRobot() {
 
   const eqModel = (typeof equippedCosmetics !== 'undefined' && equippedCosmetics && equippedCosmetics.model) || 'classic';
   const eqAcc = (typeof equippedCosmetics !== 'undefined' && equippedCosmetics && equippedCosmetics.accessory) || 'none';
-  const primaryHex = getRobotCosmeticColorHex();
+  const customCfg = (typeof getActiveCustomRobotConfig === 'function') ? getActiveCustomRobotConfig() : null;
+  const parseHex = (h, fb) => (typeof parseHexToInt === 'function' ? parseHexToInt(h, fb) : (h ? (parseInt(String(h).replace('#', ''), 16) || fb) : fb));
+  const primaryHex = customCfg ? parseHex(customCfg.primary, 0x4f46e5) : getRobotCosmeticColorHex();
+  const secondaryHex = customCfg ? parseHex(customCfg.secondary, 0x818cf8) : 0x818cf8;
+  const accentHex = customCfg ? parseHex(customCfg.accent, 0xfacc15) : 0x38bdf8;
+  const tipHex = customCfg ? accentHex : 0xfacc15;
 
-  // الجسم الرئيسي حسب النموذج المختار (4 مجانية + 4 مميزة)
+  // الجسم الرئيسي حسب الاستوديو المخصّص أو نموذج المتجر المختار
   const bodyMat = new THREE.MeshStandardMaterial({
-    color: eqModel === 'knight' ? 0xd97706 : (eqModel === 'ninja' ? 0x0f172a : (eqModel === 'astro' ? 0xf8fafc : primaryHex)),
-    roughness: eqModel === 'knight' ? 0.18 : 0.28,
-    metalness: eqModel === 'knight' || eqModel === 'mecha' ? 0.72 : 0.42,
+    color: customCfg ? (customCfg.head === 'ninja' ? 0x0f172a : primaryHex) : (eqModel === 'knight' ? 0xd97706 : (eqModel === 'ninja' ? 0x0f172a : (eqModel === 'astro' ? 0xf8fafc : primaryHex))),
+    roughness: (!customCfg && eqModel === 'knight') ? 0.18 : 0.28,
+    metalness: (!customCfg && (eqModel === 'knight' || eqModel === 'mecha')) ? 0.72 : 0.42,
   });
 
-  if (eqModel === 'round') {
+  if (customCfg) {
+    if (customCfg.head === 'round') {
+      const orb = new THREE.Mesh(new THREE.SphereGeometry(0.29, 22, 22), bodyMat);
+      orb.position.y = 0.44; orb.castShadow = true; inner.add(orb);
+    } else if (customCfg.head === 'cube') {
+      const cube = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.48, 0.54), bodyMat);
+      cube.position.y = 0.42; cube.castShadow = true; inner.add(cube);
+    } else if (customCfg.head === 'visor') {
+      const body = new THREE.Mesh(createRoundedBoxGeometry(0.56, 0.44, 0.56, 0.12), bodyMat);
+      body.position.y = 0.42; body.castShadow = true; inner.add(body);
+      const vBar = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.5), new THREE.MeshStandardMaterial({ color: secondaryHex, emissive: accentHex, emissiveIntensity: 0.45, metalness: 0.8, roughness: 0.15 }));
+      vBar.position.set(0.25, 0.45, 0); inner.add(vBar);
+    } else if (customCfg.head === 'ninja') {
+      const body = new THREE.Mesh(createRoundedBoxGeometry(0.54, 0.46, 0.54, 0.11), bodyMat);
+      body.position.y = 0.42; body.castShadow = true; inner.add(body);
+      const trim = new THREE.Mesh(new THREE.BoxGeometry(0.57, 0.08, 0.57), new THREE.MeshStandardMaterial({ color: primaryHex, roughness: 0.35 }));
+      trim.position.y = 0.57; inner.add(trim);
+      const band = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.055, 0.58), new THREE.MeshBasicMaterial({ color: accentHex }));
+      band.position.y = 0.52; inner.add(band);
+    } else if (customCfg.head === 'mecha') {
+      const chest = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.34, 0.46, 6), bodyMat);
+      chest.position.y = 0.42; chest.castShadow = true; inner.add(chest);
+      [-0.32, 0.32].forEach((sz) => {
+        const sh = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.16, 0.14), new THREE.MeshStandardMaterial({ color: secondaryHex, metalness: 0.65, roughness: 0.25 }));
+        sh.position.set(0, 0.54, sz); inner.add(sh);
+      });
+    } else if (customCfg.head === 'dome') {
+      const domeBase = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.3, 0.24, 20), new THREE.MeshStandardMaterial({ color: secondaryHex, metalness: 0.45, roughness: 0.3 }));
+      domeBase.position.y = 0.3; domeBase.castShadow = true; inner.add(domeBase);
+      const domeTop = new THREE.Mesh(new THREE.SphereGeometry(0.28, 20, 16, 0, Math.PI * 2, 0, Math.PI * 0.62), bodyMat);
+      domeTop.position.y = 0.42; domeTop.castShadow = true; inner.add(domeTop);
+    } else {
+      const body = new THREE.Mesh(createRoundedBoxGeometry(0.54, 0.46, 0.54, 0.09), bodyMat);
+      body.position.y = 0.42; body.castShadow = true; body.receiveShadow = true; inner.add(body);
+    }
+  } else if (eqModel === 'round') {
     const orb = new THREE.Mesh(new THREE.SphereGeometry(0.29, 22, 22), bodyMat);
     orb.position.y = 0.44;
     orb.castShadow = true;
@@ -557,12 +597,12 @@ function build3DRobot() {
     inner.add(body);
   }
 
-  // وشاح النينجا أو فيزر الفضاء
-  if (eqModel === 'ninja') {
+  // وشاح النينجا أو فيزر الفضاء (في حال لم يُفعّل الروبوت المخصّص)
+  if (!customCfg && eqModel === 'ninja') {
     const band = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.08, 0.58), new THREE.MeshBasicMaterial({ color: 0xe11d48 }));
     band.position.y = 0.57;
     inner.add(band);
-  } else if (eqModel === 'astro') {
+  } else if (!customCfg && eqModel === 'astro') {
     const visor = new THREE.Mesh(new THREE.SphereGeometry(0.24, 16, 16), new THREE.MeshStandardMaterial({ color: 0x0284c7, emissive: 0x0369a1, emissiveIntensity: 0.35, metalness: 0.85, roughness: 0.1 }));
     visor.position.set(0.16, 0.45, 0);
     visor.scale.set(0.85, 0.85, 1.15);
@@ -570,7 +610,7 @@ function build3DRobot() {
   }
 
   // ياقة مضيئة
-  const collarMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.35, metalness: 0.2 });
+  const collarMat = new THREE.MeshStandardMaterial({ color: customCfg ? secondaryHex : 0xffffff, roughness: 0.35, metalness: 0.25 });
   const collar = new THREE.Mesh(new THREE.BoxGeometry(0.57, 0.06, 0.57), collarMat);
   collar.position.y = 0.22;
   inner.add(collar);
@@ -581,17 +621,38 @@ function build3DRobot() {
   screen.position.set(0.26, 0.44, 0);
   inner.add(screen);
 
-  // العينان المضيئتان
-  const eyeMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x38bdf8, emissiveIntensity: 1.5, roughness: 0.1 });
-  const eyeGeo = new THREE.SphereGeometry(0.055, 14, 14);
+  // العينان المضيئتان (مطابقة لاستوديو الروبوت عند التفعيل)
+  const eyeColorHex = (customCfg && customCfg.eyes === 'laser') ? 0xef4444 : accentHex;
+  const eyeMat = new THREE.MeshStandardMaterial({ color: eyeColorHex, emissive: eyeColorHex, emissiveIntensity: 1.5, roughness: 0.1 });
+  const eyeRadius = (customCfg && customCfg.eyes === 'big') ? 0.072 : 0.055;
+  const eyeGeo = new THREE.SphereGeometry(eyeRadius, 14, 14);
   const eyeL = new THREE.Mesh(eyeGeo, eyeMat);
   eyeL.position.set(0.3, 0.45, -0.09);
   const eyeR = new THREE.Mesh(eyeGeo, eyeMat);
   eyeR.position.set(0.3, 0.45, 0.09);
+  if (customCfg && customCfg.eyes === 'shades') {
+    const shBar = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.11, 0.38), new THREE.MeshStandardMaterial({ color: 0x020617, metalness: 0.95, roughness: 0.05 }));
+    shBar.position.set(0.31, 0.45, 0);
+    const shRim = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.024, 0.4), new THREE.MeshBasicMaterial({ color: secondaryHex }));
+    shRim.position.set(0.315, 0.505, 0);
+    eyeL.visible = false; eyeR.visible = false;
+    inner.add(shBar, shRim);
+  } else if (customCfg && customCfg.eyes === 'laser') {
+    const lBar = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.34), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+    lBar.position.set(0.31, 0.45, 0);
+    eyeL.visible = false; eyeR.visible = false;
+    inner.add(lBar);
+  } else if (customCfg && customCfg.eyes === 'happy') {
+    eyeL.scale.set(1, 0.5, 1.2); eyeR.scale.set(1, 0.5, 1.2);
+    eyeL.position.y = 0.47; eyeR.position.y = 0.47;
+  } else if (customCfg && customCfg.eyes === 'stars') {
+    const stGeo = new THREE.OctahedronGeometry(0.062, 0);
+    eyeL.geometry = stGeo; eyeR.geometry = stGeo;
+  }
   inner.add(eyeL, eyeR);
 
   // سهم الاتجاه الذهبي الأمامي (واضح جداً!)
-  const arrowMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xf59e0b, emissiveIntensity: 0.35, roughness: 0.25, metalness: 0.55 });
+  const arrowMat = new THREE.MeshStandardMaterial({ color: customCfg ? accentHex : 0xfacc15, emissive: customCfg ? accentHex : 0xf59e0b, emissiveIntensity: 0.35, roughness: 0.25, metalness: 0.55 });
   const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.2, 4), arrowMat);
   arrow.rotation.z = -Math.PI / 2;
   arrow.rotation.x = Math.PI / 4;
@@ -600,7 +661,7 @@ function build3DRobot() {
   inner.add(arrow);
 
   // سماعتان / أكتاف جانبية
-  const podMat = new THREE.MeshStandardMaterial({ color: 0x818cf8, roughness: 0.32, metalness: 0.5 });
+  const podMat = new THREE.MeshStandardMaterial({ color: secondaryHex, roughness: 0.32, metalness: 0.5 });
   const podGeo = new THREE.CylinderGeometry(0.09, 0.09, 0.08, 16);
   podGeo.rotateX(Math.PI / 2);
   const podL = new THREE.Mesh(podGeo, podMat);
@@ -615,15 +676,52 @@ function build3DRobot() {
   pack.castShadow = true;
   inner.add(pack);
 
-  // هوائي علوي بمصباح مضيء
-  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.032, 0.18, 10), baseMat);
-  stem.position.set(0, 0.72, 0);
-  inner.add(stem);
-
-  const tipMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xfacc15, emissiveIntensity: 1.4, roughness: 0.1 });
+  // هوائي علوي بمصباح مضيء (يدعم أشكال الاستوديو المخصّص!)
+  const stemMat = new THREE.MeshStandardMaterial({ color: customCfg ? secondaryHex : 0x1e293b, roughness: 0.35, metalness: 0.65 });
+  const tipMat = new THREE.MeshStandardMaterial({ color: tipHex, emissive: tipHex, emissiveIntensity: 1.4, roughness: 0.1 });
   const tip = new THREE.Mesh(new THREE.SphereGeometry(0.065, 14, 14), tipMat);
   tip.position.set(0, 0.84, 0);
-  inner.add(tip);
+  if (customCfg && customCfg.antenna === 'none') {
+    tip.visible = false;
+    inner.add(tip);
+  } else if (customCfg && customCfg.antenna === 'twin') {
+    [-0.14, 0.14].forEach((az) => {
+      const st = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.025, 0.22, 8), stemMat);
+      st.position.set(0, 0.74, az); inner.add(st);
+      const b = new THREE.Mesh(new THREE.SphereGeometry(0.052, 12, 12), tipMat);
+      b.position.set(0, 0.86, az); inner.add(b);
+    });
+    tip.visible = false; inner.add(tip);
+  } else if (customCfg && customCfg.antenna === 'crown') {
+    const cMat = new THREE.MeshStandardMaterial({ color: accentHex, emissive: accentHex, emissiveIntensity: 0.35, metalness: 0.82, roughness: 0.18 });
+    const cb = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.19, 0.12, 8), cMat);
+    cb.position.y = 0.7; inner.add(cb);
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2;
+      const sp = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.16, 6), cMat);
+      sp.position.set(Math.cos(a) * 0.17, 0.82, Math.sin(a) * 0.17); inner.add(sp);
+    }
+    tip.visible = false; inner.add(tip);
+  } else if (customCfg && customCfg.antenna === 'cat') {
+    const earMat = new THREE.MeshStandardMaterial({ color: primaryHex, roughness: 0.3, metalness: 0.35 });
+    const inEarMat = new THREE.MeshBasicMaterial({ color: accentHex });
+    [-0.17, 0.17].forEach((cz) => {
+      const er = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.22, 4), earMat);
+      er.position.set(0, 0.73, cz); inner.add(er);
+      const ie = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.12, 4), inEarMat);
+      ie.position.set(0.03, 0.72, cz); inner.add(ie);
+    });
+    tip.visible = false; inner.add(tip);
+  } else if (customCfg && customCfg.antenna === 'bolt') {
+    const bMat = new THREE.MeshStandardMaterial({ color: accentHex, emissive: accentHex, emissiveIntensity: 0.8, metalness: 0.4, roughness: 0.2 });
+    const b1 = new THREE.Mesh(new THREE.ConeGeometry(0.065, 0.22, 4), bMat);
+    b1.position.set(0.02, 0.8, 0); b1.rotation.z = -0.35; inner.add(b1);
+    tip.visible = false; inner.add(tip);
+  } else {
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.032, 0.18, 10), stemMat);
+    stem.position.set(0, 0.72, 0);
+    inner.add(stem, tip);
+  }
 
   // إكسسوارات المتجر ثلاثية الأبعاد
   if (eqAcc === 'crown') {
