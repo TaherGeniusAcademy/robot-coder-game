@@ -5,7 +5,7 @@
  * مع مزامنة الألوان والتفاصيل داخل العرض ثلاثي وثنائي الأبعاد.
  *****************************************************************/
 const CUSTOM_ROBOT_DEFAULT = {
-  enabledInGame: false,
+  enabledInGame: true,
   head: 'round',
   eyes: 'dots',
   body: 'armor',
@@ -17,6 +17,8 @@ const CUSTOM_ROBOT_DEFAULT = {
   accent: '#facc15',
   bgAura: '#0f172a',
 };
+
+const DEFAULT_ROBOT_2D_SVG = `<svg viewBox="0 0 64 64" class="w-full h-full"><rect x="10" y="12" width="40" height="40" rx="12" fill="#4f46e5" stroke="#ffffff" stroke-width="3" /><rect x="18" y="20" width="24" height="24" rx="7" fill="#0f172a" /><circle cx="33" cy="27" r="3.5" fill="#38bdf8" /><circle cx="33" cy="37" r="3.5" fill="#38bdf8" /><polygon points="52,24 62,32 52,40" fill="#facc15" stroke="#ffffff" stroke-width="2" stroke-linejoin="round" /><rect x="4" y="27" width="6" height="10" rx="3" fill="#818cf8" /></svg>`;
 
 const STUDIO_PARTS = {
   head: [
@@ -71,8 +73,21 @@ let customRobotConfig = { ...CUSTOM_ROBOT_DEFAULT };
 let studioDraftConfig = { ...CUSTOM_ROBOT_DEFAULT };
 
 function normalizeCustomRobot(cfg) {
-  return { ...CUSTOM_ROBOT_DEFAULT, ...(cfg && typeof cfg === 'object' ? cfg : {}) };
+  const merged = { ...CUSTOM_ROBOT_DEFAULT, ...(cfg && typeof cfg === 'object' ? cfg : {}) };
+  if (cfg && typeof cfg === 'object' && cfg.useInGame !== undefined && cfg.enabledInGame === undefined) {
+    merged.enabledInGame = !!cfg.useInGame;
+  }
+  merged.useInGame = !!merged.enabledInGame;
+  return merged;
 }
+
+function getActiveCustomRobotConfig() {
+  if (customRobotConfig && (customRobotConfig.enabledInGame || customRobotConfig.useInGame)) {
+    return normalizeCustomRobot(customRobotConfig);
+  }
+  return null;
+}
+window.getActiveCustomRobotConfig = getActiveCustomRobotConfig;
 
 function buildCustomRobotSVG(cfg, size = 160, includeBg = true) {
   const c = normalizeCustomRobot(cfg);
@@ -212,7 +227,7 @@ function ensureRobotStudioModal() {
           <div id="studio-preview-stage" class="w-48 h-48 sm:w-56 sm:h-56 rounded-3xl bg-slate-900 border-4 border-indigo-200 shadow-xl flex items-center justify-center p-2"></div>
           <label class="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-indigo-50 border border-indigo-200 text-xs font-extrabold text-indigo-900 cursor-pointer">
             <span data-i18n="studio_use_ingame">🤖 استخدام روبوتي داخل اللعبة (3D/2D)</span>
-            <input id="studio-use-ingame-chk" type="checkbox" class="w-4 h-4 accent-indigo-600" onchange="studioDraftConfig.enabledInGame = this.checked;" />
+            <input id="studio-use-ingame-chk" type="checkbox" class="w-4 h-4 accent-indigo-600" onchange="studioDraftConfig.enabledInGame = this.checked; studioDraftConfig.useInGame = this.checked;" />
           </label>
           <div class="grid grid-cols-2 gap-2 w-full">
             <button type="button" onclick="randomizeRobotStudio()" class="py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-xs font-black transition" data-i18n="studio_random">🎲 عشوائي</button>
@@ -298,6 +313,11 @@ function renderRobotStudioUI() {
 }
 
 function saveRobotStudio() {
+  const chk = document.getElementById('studio-use-ingame-chk');
+  if (chk) {
+    studioDraftConfig.enabledInGame = !!chk.checked;
+    studioDraftConfig.useInGame = !!chk.checked;
+  }
   customRobotConfig = normalizeCustomRobot(studioDraftConfig);
   const dataUrl = getCustomRobotDataUrl(customRobotConfig);
   playerAvatar = dataUrl;
@@ -305,6 +325,8 @@ function saveRobotStudio() {
   if (typeof scheduleAutoSave === 'function') scheduleAutoSave();
   if (typeof applyCosmeticsTo3D === 'function') applyCosmeticsTo3D();
   if (typeof applyCustomRobotTo2D === 'function') applyCustomRobotTo2D();
+  if (typeof sync3DBoard === 'function') sync3DBoard(true);
+  if (typeof renderGrid === 'function') renderGrid();
   closeRobotStudioModal();
   showToast(t('studio_saved_toast') || '✅ Robot saved!', 2400);
   playSound('win');
@@ -313,15 +335,27 @@ function saveRobotStudio() {
 function applyCustomRobotTo2D() {
   const inner = document.getElementById('robot-inner');
   if (!inner) return;
-  if (customRobotConfig && customRobotConfig.enabledInGame) {
-    inner.innerHTML = buildCustomRobotSVG(customRobotConfig, 44, false);
+  const active = getActiveCustomRobotConfig();
+  if (active) {
+    inner.innerHTML = buildCustomRobotSVG(active, 44, false);
+  } else {
+    inner.innerHTML = DEFAULT_ROBOT_2D_SVG;
   }
 }
 
 function getCustomRobotHexColor(fallbackHex) {
-  if (customRobotConfig && customRobotConfig.enabledInGame && customRobotConfig.primary) {
-    const n = parseInt(String(customRobotConfig.primary).replace('#', ''), 16);
+  const active = getActiveCustomRobotConfig();
+  if (active && active.primary) {
+    const n = parseInt(String(active.primary).replace('#', ''), 16);
     if (!Number.isNaN(n)) return n;
   }
   return fallbackHex;
 }
+
+function parseHexToInt(hexStr, fallbackHex) {
+  if (!hexStr) return fallbackHex;
+  const n = parseInt(String(hexStr).replace('#', ''), 16);
+  return Number.isNaN(n) ? fallbackHex : n;
+}
+window.applyCustomRobotTo2D = applyCustomRobotTo2D;
+window.parseHexToInt = parseHexToInt;
