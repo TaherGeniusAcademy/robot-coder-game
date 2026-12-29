@@ -154,6 +154,9 @@
     sol_preview_warn_msg: '⚠️ 警告：查看答案后，本关将不计入成绩（无星星、金币或成就）— 除非你提交一个不同的原创解法！',
     sol_preview_confirm_btn: '👁️ 仍然查看答案',
     sol_preview_cancel_btn: '取消',
+    sw_update_msg: '🚀 发现游戏新版本更新',
+    sw_update_now: '立即更新',
+    sw_update_later: '稍后',
 
     map_title: '🗺️ 十三大世界地图（90关）',
     map_sub: '所有关卡均已解锁可自由挑战 — 收集 270 颗星星！',
@@ -807,6 +810,9 @@
     sol_preview_warn_msg: '⚠️ 警告：解答を見ると、このステージは評価から除外されます（スター・コイン・実績なし）— ただし別の解法を提出すれば獲得できます！',
     sol_preview_confirm_btn: '👁️ とにかく見る',
     sol_preview_cancel_btn: 'キャンセル',
+    sw_update_msg: '🚀 新しいアップデートがあります',
+    sw_update_now: '今すぐ更新',
+    sw_update_later: 'あとで',
 
     map_title: '🗺️ 10のワールドマップ（全90ステージ）',
     map_sub: '全ステージ挑戦可能 — 270個の星を集めよう！',
@@ -1459,6 +1465,9 @@
     sol_preview_warn_msg: '⚠️ Uyarı: Çözümü görüntülerseniz bu bölüm puanınızdan hariç tutulur (yıldız, jeton veya başarı verilmez) — kendi farklı çözümünüzü gönderdiğiniz sürece!',
     sol_preview_confirm_btn: '👁️ Yine de Göster',
     sol_preview_cancel_btn: 'İptal',
+    sw_update_msg: '🚀 Yeni bir oyun güncellemesi mevcut',
+    sw_update_now: 'Şimdi Güncelle',
+    sw_update_later: 'Daha Sonra',
 
     map_title: '🗺️ On Üç Dünya Haritası (90 Bölüm)',
     map_sub: 'Tüm bölümler açık — 270 yıldızı topla!',
