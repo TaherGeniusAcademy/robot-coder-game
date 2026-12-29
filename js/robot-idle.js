@@ -260,6 +260,13 @@ function pickNextIdleAnim() {
   };
 }
 
+function normalizeAngleDelta(d) {
+  let a = d;
+  while (a > Math.PI) a -= Math.PI * 2;
+  while (a < -Math.PI) a += Math.PI * 2;
+  return a;
+}
+
 function getCameraFacingYaw() {
   const cx = r3d.camera.position.x - r3d.robotPos.x;
   const cz = r3d.camera.position.z - r3d.robotPos.z;
@@ -318,8 +325,39 @@ function updateRobotIdleAnim(dt, baseRobotY, canPlayIdle) {
     const rad = env * (a.variant === 2 ? 0.65 : 1.05);
     ox = Math.cos(ang) * rad - (env * 0.15 * Math.cos(0));
     oz = Math.sin(ang) * rad;
-    r3d.robotInner.rotation.y = -ang + Math.PI / 2;
-    r3d.robotInner.rotation.z = -0.22 * env;
+
+    // حساب متجه السرعة الأمامي (Tangent) حتى يواجه الروبوت اتجاه الطيران دائماً ولا يطير للخلف أبداً!
+    if (a.prevOx === undefined) {
+      a.prevOx = ox;
+      a.prevOz = oz;
+      a.flightYaw = r3d.robotRotY;
+    }
+    const dx = ox - a.prevOx;
+    const dz = oz - a.prevOz;
+    const speedSq = dx * dx + dz * dz;
+    a.prevOx = ox;
+    a.prevOz = oz;
+
+    let turnRate = 0;
+    if (speedSq > 1e-6) {
+      // محور الأمام للروبوت هو +X لذا atan2(-dz, dx) يطابق اتجاه الحركة بدقة 100%
+      const tangentYaw = Math.atan2(-dz, dx);
+      const delta = normalizeAngleDelta(tangentYaw - a.flightYaw);
+      turnRate = delta / Math.max(0.016, dt);
+      a.flightYaw += delta * Math.min(1, dt * 12);
+    }
+
+    // مزج سلس للعودة إلى اتجاه robot.dir المنطقي عند الهبوط في آخر 14%
+    if (p > 0.86) {
+      const landBlend = (p - 0.86) / 0.14;
+      const dEnd = normalizeAngleDelta(r3d.robotRotY - a.flightYaw);
+      r3d.robotInner.rotation.y = a.flightYaw + dEnd * landBlend;
+    } else {
+      r3d.robotInner.rotation.y = a.flightYaw;
+    }
+    // ميلان أمامي خفيف + التفاف جانبي (Banking roll) أثناء الدوران
+    r3d.robotInner.rotation.z = -0.26 * env;
+    r3d.robotInner.rotation.x = Math.max(-0.34, Math.min(0.34, turnRate * 0.055)) * env;
     pr.miniJet.scale.set(1, 0.92 + Math.sin(a.t * 36) * 0.18, 1);
   } else if (a.id === 'funny_fart') {
     if (!a.soundDone && p > 0.2) { a.soundDone = true; playIdleFunnySound('fart'); }
@@ -430,3 +468,394 @@ function updateRobotIdleAnim(dt, baseRobotY, canPlayIdle) {
   }
   return { ox, oy, oz };
 }
+
+/*****************************************************************
+ * انفجار كوميدي للروبوت عند الفشل + 3 حركات ظهور عشوائية سينمائية
+ * (emerge_ground 🌱 | drop_sky ☄️ | wind_assemble 🌪️)
+ * جميع الجسيمات محجوزة مسبقاً (Object Pool) لسرعة 60 FPS بدون تسريب ذاكرة.
+ *****************************************************************/
+const ROBOT_RESPAWN_STYLES = ['emerge_ground', 'drop_sky', 'wind_assemble'];
+
+const robotFxState = {
+  mode: null,       // null | 'explode' | 'respawn'
+  style: '',        // emerge_ground | drop_sky | wind_assemble
+  lastRespawn: '',
+  t: 0,
+  dur: 0.5,
+  originX: 0,
+  originY: 0,
+  originZ: 0,
+  pool: null,
+  poolRoot: null,
+  pendingAutoRespawn: false,
+};
+
+function playRobotBoomSound() {
+  if (typeof soundVolume !== 'undefined' && Number(soundVolume) <= 0.01) return;
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    if (!window._sharedIdleAudioCtx) window._sharedIdleAudioCtx = new AudioCtx();
+    const ctx = window._sharedIdleAudioCtx;
+    if (ctx.state === 'suspended') ctx.resume();
+    const now = ctx.currentTime;
+    const baseVol = Math.min(0.2, (typeof soundVolume !== 'undefined' ? Number(soundVolume) : 0.7) * 0.22);
+
+    // موجة صوتية هابطة للانفجار
+    const osc = ctx.createOscillator();
+    const gOsc = ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(190, now);
+    osc.frequency.exponentialRampToValueAtTime(38, now + 0.34);
+    gOsc.gain.setValueAtTime(baseVol, now);
+    gOsc.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+    osc.connect(gOsc); gOsc.connect(ctx.destination);
+    osc.start(now); osc.stop(now + 0.38);
+
+    // نبضة ضوضاء قصيرة للشرارات
+    const bufLen = Math.floor(ctx.sampleRate * 0.18);
+    const buf = ctx.createBuffer(1, bufLen, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < bufLen; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / bufLen);
+    const noise = ctx.createBufferSource();
+    noise.buffer = buf;
+    const gN = ctx.createGain();
+    gN.gain.setValueAtTime(baseVol * 0.75, now);
+    gN.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+    noise.connect(gN); gN.connect(ctx.destination);
+    noise.start(now);
+  } catch (_) {}
+}
+
+function getRobotExplosionPalette() {
+  const custom = (typeof getActiveCustomRobotConfig === 'function') ? getActiveCustomRobotConfig() : null;
+  const p = (h, fb) => (typeof parseHexToInt === 'function' ? parseHexToInt(h, fb) : fb);
+  if (custom) {
+    return [p(custom.primary, 0x4f46e5), p(custom.secondary, 0x38bdf8), p(custom.accent, 0xfacc15)];
+  }
+  const cHex = (typeof getRobotCosmeticColorHex === 'function') ? getRobotCosmeticColorHex() : 0x4f46e5;
+  return [cHex, 0x38bdf8, 0xfacc15];
+}
+
+function ensureRobotFxPool() {
+  if (typeof window === 'undefined' || !window.THREE || typeof r3d === 'undefined' || !r3d.rootGroup) return null;
+  if (robotFxState.pool && robotFxState.poolRoot === r3d.rootGroup) return robotFxState.pool;
+  const THREE = window.THREE;
+  const grp = new THREE.Group();
+  grp.name = 'robot-fx-pool';
+
+  // 18 مكعب شظايا محجوز مسبقاً
+  const debrisGeo = new THREE.BoxGeometry(0.11, 0.11, 0.11);
+  const debris = [];
+  for (let i = 0; i < 18; i++) {
+    const mat = new THREE.MeshStandardMaterial({ color: 0x4f46e5, roughness: 0.35, metalness: 0.4, transparent: true, opacity: 1 });
+    const mesh = new THREE.Mesh(debrisGeo, mat);
+    mesh.visible = false;
+    grp.add(mesh);
+    debris.push({ mesh, vx: 0, vy: 0, vz: 0, rx: 0, ry: 0, sx: 0, sy: 0, sz: 0 });
+  }
+
+  // 8 سحب دخان/غبار ناعمة
+  const smokeGeo = new THREE.SphereGeometry(0.14, 10, 10);
+  const smokes = [];
+  for (let i = 0; i < 8; i++) {
+    const mat = new THREE.MeshBasicMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.85 });
+    const mesh = new THREE.Mesh(smokeGeo, mat);
+    mesh.visible = false;
+    grp.add(mesh);
+    smokes.push({ mesh, vx: 0, vy: 0, vz: 0 });
+  }
+
+  // حلقة صدمة/وميض/غبار أرضي
+  const ringGeo = new THREE.TorusGeometry(0.32, 0.045, 8, 28);
+  ringGeo.rotateX(Math.PI / 2);
+  const ringMat = new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0 });
+  const ring = new THREE.Mesh(ringGeo, ringMat);
+  ring.visible = false;
+  grp.add(ring);
+
+  // 12 جزيئة دوامة هواء (wind_assemble)
+  const swirlGeo = new THREE.OctahedronGeometry(0.065, 0);
+  const swirls = [];
+  for (let i = 0; i < 12; i++) {
+    const mat = new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? 0x38bdf8 : 0xfef08a, transparent: true, opacity: 0.9 });
+    const mesh = new THREE.Mesh(swirlGeo, mat);
+    mesh.visible = false;
+    grp.add(mesh);
+    swirls.push({ mesh, baseAng: (i / 12) * Math.PI * 2, hOff: (i % 4) * 0.22 });
+  }
+
+  r3d.rootGroup.add(grp);
+  robotFxState.poolRoot = r3d.rootGroup;
+  robotFxState.pool = { grp, debris, smokes, ring, swirls };
+  return robotFxState.pool;
+}
+
+function hideRobotFxPool() {
+  const pl = robotFxState.pool;
+  if (!pl) return;
+  pl.debris.forEach((d) => { d.mesh.visible = false; });
+  pl.smokes.forEach((s) => { s.mesh.visible = false; });
+  pl.swirls.forEach((w) => { w.mesh.visible = false; });
+  pl.ring.visible = false;
+}
+
+function cancelRobotExplosionRespawn() {
+  robotFxState.mode = null;
+  robotFxState.pendingAutoRespawn = false;
+  robotFxState.t = 0;
+  hideRobotFxPool();
+  if (typeof r3d !== 'undefined' && r3d.robotInner) {
+    r3d.robotInner.visible = true;
+    r3d.robotInner.scale.set(1, 1, 1);
+    r3d.robotInner.rotation.set(0, r3d.robotRotY || 0, 0);
+  }
+  if (typeof r3d !== 'undefined' && r3d.robotThruster) r3d.robotThruster.visible = true;
+}
+
+function triggerRobotExplosion() {
+  if (typeof r3d === 'undefined' || !r3d.initialized || !r3d.robotGroup) return;
+  cancelRobotIdleAnim();
+  const pl = ensureRobotFxPool();
+  if (!pl) return;
+  hideRobotFxPool();
+
+  robotFxState.mode = 'explode';
+  robotFxState.t = 0;
+  robotFxState.dur = 0.46;
+  robotFxState.originX = r3d.robotPos.x;
+  robotFxState.originY = r3d.robotY;
+  robotFxState.originZ = r3d.robotPos.z;
+  robotFxState.pendingAutoRespawn = true;
+
+  const pal = getRobotExplosionPalette();
+  pl.debris.forEach((d, i) => {
+    const ang = (i / pl.debris.length) * Math.PI * 2 + (Math.random() - 0.5) * 0.4;
+    const spd = 1.6 + Math.random() * 2.2;
+    d.vx = Math.cos(ang) * spd;
+    d.vz = Math.sin(ang) * spd;
+    d.vy = 2.6 + Math.random() * 2.4;
+    d.rx = (Math.random() - 0.5) * 18;
+    d.ry = (Math.random() - 0.5) * 18;
+    d.mesh.material.color.setHex(pal[i % pal.length]);
+    d.mesh.material.opacity = 1;
+    d.mesh.position.set(robotFxState.originX, robotFxState.originY + 0.35, robotFxState.originZ);
+    d.mesh.scale.setScalar(0.85 + Math.random() * 0.5);
+    d.mesh.visible = true;
+  });
+
+  pl.smokes.forEach((s, i) => {
+    const ang = (i / pl.smokes.length) * Math.PI * 2;
+    s.vx = Math.cos(ang) * (0.45 + Math.random() * 0.55);
+    s.vz = Math.sin(ang) * (0.45 + Math.random() * 0.55);
+    s.vy = 1.0 + Math.random() * 0.8;
+    s.mesh.material.color.setHex(i % 2 === 0 ? 0xf8fafc : 0xcbd5e1);
+    s.mesh.material.opacity = 0.88;
+    s.mesh.position.set(robotFxState.originX, robotFxState.originY + 0.25, robotFxState.originZ);
+    s.mesh.scale.setScalar(0.6);
+    s.mesh.visible = true;
+  });
+
+  pl.ring.material.color.setHex(0xfef08a);
+  pl.ring.material.opacity = 0.95;
+  pl.ring.position.set(robotFxState.originX, robotFxState.originY + 0.14, robotFxState.originZ);
+  pl.ring.scale.setScalar(0.45);
+  pl.ring.visible = true;
+
+  if (r3d.robotInner) r3d.robotInner.visible = false;
+  if (r3d.robotThruster) r3d.robotThruster.visible = false;
+  playRobotBoomSound();
+}
+
+function triggerRandomRobotRespawn(forcedStyle = null) {
+  if (typeof r3d === 'undefined' || !r3d.initialized || !r3d.robotGroup) return;
+  cancelRobotIdleAnim();
+  const pl = ensureRobotFxPool();
+  if (!pl) return;
+  hideRobotFxPool();
+
+  let style = forcedStyle;
+  if (!style || !ROBOT_RESPAWN_STYLES.includes(style)) {
+    const pool = ROBOT_RESPAWN_STYLES.filter((s) => s !== robotFxState.lastRespawn);
+    style = pool[Math.floor(Math.random() * pool.length)] || 'emerge_ground';
+  }
+  robotFxState.lastRespawn = style;
+  robotFxState.mode = 'respawn';
+  robotFxState.style = style;
+  robotFxState.t = 0;
+  robotFxState.dur = style === 'wind_assemble' ? 0.85 : (style === 'drop_sky' ? 0.72 : 0.68);
+  robotFxState.originX = r3d.robotTarget.x;
+  robotFxState.originY = r3d.robotY;
+  robotFxState.originZ = r3d.robotTarget.z;
+  robotFxState.pendingAutoRespawn = false;
+
+  if (r3d.robotInner) r3d.robotInner.visible = true;
+  if (r3d.robotThruster) r3d.robotThruster.visible = true;
+
+  const pal = getRobotExplosionPalette();
+  if (style === 'emerge_ground') {
+    pl.ring.material.color.setHex(0xe2e8f0);
+    pl.ring.material.opacity = 0.85;
+    pl.ring.position.set(robotFxState.originX, robotFxState.originY + 0.05, robotFxState.originZ);
+    pl.ring.scale.setScalar(0.4);
+    pl.ring.visible = true;
+    pl.smokes.forEach((s, i) => {
+      const a = (i / pl.smokes.length) * Math.PI * 2;
+      s.vx = Math.cos(a) * 0.85; s.vz = Math.sin(a) * 0.85; s.vy = 0.35;
+      s.mesh.material.color.setHex(0xd6d3d1);
+      s.mesh.material.opacity = 0.78;
+      s.mesh.position.set(robotFxState.originX, robotFxState.originY + 0.06, robotFxState.originZ);
+      s.mesh.scale.setScalar(0.42);
+      s.mesh.visible = true;
+    });
+  } else if (style === 'drop_sky') {
+    pl.ring.material.color.setHex(0x38bdf8);
+    pl.ring.material.opacity = 0;
+    pl.ring.position.set(robotFxState.originX, robotFxState.originY + 0.05, robotFxState.originZ);
+    pl.ring.visible = false;
+  } else if (style === 'wind_assemble') {
+    pl.debris.forEach((d, i) => {
+      const ang = (i / pl.debris.length) * Math.PI * 2;
+      const rad = 1.05 + (i % 3) * 0.35;
+      d.sx = Math.cos(ang) * rad;
+      d.sy = 0.15 + (i % 5) * 0.28;
+      d.sz = Math.sin(ang) * rad;
+      d.mesh.material.color.setHex(pal[i % pal.length]);
+      d.mesh.material.opacity = 0.95;
+      d.mesh.scale.setScalar(0.9);
+      d.mesh.visible = true;
+    });
+    pl.swirls.forEach((w) => {
+      w.mesh.visible = true;
+      w.mesh.material.opacity = 0.9;
+    });
+  }
+}
+
+function easeOutElasticSoft(x) {
+  if (x <= 0) return 0;
+  if (x >= 1) return 1;
+  return 1 - Math.pow(2, -9 * x) * Math.cos(x * Math.PI * 2.5);
+}
+
+function updateRobotFx(dt, baseElevY) {
+  if (!robotFxState.mode || !r3d.robotGroup || !r3d.robotInner) return { active: false };
+  const pl = robotFxState.pool;
+  robotFxState.t += dt;
+  const p = Math.min(1, robotFxState.t / robotFxState.dur);
+
+  if (robotFxState.mode === 'explode') {
+    if (pl) {
+      pl.debris.forEach((d) => {
+        d.vy -= 9.5 * dt;
+        d.mesh.position.x += d.vx * dt;
+        d.mesh.position.y += d.vy * dt;
+        d.mesh.position.z += d.vz * dt;
+        if (d.mesh.position.y < baseElevY + 0.05) {
+          d.mesh.position.y = baseElevY + 0.05;
+          d.vy *= -0.35;
+        }
+        d.mesh.rotation.x += d.rx * dt;
+        d.mesh.rotation.y += d.ry * dt;
+        d.mesh.material.opacity = Math.max(0, 1 - p * p);
+        d.mesh.scale.setScalar(Math.max(0.05, 1 - p * 0.75));
+      });
+      pl.smokes.forEach((s) => {
+        s.mesh.position.x += s.vx * dt;
+        s.mesh.position.y += s.vy * dt;
+        s.mesh.position.z += s.vz * dt;
+        s.mesh.scale.setScalar(0.6 + p * 1.45);
+        s.mesh.material.opacity = Math.max(0, (1 - p) * 0.75);
+      });
+      pl.ring.scale.setScalar(0.45 + p * 2.6);
+      pl.ring.material.opacity = Math.max(0, (1 - p) * 0.9);
+    }
+    if (p >= 1) {
+      hideRobotFxPool();
+      robotFxState.mode = null;
+      // إبقاؤه مخفياً لحظياً حتى يضغط اللاعب إعادة الضبط أو التشغيل — أو عرض ظهور خفيف تلقائياً
+      if (r3d.robotInner) r3d.robotInner.visible = true;
+      if (r3d.robotThruster) r3d.robotThruster.visible = true;
+    }
+    return { active: true, oy: 0 };
+  }
+
+  if (robotFxState.mode === 'respawn') {
+    let oy = 0;
+    const gx = r3d.robotTarget.x;
+    const gz = r3d.robotTarget.z;
+    r3d.robotPos.x = gx;
+    r3d.robotPos.z = gz;
+
+    if (robotFxState.style === 'emerge_ground') {
+      const e = easeOutElasticSoft(p);
+      oy = -0.95 * (1 - e);
+      const sc = Math.max(0.2, Math.min(1.12, 0.35 + e * 0.65));
+      r3d.robotInner.scale.set(sc, sc, sc);
+      if (pl) {
+        pl.ring.scale.setScalar(0.45 + p * 1.9);
+        pl.ring.material.opacity = Math.max(0, (1 - p) * 0.85);
+        pl.smokes.forEach((s) => {
+          s.mesh.position.x += s.vx * dt;
+          s.mesh.position.y += s.vy * dt;
+          s.mesh.position.z += s.vz * dt;
+          s.mesh.scale.setScalar(0.42 + p * 0.75);
+          s.mesh.material.opacity = Math.max(0, (1 - p) * 0.65);
+        });
+      }
+    } else if (robotFxState.style === 'drop_sky') {
+      if (p < 0.56) {
+        const dp = p / 0.56;
+        oy = 4.2 * (1 - dp * dp);
+        r3d.robotInner.scale.set(0.92, 1.16, 0.92);
+      } else {
+        const bp = (p - 0.56) / 0.44;
+        const sq = Math.sin(bp * Math.PI) * (1 - bp * 0.5);
+        r3d.robotInner.scale.set(1 + sq * 0.38, Math.max(0.58, 1 - sq * 0.42), 1 + sq * 0.38);
+        oy = 0;
+        if (pl) {
+          pl.ring.visible = true;
+          pl.ring.scale.setScalar(0.4 + bp * 2.1);
+          pl.ring.material.opacity = Math.max(0, (1 - bp) * 0.9);
+        }
+      }
+    } else if (robotFxState.style === 'wind_assemble') {
+      const e = 1 - Math.pow(1 - p, 3);
+      r3d.robotInner.scale.setScalar(Math.max(0.08, e));
+      r3d.robotInner.rotation.y = r3d.robotRotY + (1 - e) * Math.PI * 4;
+      oy = Math.sin(p * Math.PI) * 0.25;
+      if (pl) {
+        pl.debris.forEach((d) => {
+          const spin = (1 - e) * Math.PI * 2.6;
+          const dist = 1 - e;
+          const rx = d.sx * Math.cos(spin) - d.sz * Math.sin(spin);
+          const rz = d.sx * Math.sin(spin) + d.sz * Math.cos(spin);
+          d.mesh.position.set(gx + rx * dist, baseElevY + 0.32 + d.sy * dist, gz + rz * dist);
+          d.mesh.rotation.set(robotFxState.t * 10, robotFxState.t * 8, 0);
+          d.mesh.scale.setScalar(Math.max(0.08, (1 - p * 0.85) * 0.9));
+          d.mesh.material.opacity = Math.max(0, 1 - Math.max(0, (p - 0.72) / 0.28));
+        });
+        pl.swirls.forEach((w) => {
+          const ang = w.baseAng + robotFxState.t * 9.5;
+          const rad = (1 - e * 0.85) * 0.95;
+          w.mesh.position.set(gx + Math.cos(ang) * rad, baseElevY + 0.14 + w.hOff + p * 0.75, gz + Math.sin(ang) * rad);
+          w.mesh.rotation.y += dt * 10;
+          w.mesh.material.opacity = Math.sin(p * Math.PI);
+        });
+      }
+    }
+
+    r3d.robotGroup.position.set(gx, baseElevY + oy, gz);
+    if (p >= 1) {
+      cancelRobotExplosionRespawn();
+    }
+    return { active: true, oy };
+  }
+  return { active: false };
+}
+
+window.triggerRobotExplosion = triggerRobotExplosion;
+window.triggerRandomRobotRespawn = triggerRandomRobotRespawn;
+window.cancelRobotExplosionRespawn = cancelRobotExplosionRespawn;
+window.ensureRobotFxPool = ensureRobotFxPool;
+window.updateRobotFx = updateRobotFx;
