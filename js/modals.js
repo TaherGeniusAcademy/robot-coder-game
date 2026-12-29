@@ -2,10 +2,13 @@
  * الفوز، الأوسمة، الخريطة، عارض Python الحي، ونظام .TBOT / تقارير المعلم
  *****************************************************************/
 function handleWin() {
+  const viewedForLevel = Boolean(typeof solutionViewedForLevel !== 'undefined' && solutionViewedForLevel);
+  const matchesViewedSol = viewedForLevel && typeof isCurrentProgramInViewedSolutions === 'function' && isCurrentProgramInViewedSolutions();
   const isAssisted = Boolean(
-    (typeof usedSolutionViewer !== 'undefined' && usedSolutionViewer) ||
-    (activeLevelData && activeLevelData.solutionAssisted)
+    matchesViewedSol ||
+    ((typeof usedSolutionViewer !== 'undefined' && usedSolutionViewer) && (!viewedForLevel || matchesViewedSol))
   );
+  const isAlternativeForgiven = viewedForLevel && !isAssisted;
   playSound('win');
   launchConfetti();
   if (typeof trigger3DEffect === 'function') trigger3DEffect('win', robot.r, robot.c);
@@ -193,6 +196,7 @@ function handleWin() {
       ${t('win_stat_detail', { steps: stepCount, checks: checkCount, ops: opsCount })}
     </div>
     ${isAssisted ? `<div class="col-span-2 p-2.5 rounded-xl bg-sky-50 border border-sky-300 text-[11px] font-extrabold text-sky-900 leading-relaxed">${t('win_assisted_notice')}</div>` : ''}
+    ${isAlternativeForgiven ? `<div class="col-span-2 p-2.5 rounded-xl bg-emerald-50 border border-emerald-300 text-[11px] font-extrabold text-emerald-900 leading-relaxed">${t('win_forgiven_notice')}</div>` : ''}
     ${!isAssisted && skillReport ? `<div class="col-span-2 p-2 rounded-xl bg-indigo-50/80 border border-indigo-200 text-[11px] font-bold text-indigo-900">🎓 ${escapeHtml(skillReport.advice)} (${skillReport.masteredCount}/${skillReport.totalSkills})</div>` : ''}
     ${!isCustomLevelActive && !isAssisted ? `<div class="col-span-2 text-[11px] text-emerald-700 font-extrabold">${t('win_autosaved', { who: whoStr })}</div>` : ''}
   `;
