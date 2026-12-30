@@ -1246,6 +1246,8 @@
       ta.dir = dir;
       const hlWrap = document.getElementById('algo-hl-shell');
       if (hlWrap) hlWrap.dir = dir;
+      const preEl = document.getElementById('algo-hl-pre');
+      if (preEl) preEl.dir = dir;
       ta.value = AlgoEditor.serialize(AlgoEditor.getActiveSyntax());
       if (typeof AlgoEditor.syncHighlight === 'function') AlgoEditor.syncHighlight();
     }

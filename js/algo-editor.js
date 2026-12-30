@@ -90,10 +90,12 @@
     renderQuickSnippets();
     const ta = document.getElementById('algo-code-textarea');
     const hlWrap = document.getElementById('algo-hl-shell');
+    const preEl = document.getElementById('algo-hl-pre');
     if (ta) {
       const dir = getActiveSyntax() === 'ar' ? 'rtl' : 'ltr';
       ta.dir = dir;
       if (hlWrap) hlWrap.dir = dir;
+      if (preEl) preEl.dir = dir;
       ta.value = serializeWorkspaceToAlgoCode(getActiveSyntax());
       syncAlgoHighlight();
     }
@@ -342,23 +344,32 @@
     return out + cmtPart;
   }
 
+  function syncAlgoScroll() {
+    const ta = document.getElementById('algo-code-textarea');
+    const gutterEl = document.getElementById('algo-line-gutter');
+    const preEl = document.getElementById('algo-hl-pre');
+    if (!ta) return;
+    if (preEl) {
+      preEl.scrollTop = ta.scrollTop;
+      preEl.scrollLeft = ta.scrollLeft;
+    }
+    if (gutterEl) gutterEl.scrollTop = ta.scrollTop;
+  }
+
   function syncAlgoHighlight() {
     const ta = document.getElementById('algo-code-textarea');
     const codeEl = document.getElementById('algo-hl-code');
     const gutterEl = document.getElementById('algo-line-gutter');
     const preEl = document.getElementById('algo-hl-pre');
     if (!ta || !codeEl) return;
+    if (preEl && ta.dir) preEl.dir = ta.dir;
     const lines = String(ta.value || '').split('\n');
-    codeEl.innerHTML = lines.map(highlightAlgoLine).join('\n') + (ta.value.endsWith('\n') ? '\n ' : ' ');
+    codeEl.innerHTML = lines.map(highlightAlgoLine).join('\n') + (ta.value.endsWith('\n') ? '\n\u200b' : '');
     if (gutterEl) {
       const activeLine = String(ta.value.slice(0, ta.selectionStart || 0)).split('\n').length;
       gutterEl.innerHTML = lines.map((_, i) => `<div class="${i + 1 === activeLine ? 'algo-gutter-active' : ''}">${i + 1}</div>`).join('');
     }
-    if (preEl) {
-      preEl.scrollTop = ta.scrollTop;
-      preEl.scrollLeft = ta.scrollLeft;
-    }
-    if (gutterEl) gutterEl.scrollTop = ta.scrollTop;
+    syncAlgoScroll();
   }
 
   function mountAlgoEditorInsidePanel() {
@@ -382,7 +393,7 @@
       <div class="relative">
         <div id="algo-hl-shell" class="algo-hl-shell flex rounded-xl border border-slate-700 overflow-hidden bg-[#0b1220]">
           <div id="algo-line-gutter" class="algo-line-gutter select-none shrink-0" aria-hidden="true"></div>
-          <div class="relative flex-1 min-w-0">
+          <div class="algo-hl-editor-wrap relative flex-1 min-w-0">
             <pre id="algo-hl-pre" class="algo-hl-pre" aria-hidden="true"><code id="algo-hl-code"></code></pre>
             <textarea id="algo-code-textarea" rows="8" spellcheck="false" autocomplete="off" autocapitalize="off" class="algo-hl-textarea"></textarea>
           </div>
@@ -398,10 +409,12 @@
     bindAlgoEditorEvents();
     const ta = document.getElementById('algo-code-textarea');
     const hlWrap = document.getElementById('algo-hl-shell');
+    const preEl = document.getElementById('algo-hl-pre');
     if (ta) {
       const dir = getActiveSyntax() === 'ar' ? 'rtl' : 'ltr';
       ta.dir = dir;
       if (hlWrap) hlWrap.dir = dir;
+      if (preEl) preEl.dir = dir;
       ta.value = serializeWorkspaceToAlgoCode(getActiveSyntax());
       syncAlgoHighlight();
     }
@@ -526,7 +539,7 @@
     if (!ta || ta._acBound) return;
     ta._acBound = true;
     ta.addEventListener('input', () => { syncAlgoHighlight(); updateAutoComplete(false); });
-    ta.addEventListener('scroll', () => syncAlgoHighlight());
+    ta.addEventListener('scroll', syncAlgoScroll);
     ta.addEventListener('click', () => syncAlgoHighlight());
     ta.addEventListener('keyup', () => syncAlgoHighlight());
     ta.addEventListener('keydown', (e) => {
