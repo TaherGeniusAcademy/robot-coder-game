@@ -702,11 +702,11 @@
         };
       }
 
-      // شروط سريعة مدمجة (إذا مسدود يمين/يسار، إذا فجوة اقفز)
+      // شروط سريعة مدمجة (إذا مسدود يمين/يسار، إذا فجوة اقفز) — wrapped as a valid sequence object with items[]
       if (b.type === 'if_blocked_right' || b.type === 'if_blocked_left' || b.type === 'if_pit_jump') {
         const condKey = b.type === 'if_pit_jump' ? 'pit' : 'blocked';
         const actKey = b.type === 'if_pit_jump' ? 'jump_forward' : (b.type === 'if_blocked_right' ? 'turn_right' : 'turn_left');
-        const bodyLayout = {
+        const bodyItem = {
           kind: 'action',
           blockId: null,
           label: syn.shortActions[actKey] || actKey,
@@ -714,17 +714,20 @@
           h: 34,
           cx: 59,
           outY: 34,
+          _y: 0,
         };
-        return buildIfNode(b.id, getBlockCondLabel(condKey), bodyLayout, null);
+        const bodySeq = { items: [bodyItem], w: 118, h: 34, cx: 59, outY: 34 };
+        return buildIfNode(b.id, getBlockCondLabel(condKey), bodySeq, null);
       }
 
       // شرط إذا / إذا ... وإلا
       if (b.type === 'if_cond' || b.type === 'if_else') {
+        const condKey = b.condition || b.cond || 'blocked';
         const thenSeq = layoutFlowSeq(Array.isArray(b.children) && b.children.length ? b.children : [{ id: null, type: 'wait' }], syn);
         const elseSeq = b.type === 'if_else'
           ? layoutFlowSeq(Array.isArray(b.elseChildren) && b.elseChildren.length ? b.elseChildren : [{ id: null, type: 'wait' }], syn)
           : null;
-        return buildIfNode(b.id, getBlockCondLabel(b.cond), thenSeq, elseSeq);
+        return buildIfNode(b.id, getBlockCondLabel(condKey), thenSeq, elseSeq);
       }
 
       // حلقة تكرار N مرات
@@ -770,7 +773,23 @@
           w, h, cx, outY: h,
         };
       }
-      return null;
+      // Fallback node for any unknown/extended block type (use_jetpack, shoot_laser, custom blocks)
+      const aliasMap = {
+        use_jetpack: 'fly_toggle',
+        shoot_laser: 'fire_weapon',
+        shoot: 'fire_weapon',
+      };
+      const mappedKey = aliasMap[b.type] || b.type;
+      const fallbackLbl = (syn.shortActions && syn.shortActions[mappedKey]) || (syn.actions && syn.actions[mappedKey]) || String(b.type || 'step');
+      return {
+        kind: mappedKey === 'call_f1' || mappedKey === 'call_f2' ? 'call' : 'action',
+        blockId: b.id,
+        label: fallbackLbl,
+        w: ACT_W,
+        h: ACT_H,
+        cx: ACT_W / 2,
+        outY: ACT_H,
+      };
     };
 
     const buildIfNode = (blockId, condLabel, thenSeq, elseSeq) => {
@@ -841,6 +860,7 @@
     };
 
     const emitSeq = (seq, offsetX, offsetY, outParts) => {
+      if (!seq || !Array.isArray(seq.items)) return;
       const centerX = offsetX + seq.cx;
       seq.items.forEach((it, idx) => {
         const iy = offsetY + it._y;
@@ -1101,8 +1121,8 @@
             <button type="button" onclick="resetAlgoFlowchartView()" class="w-6 h-6 rounded-md algo-action-btn font-black" title="Reset">↺</button>
           </div>
         </div>
-        <div id="algo-flowchart-viewport" class="algo-fc-viewport rounded-xl border relative overflow-hidden min-h-[260px] max-h-[400px] touch-none cursor-grab select-none">
-          <div id="algo-flowchart-stage" class="origin-top-left inline-block p-2 will-change-transform"></div>
+        <div id="algo-flowchart-viewport" class="algo-fc-viewport rounded-xl border relative overflow-hidden min-h-[260px] max-h-[400px] touch-none cursor-grab select-none flex justify-center items-start" dir="ltr">
+          <div id="algo-flowchart-stage" class="origin-top inline-block p-2 will-change-transform"></div>
         </div>
       </div>
     `;
@@ -1230,11 +1250,24 @@
       currentAlgoPlainText = built.plainText;
     }
 
-    // Flowchart
+    // Flowchart (always safe with fallback Start -> End SVG and auto-fit when visible)
     const stage = document.getElementById('algo-flowchart-stage');
     if (stage) {
-      stage.innerHTML = renderFlowchartSVG(m, f1, f2);
-      applyAlgoFlowTransform();
+      try {
+        stage.innerHTML = renderFlowchartSVG(m, f1, f2);
+      } catch (fcErr) {
+        console.warn('Flowchart render fallback:', fcErr);
+        const syn = getAlgoSyn();
+        const pal = getThemeFlowPalette();
+        algoFlowWidth = 220;
+        algoFlowHeight = 140;
+        stage.innerHTML = `<svg id="algo-flowchart-svg" xmlns="http://www.w3.org/2000/svg" width="220" height="140" viewBox="0 0 220 140" style="display:block;"><rect x="0" y="0" width="220" height="140" rx="14" fill="${pal.bg}"/><rect x="54" y="16" width="112" height="34" rx="17" fill="${pal.startFill}" stroke="${pal.startStroke}" stroke-width="2"/><text x="110" y="37" text-anchor="middle" font-size="12" font-weight="900" fill="${pal.text}">${escSvg(syn.fcStart)}</text><line x1="110" y1="50" x2="110" y2="90" stroke="${pal.line}" stroke-width="2"/><rect x="54" y="90" width="112" height="34" rx="17" fill="${pal.endFill}" stroke="${pal.endStroke}" stroke-width="2"/><text x="110" y="111" text-anchor="middle" font-size="12" font-weight="900" fill="${pal.text}">${escSvg(syn.fcEnd)}</text></svg>`;
+      }
+      if (algoSubView === 'flowchart') {
+        requestAnimationFrame(resetAlgoFlowchartView);
+      } else {
+        applyAlgoFlowTransform();
+      }
     }
 
     const curId = typeof currentExecutingBlockId !== 'undefined' ? currentExecutingBlockId : null;

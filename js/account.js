@@ -821,6 +821,22 @@ function initAccountSession() {
     return { isLoggedIn: true, resumeLevelIndex: lastSavedLevelIndex };
   }
 
+  // Instant Local Hydration for returning Cloud users (Stale-While-Revalidate — eliminates 0/270 flash!)
+  try {
+    const sessCk = typeof getSessionCookie === 'function' ? getSessionCookie('rc_active_session') : '';
+    const cachedCloud = typeof getCloudLocalCache === 'function' ? getCloudLocalCache() : null;
+    if (sessCk === 'cloud' && cachedCloud && cachedCloud.gameData) {
+      activeUsername = '';
+      isTempGuestSession = false;
+      studentName = cachedCloud.displayName || studentName || 'Player';
+      playerAvatar = cachedCloud.avatar || '';
+      applyPlayerDataToGlobals(cachedCloud.gameData);
+      updatePlayerHeaderUI();
+      if (typeof updateCloudStatusBadge === 'function') updateCloudStatusBadge('syncing');
+      return { isLoggedIn: true, resumeLevelIndex: Math.max(0, Number(lastSavedLevelIndex) || 0) };
+    }
+  } catch (_) {}
+
   // لا يوجد حساب نشط: تحميل بيانات الضيف
   safeSetStorage(ACTIVE_USER_STORAGE_KEY, '');
   loadGuestDataIntoGlobals();

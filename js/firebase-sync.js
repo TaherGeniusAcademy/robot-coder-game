@@ -17,9 +17,36 @@ const FIREBASE_CONFIG = {
 };
 
 const FIREBASE_CUSTOM_CFG_KEY = 'robot_coder_v5_firebase_config';
+const CLOUD_CACHE_STORAGE_KEY = 'robot_coder_v5_cloud_cache';
 const CLOUD_EMPTY_TTL_DAYS = 30;
 const CLOUD_ACTIVE_TTL_DAYS = 90;
 const DAY_MS = 86400000;
+
+function saveCloudLocalCache(uid, displayName, avatar, gameData) {
+  try {
+    if (!uid || !gameData) return;
+    safeSetStorage(CLOUD_CACHE_STORAGE_KEY, {
+      uid: String(uid),
+      displayName: String(displayName || ''),
+      avatar: String(avatar || ''),
+      gameData,
+      cachedAt: Date.now(),
+    });
+  } catch (_) {}
+}
+
+function getCloudLocalCache() {
+  try {
+    const c = safeGetStorage(CLOUD_CACHE_STORAGE_KEY, null);
+    return (c && c.uid && c.gameData && typeof c.gameData === 'object') ? c : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+function clearCloudLocalCache() {
+  try { safeSetStorage(CLOUD_CACHE_STORAGE_KEY, null); } catch (_) {}
+}
 
 function computeCloudAccountExpiry(userData) {
   const src = userData || {};
@@ -554,6 +581,7 @@ async function pullAndMergeCloudUserData(user) {
     // Mark profile loaded for this UID ONLY after successfully fetching & applying remote data
     cloudProfileLoadedUid = user.uid;
     if (typeof window !== 'undefined') window.cloudProfileLoaded = true;
+    saveCloudLocalCache(user.uid, studentName, playerAvatar, finalData);
 
     if (shouldWriteInitialGameData) {
       // Only write gameData when creating a brand-new Cloud profile (or after verified TTL cleanup)
@@ -649,6 +677,7 @@ async function flushCloudSync() {
       gameData: snap,
     }, { merge: true });
     await updateCloudExpiryHeartbeat(docRef, { gameData: snap, progress: snap.progress });
+    saveCloudLocalCache(fbUser.uid, studentName || fbUser.displayName || fbUser.email || 'Player', playerAvatar || '', snap);
     updateCloudStatusBadge('synced');
   } catch (err) {
     console.error('Cloud sync error:', err);
@@ -707,6 +736,7 @@ async function firebaseSignOut() {
     fbPrevUid = null;
     cloudProfileLoadedUid = null;
     cloudKnownHasProgress = false;
+    clearCloudLocalCache();
     if (typeof window !== 'undefined') window.cloudProfileLoaded = false;
     fbSigningOut = false;
     updateCloudStatusBadge('local');
