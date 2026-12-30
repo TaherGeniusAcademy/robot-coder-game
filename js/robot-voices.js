@@ -100,6 +100,7 @@
   }
 
   if (typeof document !== 'undefined') {
+    document.addEventListener('click', unlockAudio, { once: true, passive: true });
     document.addEventListener('pointerdown', unlockAudio, { once: true, passive: true });
     document.addEventListener('keydown', unlockAudio, { once: true, passive: true });
   }

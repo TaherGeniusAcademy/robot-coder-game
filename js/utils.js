@@ -80,14 +80,28 @@ function scrollChildIfNeeded(el) {
   }
 }
 
+let _audioGestureUnlocked = false;
+function _markAudioGesture() {
+  _audioGestureUnlocked = true;
+  if (audioCtx && audioCtx.state === 'suspended') {
+    audioCtx.resume().catch(() => {});
+  }
+}
+if (typeof document !== 'undefined') {
+  document.addEventListener('click', _markAudioGesture, { once: true, passive: true });
+  document.addEventListener('pointerdown', _markAudioGesture, { once: true, passive: true });
+  document.addEventListener('keydown', _markAudioGesture, { once: true, passive: true });
+}
+
 function getAudioCtx() {
+  if (!_audioGestureUnlocked) return null;
   try {
     if (!audioCtx) {
       const Ctx = window.AudioContext || window.webkitAudioContext;
       if (Ctx) audioCtx = new Ctx();
     }
     if (audioCtx && audioCtx.state === 'suspended') {
-      audioCtx.resume();
+      audioCtx.resume().catch(() => {});
     }
     return audioCtx;
   } catch (e) {

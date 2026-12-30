@@ -1,4 +1,4 @@
-const CACHE_NAME = 'robot-coder-v78';
+const CACHE_NAME = 'robot-coder-v80';
 const APP_ASSETS = [
   './',
   './index.html',
@@ -47,7 +47,8 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_ASSETS)).catch(() => {})
   );
-  // لا نفعّل skipWaiting() تلقائياً حتى لا نقطع جلسة اللاعب — ننتظر موافقة المستخدم عبر رسالة SKIP_WAITING
+  // تفعيل فوري للإصدار المصحّح حتى يتوقف حجب طلبات Firebase فوراً لدى جميع المستخدمين
+  self.skipWaiting();
 });
 
 self.addEventListener('message', (event) => {
@@ -64,42 +65,40 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-// استراتيجية Network-First صارمة (no-store للتنقل و index.html) لضمان تحميل أحدث نسخة فوراً
+// استراتيجية Network-First صارمة للملفات المحلية فقط — بدون اعتراض أي طلب خارجي أو Firebase إطلاقاً
 self.addEventListener('fetch', (event) => {
-  if (event.request.method !== 'GET') return;
-  const url = new URL(event.request.url);
-  const isSameOrigin = url.origin === self.location.origin;
+  const req = event.request;
+  if (req.method !== 'GET') return;
 
-  if (isSameOrigin) {
-    const isNav = event.request.mode === 'navigate' || url.pathname.endsWith('/') || url.pathname.endsWith('/index.html');
-    const fetchOpts = isNav ? { cache: 'no-store' } : { cache: 'no-cache' };
-    event.respondWith(
-      fetch(event.request, fetchOpts)
-        .then((res) => {
-          if (res && res.status === 200) {
-            const copy = res.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy)).catch(() => {});
-          }
-          return res;
-        })
-        .catch(() => caches.match(event.request).then((m) => m || (isNav ? caches.match('./index.html') : undefined)))
-    );
+  let url;
+  try {
+    url = new URL(req.url);
+  } catch (_) {
     return;
   }
 
-  // للمكتبات الخارجية والصور: Cache-First مع تحديث في الخلفية
+  // CRITICAL: Never intercept Firebase, Google APIs, analytics, IP APIs, or ANY cross-origin request!
+  if (url.origin !== self.location.origin) return;
+
+  const isNav = req.mode === 'navigate' || url.pathname.endsWith('/') || url.pathname.endsWith('/index.html');
+  const fetchOpts = isNav ? { cache: 'no-store' } : { cache: 'no-cache' };
   event.respondWith(
-    caches.match(event.request).then((cached) => {
-      const networkFetch = fetch(event.request)
-        .then((res) => {
-          if (res && res.status === 200) {
-            const copy = res.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy)).catch(() => {});
+    fetch(req, fetchOpts)
+      .then((res) => {
+        if (res && res.status === 200) {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(req, copy)).catch(() => {});
+        }
+        return res;
+      })
+      .catch(() =>
+        caches.match(req).then((m) => {
+          if (m) return m;
+          if (isNav) {
+            return caches.match('./index.html').then((idx) => idx || new Response('Offline', { status: 503, statusText: 'Offline' }));
           }
-          return res;
+          return new Response('', { status: 503, statusText: 'Offline' });
         })
-        .catch(() => cached);
-      return cached || networkFetch;
-    })
+      )
   );
 });

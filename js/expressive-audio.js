@@ -111,6 +111,18 @@
   };
 
   let audioCtx = null;
+  let userUnlocked = false;
+  function _unlockExprAudio() {
+    userUnlocked = true;
+    if (audioCtx && audioCtx.state === 'suspended') {
+      audioCtx.resume().catch(() => {});
+    }
+  }
+  if (typeof document !== 'undefined') {
+    document.addEventListener('click', _unlockExprAudio, { once: true, passive: true });
+    document.addEventListener('pointerdown', _unlockExprAudio, { once: true, passive: true });
+    document.addEventListener('keydown', _unlockExprAudio, { once: true, passive: true });
+  }
   let lastTriggerAt = {};
   let activeAudioEl = null;
   let urlDead = {};
@@ -132,6 +144,7 @@
   }
 
   function ensureCtx() {
+    if (!userUnlocked) return null;
     try {
       const AC = global.AudioContext || global.webkitAudioContext;
       if (!AC) return null;
