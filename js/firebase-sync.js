@@ -38,15 +38,30 @@ function computeCloudAccountExpiry(userData) {
 }
 
 function buildCloudMetaFields(userData) {
-  const exp = computeCloudAccountExpiry(userData);
-  const expiresAtVal = (typeof firebase !== 'undefined' && firebase.firestore && firebase.firestore.Timestamp && typeof firebase.firestore.Timestamp.fromMillis === 'function')
-    ? firebase.firestore.Timestamp.fromMillis(exp.expiresAtMs)
-    : new Date(exp.expiresAtMs);
-  return {
-    lastActiveAt: Date.now(),
-    accountStatus: exp.accountStatus,
-    expiresAt: expiresAtVal,
-  };
+  try {
+    const exp = computeCloudAccountExpiry(userData);
+    let expiresAtVal = new Date(exp.expiresAtMs);
+    try {
+      if (
+        typeof firebase !== 'undefined' &&
+        firebase.firestore &&
+        firebase.firestore.Timestamp &&
+        typeof firebase.firestore.Timestamp.fromMillis === 'function'
+      ) {
+        expiresAtVal = firebase.firestore.Timestamp.fromMillis(exp.expiresAtMs);
+      }
+    } catch (tsErr) {
+      console.warn('Expiry Timestamp fallback to Date:', tsErr);
+    }
+    return {
+      lastActiveAt: Date.now(),
+      accountStatus: exp.accountStatus,
+      expiresAt: expiresAtVal,
+    };
+  } catch (e) {
+    console.warn('Expiry metadata skipped:', e);
+    return null;
+  }
 }
 
 if (typeof window !== 'undefined') {
@@ -328,16 +343,23 @@ async function pullAndMergeCloudUserData(user) {
     if (snap.exists) {
       // حساب سحابي موجود: نتحقق أولاً من سياسة انتهاء الصلاحية (30 يوماً للحساب الفارغ / 90 يوماً للفعّال)
       const cloudDoc = snap.data() || {};
-      const lastActiveMs = Number(cloudDoc.lastActiveAt) ||
-        (cloudDoc.updatedAt && typeof cloudDoc.updatedAt.toMillis === 'function' ? cloudDoc.updatedAt.toMillis() : 0) ||
-        (cloudDoc.gameData && cloudDoc.gameData.lastSavedAt ? Date.parse(cloudDoc.gameData.lastSavedAt) : 0) ||
-        0;
+      let lastActiveMs = Date.now();
+      const rawLast = Number(cloudDoc.lastActiveAt);
+      if (Number.isFinite(rawLast) && rawLast > 0) {
+        lastActiveMs = rawLast;
+      } else if (cloudDoc.updatedAt && typeof cloudDoc.updatedAt.toMillis === 'function') {
+        const um = Number(cloudDoc.updatedAt.toMillis());
+        if (Number.isFinite(um) && um > 0) lastActiveMs = um;
+      } else if (cloudDoc.gameData && cloudDoc.gameData.lastSavedAt) {
+        const pm = Date.parse(cloudDoc.gameData.lastSavedAt);
+        if (Number.isFinite(pm) && pm > 0) lastActiveMs = pm;
+      }
       const expCheck = computeCloudAccountExpiry({
         progress: cloudDoc.gameData ? cloudDoc.gameData.progress : cloudDoc.progress,
         totalStars: cloudDoc.totalStars,
       });
-      if (lastActiveMs > 0 && (Date.now() - lastActiveMs) > expCheck.ttlDays * DAY_MS) {
-        await docRef.delete().catch(() => {});
+      if (Number.isFinite(lastActiveMs) && lastActiveMs > 0 && (Date.now() - lastActiveMs) > expCheck.ttlDays * DAY_MS) {
+        try { await docRef.delete(); } catch (delErr) { console.warn('Expired doc cleanup skipped:', delErr); }
         finalData = createEmptyPlayerData();
         nextAvatar = '';
         if (typeof showToast === 'function' && typeof t === 'function') {
@@ -356,6 +378,7 @@ async function pullAndMergeCloudUserData(user) {
     }
 
     isLoadingAccountOrLevel = true;
+    if (typeof isTempGuestSession !== 'undefined') isTempGuestSession = false;
     activeUsername = '';
     safeSetStorage(ACTIVE_USER_STORAGE_KEY, '');
     studentName = nextName;
@@ -363,14 +386,26 @@ async function pullAndMergeCloudUserData(user) {
     applyPlayerDataToGlobals(finalData);
     isLoadingAccountOrLevel = false;
 
-    await docRef.set({
-      displayName: studentName,
-      email: user.email || '',
-      avatar: playerAvatar || '',
-      updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
-      ...buildCloudMetaFields({ progress: finalData.progress }),
-      gameData: finalData,
-    }, { merge: true });
+    try {
+      await docRef.set({
+        displayName: studentName,
+        email: user.email || '',
+        avatar: playerAvatar || '',
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+        gameData: finalData,
+      }, { merge: true });
+    } catch (saveErr) {
+      console.warn('Cloud profile save skipped:', saveErr);
+    }
+
+    try {
+      const meta = buildCloudMetaFields({ progress: finalData.progress });
+      if (meta) {
+        await docRef.set(meta, { merge: true });
+      }
+    } catch (e) {
+      console.warn('Expiry update skipped:', e);
+    }
 
     const targetIdx = Math.max(0, Math.min(LEVELS.length - 1, Number(finalData.lastLevelIndex) || 0));
     if (typeof setSessionCookie === 'function') {
@@ -378,7 +413,7 @@ async function pullAndMergeCloudUserData(user) {
       if (typeof WELCOME_SHOWN_SESSION_KEY !== 'undefined') setSessionCookie(WELCOME_SHOWN_SESSION_KEY, '1');
     }
     document.body.classList.remove('auth-gate-active');
-  if (typeof maybeShowDailyChallengeToast === 'function') maybeShowDailyChallengeToast(1200);
+    if (typeof maybeShowDailyChallengeToast === 'function') maybeShowDailyChallengeToast(1200);
     document.body.style.overflow = '';
     const wScr2 = document.getElementById('welcome-screen');
     if (wScr2 && !wScr2.classList.contains('hidden')) {
@@ -398,7 +433,14 @@ async function pullAndMergeCloudUserData(user) {
     }
     updateCloudStatusBadge('synced');
   } catch (err) {
-    console.warn('Cloud pull error:', err);
+    console.error('Cloud auth error:', err);
+    // Keep the valid Firebase Auth user signed in to their Cloud profile — never fall back to Guest
+    if (typeof isTempGuestSession !== 'undefined') isTempGuestSession = false;
+    activeUsername = '';
+    studentName = user.displayName || user.email || studentName || 'Player';
+    document.body.classList.remove('auth-gate-active');
+    document.body.style.overflow = '';
+    if (typeof updatePlayerHeaderUI === 'function') updatePlayerHeaderUI();
     updateCloudStatusBadge('error');
   } finally {
     fbIsPulling = false;
@@ -419,17 +461,25 @@ async function flushCloudSync() {
   if (!isCloudSignedIn() || !fbDb || fbIsPulling || fbSigningOut) return;
   try {
     const snap = snapshotCurrentPlayerData();
-    await fbDb.collection('users').doc(fbUser.uid).set({
+    const docRef = fbDb.collection('users').doc(fbUser.uid);
+    await docRef.set({
       displayName: studentName || fbUser.displayName || fbUser.email || 'Player',
       email: fbUser.email || '',
       avatar: playerAvatar || '',
       updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
-      ...buildCloudMetaFields({ progress: snap.progress }),
       gameData: snap,
     }, { merge: true });
+    try {
+      const meta = buildCloudMetaFields({ progress: snap.progress });
+      if (meta) {
+        await docRef.set(meta, { merge: true });
+      }
+    } catch (e) {
+      console.warn('Expiry update skipped:', e);
+    }
     updateCloudStatusBadge('synced');
   } catch (err) {
-    console.warn('Cloud sync error:', err);
+    console.error('Cloud sync error:', err);
     updateCloudStatusBadge('error');
   }
 }
@@ -571,6 +621,7 @@ async function handleCloudGoogleLogin() {
     if (typeof closeAccountModal === 'function') closeAccountModal();
     playSound('win');
   } catch (err) {
+    console.error('Cloud auth error:', err);
     showToast(`⚠️ ${err.message || 'Google sign-in failed'}`, 2600);
     playSound('error');
   }
@@ -599,6 +650,7 @@ async function handleCloudEmailSubmit(mode, emailId, passId, nameId, statusFn) {
     if (typeof closeAccountModal === 'function') closeAccountModal();
     playSound('win');
   } catch (err) {
+    console.error('Cloud auth error:', err);
     statusFn(`❌ ${err.message || 'Authentication error'}`, 'error');
     playSound('error');
   }
