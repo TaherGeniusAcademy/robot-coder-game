@@ -221,6 +221,7 @@ function resetBoardState() {
   const bubble = document.getElementById('robot-wait-bubble');
   if (bubble) bubble.classList.add('hidden');
   hideFeedback();
+  if (typeof RobotVoices !== 'undefined' && typeof RobotVoices.stopAll === 'function') RobotVoices.stopAll(true);
   if (typeof cancelRobotIdleAnim === 'function') cancelRobotIdleAnim();
   if (typeof r3d !== 'undefined') {
     r3d.robotHasSnap = false;
@@ -1350,6 +1351,7 @@ async function runProgram() {
     stopExecution();
     return;
   }
+  if (typeof RobotVoices !== 'undefined' && typeof RobotVoices.stopAll === 'function') RobotVoices.stopAll(true);
   if (typeof cancelRobotIdleAnim === 'function') cancelRobotIdleAnim();
   if (typeof cancelRobotExplosionRespawn === 'function') cancelRobotExplosionRespawn();
   if (typeof workspaceInputMode !== 'undefined' && workspaceInputMode === 'python' && typeof applyEditablePythonToBlocks === 'function') {
@@ -1434,6 +1436,7 @@ function stepProgram() {
     return;
   }
 
+  if (typeof RobotVoices !== 'undefined' && typeof RobotVoices.stopAll === 'function') RobotVoices.stopAll(true);
   if (typeof cancelRobotIdleAnim === 'function') cancelRobotIdleAnim();
   if (typeof cancelRobotExplosionRespawn === 'function') cancelRobotExplosionRespawn();
   if (!stepGenerator) {

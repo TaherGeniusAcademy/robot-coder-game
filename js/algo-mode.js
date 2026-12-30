@@ -1109,6 +1109,9 @@
 
     wsList.parentNode.insertBefore(wrap, wsList.nextSibling);
     bindAlgoFlowPanZoom();
+    if (typeof AlgoEditor !== 'undefined' && typeof AlgoEditor.mount === 'function') {
+      AlgoEditor.mount();
+    }
     refreshAlgoModeTranslations();
     updateAlgoSubTabUI();
   }
@@ -1236,6 +1239,12 @@
 
     const curId = typeof currentExecutingBlockId !== 'undefined' ? currentExecutingBlockId : null;
     highlightAlgoBlock(curId);
+
+    const ta = document.getElementById('algo-code-textarea');
+    if (ta && document.activeElement !== ta && typeof AlgoEditor !== 'undefined' && typeof AlgoEditor.serialize === 'function') {
+      ta.dir = AlgoEditor.getActiveSyntax() === 'ar' ? 'rtl' : 'ltr';
+      ta.value = AlgoEditor.serialize(AlgoEditor.getActiveSyntax());
+    }
   }
 
   function highlightAlgoBlock(blockId) {

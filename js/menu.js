@@ -83,11 +83,24 @@ function renderMenuDrawerDynamic() {
     }).join('');
   }
 
-  // مزامنة شريط الصوت
+  // مزامنة شريط الصوت + خيار صوت الروبوت + وضع علم الهدف
   const mRange = document.getElementById('menu-sound-range');
   if (mRange) mRange.value = String(Math.round((Number(soundVolume) || 0) * 100));
   const mLbl = document.getElementById('menu-sound-label');
   if (mLbl) mLbl.textContent = `${Math.round((Number(soundVolume) || 0) * 100)}%`;
+
+  const vBtn = document.getElementById('menu-voice-toggle-btn');
+  if (vBtn && typeof RobotVoices !== 'undefined') {
+    const on = RobotVoices.isEnabled();
+    vBtn.textContent = on ? t('robot_voice_on') : t('robot_voice_off');
+    vBtn.className = `py-2 px-2 rounded-xl text-[11px] font-black border transition ${on ? 'bg-emerald-50 text-emerald-800 border-emerald-300' : 'bg-slate-100 text-slate-600 border-slate-300'}`;
+  }
+  const fBtn = document.getElementById('menu-flag-mode-btn');
+  if (fBtn && typeof getGoalFlagMode === 'function') {
+    const isCountry = getGoalFlagMode() === 'country';
+    fBtn.textContent = isCountry ? t('flag_mode_country') : t('flag_mode_lang');
+    fBtn.className = `py-2 px-2 rounded-xl text-[11px] font-black border transition ${isCountry ? 'bg-sky-50 text-sky-800 border-sky-300' : 'bg-indigo-50 text-indigo-800 border-indigo-300'}`;
+  }
 }
 
 document.addEventListener('keydown', (e) => {

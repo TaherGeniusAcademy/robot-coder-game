@@ -227,8 +227,14 @@ function getCurrentGridFor3D() {
 
 function init3DEngine() {
   if (r3d.initialized) return true;
+  if (typeof MobileWebGLGuard !== 'undefined' && typeof document !== 'undefined' && document.body && document.body.classList.contains('auth-gate-active')) {
+    return false;
+  }
   const host = document.getElementById('board-3d-wrap');
   if (!host) return false;
+  if ((host.clientWidth || 0) < 32 || (host.clientHeight || 0) < 32) {
+    return false;
+  }
 
   if (!canUseThreeWebGL()) {
     r3d.available = false;
@@ -241,13 +247,27 @@ function init3DEngine() {
     const width = Math.max(240, host.clientWidth || 380);
     const height = Math.max(240, host.clientHeight || 380);
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    const safeOpts = (typeof MobileWebGLGuard !== 'undefined' && typeof MobileWebGLGuard.getSafeRendererOptions === 'function')
+      ? MobileWebGLGuard.getSafeRendererOptions()
+      : { antialias: true, alpha: true, powerPreference: 'high-performance', maxPixelRatio: Math.min(window.devicePixelRatio || 1, 1.5), enableShadows: true, maxShadowMapSize: 512 };
+
+    const renderer = new THREE.WebGLRenderer({
+      antialias: !!safeOpts.antialias,
+      alpha: true,
+      powerPreference: safeOpts.powerPreference || 'high-performance',
+      preserveDrawingBuffer: false,
+      stencil: false,
+      depth: true,
+    });
+    renderer.setPixelRatio(safeOpts.maxPixelRatio || Math.min(window.devicePixelRatio || 1, 1.5));
     renderer.setSize(width, height);
-    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.enabled = safeOpts.enableShadows !== false;
     renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.shadowMap.autoUpdate = false;
     renderer.shadowMap.needsUpdate = true;
+    if (typeof MobileWebGLGuard !== 'undefined' && typeof MobileWebGLGuard.attachCanvasLifecycle === 'function') {
+      MobileWebGLGuard.attachCanvasLifecycle(renderer.domElement);
+    }
     r3d.canvasW = width;
     r3d.canvasH = height;
     if (THREE.ACESFilmicToneMapping) {
@@ -2396,7 +2416,9 @@ function start3DLoop() {
   if (r3d.animId) return;
   const tick = (now) => {
     r3d.animId = requestAnimationFrame(tick);
-    if (!viewMode3D || !r3d.available || !r3d.initialized) return;
+    if (r3d.paused) return;
+    if (typeof MobileWebGLGuard !== 'undefined' && !MobileWebGLGuard.shouldRender3DFrame()) return;
+    if (!viewMode3D || !r3d.available || !r3d.initialized || !r3d.renderer) return;
 
     const dt = Math.min(0.05, Math.max(0.001, (now - r3d.lastFrameTime) / 1000));
     r3d.lastFrameTime = now;
@@ -2628,8 +2650,9 @@ function start3DLoop() {
       r3d.skyParticles.rotation.y += dt * 0.04;
     }
 
-    // تحديث روبوت الشبح الشفاف وكاميرا النصر السينمائية
+    // تحديث روبوت الشبح الشفاف وأصوات/مؤثرات الروبوت وكاميرا النصر السينمائية
     if (typeof updateGhost3D === 'function') updateGhost3D(dt);
+    if (typeof RobotVoices !== 'undefined' && typeof RobotVoices.updateVfx === 'function') RobotVoices.updateVfx(dt);
     if (typeof updateVictoryOrbit3D === 'function') updateVictoryOrbit3D(dt);
 
     // تحديث الكاميرات مباشرةً بعد تحديث حركة الروبوت والخمول لضمان صفر تأخير (POV / PiP / Follow)!
@@ -2990,9 +3013,13 @@ function isWebGL3DActive() {
 }
 
 function sync2DRobotSpriteVisibility() {
+  const hide2d = isWebGL3DActive();
+  if (typeof MobileWebGLGuard !== 'undefined' && typeof MobileWebGLGuard.sync2DSpriteVisibility === 'function') {
+    MobileWebGLGuard.sync2DSpriteVisibility(hide2d);
+    return;
+  }
   const sprite2d = document.getElementById('robot-sprite');
   if (!sprite2d) return;
-  const hide2d = isWebGL3DActive();
   if (hide2d) {
     sprite2d.classList.add('hidden');
     sprite2d.setAttribute('data-hidden-3d', '1');
@@ -3134,94 +3161,184 @@ function drawFivePointStar(ctx, cx, cy, outerR, innerR, color) {
   ctx.restore();
 }
 
-function createLanguageFlagTexture(lang = 'ar') {
-  const key = LANG_FLAG_EMOJI_MAP[lang] ? lang : 'en';
-  if (_langFlagTexCache[key]) return _langFlagTexCache[key];
-  const cv = document.createElement('canvas');
-  cv.width = 128; cv.height = 84;
-  const ctx = cv.getContext('2d');
-  const W = 128, H = 84;
-
-  if (key === 'ar') {
-    // علم الجزائر 🇩🇿
+function drawFlagByCountryISO(ctx, iso, W, H) {
+  const c = String(iso || '').toUpperCase();
+  if (c === 'DZ') {
     ctx.fillStyle = '#006233'; ctx.fillRect(0, 0, W / 2, H);
     ctx.fillStyle = '#ffffff'; ctx.fillRect(W / 2, 0, W / 2, H);
-    ctx.fillStyle = '#d21034';
-    ctx.beginPath(); ctx.arc(W / 2, H / 2, 22, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath(); ctx.arc(W / 2 + 5.5, H / 2, 17.5, 0, Math.PI * 2); ctx.fill();
-    ctx.save();
-    ctx.beginPath(); ctx.rect(0, 0, W / 2, H); ctx.clip();
-    ctx.fillStyle = '#006233';
-    ctx.beginPath(); ctx.arc(W / 2 + 5.5, H / 2, 17.5, 0, Math.PI * 2); ctx.fill();
-    ctx.restore();
+    ctx.fillStyle = '#d21034'; ctx.beginPath(); ctx.arc(W / 2, H / 2, 22, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(W / 2 + 5.5, H / 2, 17.5, 0, Math.PI * 2); ctx.fill();
+    ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W / 2, H); ctx.clip();
+    ctx.fillStyle = '#006233'; ctx.beginPath(); ctx.arc(W / 2 + 5.5, H / 2, 17.5, 0, Math.PI * 2); ctx.fill(); ctx.restore();
     drawFivePointStar(ctx, W / 2 + 12, H / 2, 9, 3.6, '#d21034');
-  } else if (key === 'fr') {
-    // علم فرنسا 🇫🇷
+  } else if (c === 'MA') {
+    ctx.fillStyle = '#c1272d'; ctx.fillRect(0, 0, W, H);
+    drawFivePointStar(ctx, W / 2, H / 2, 18, 7.5, '#006233');
+  } else if (c === 'TN') {
+    ctx.fillStyle = '#e70013'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(W / 2, H / 2, 22, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#e70013'; ctx.beginPath(); ctx.arc(W / 2, H / 2, 15, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(W / 2 + 4, H / 2, 12, 0, Math.PI * 2); ctx.fill();
+    drawFivePointStar(ctx, W / 2 + 7, H / 2, 7.5, 3, '#e70013');
+  } else if (c === 'EG') {
+    ctx.fillStyle = '#ce1126'; ctx.fillRect(0, 0, W, H / 3);
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, H / 3, W, H / 3);
+    ctx.fillStyle = '#000000'; ctx.fillRect(0, (H * 2) / 3, W, H / 3 + 1);
+    ctx.fillStyle = '#c09300'; ctx.fillRect(W / 2 - 5, H / 2 - 7, 10, 14);
+  } else if (c === 'SA') {
+    ctx.fillStyle = '#006c35'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(26, H * 0.62, W - 52, 5);
+    ctx.font = 'bold 20px Cairo, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('لا إله إلا الله', W / 2, H * 0.45);
+  } else if (c === 'AE') {
+    ctx.fillStyle = '#00732f'; ctx.fillRect(0, 0, W, H / 3);
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, H / 3, W, H / 3);
+    ctx.fillStyle = '#000000'; ctx.fillRect(0, (H * 2) / 3, W, H / 3 + 1);
+    ctx.fillStyle = '#ff0000'; ctx.fillRect(0, 0, W * 0.28, H);
+  } else if (c === 'IQ') {
+    ctx.fillStyle = '#ce1126'; ctx.fillRect(0, 0, W, H / 3);
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, H / 3, W, H / 3);
+    ctx.fillStyle = '#000000'; ctx.fillRect(0, (H * 2) / 3, W, H / 3 + 1);
+    ctx.fillStyle = '#007a3d'; ctx.font = 'bold 18px Cairo, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('الله أكبر', W / 2, H / 2 + 6);
+  } else if (c === 'JO') {
+    ctx.fillStyle = '#000000'; ctx.fillRect(0, 0, W, H / 3);
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, H / 3, W, H / 3);
+    ctx.fillStyle = '#007a3d'; ctx.fillRect(0, (H * 2) / 3, W, H / 3 + 1);
+    ctx.fillStyle = '#ce1126'; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(W * 0.42, H / 2); ctx.lineTo(0, H); ctx.closePath(); ctx.fill();
+    drawFivePointStar(ctx, 18, H / 2, 7, 2.8, '#ffffff');
+  } else if (c === 'FR') {
     ctx.fillStyle = '#0055a4'; ctx.fillRect(0, 0, W / 3, H);
     ctx.fillStyle = '#ffffff'; ctx.fillRect(W / 3, 0, W / 3, H);
     ctx.fillStyle = '#ef4135'; ctx.fillRect((W * 2) / 3, 0, W / 3 + 1, H);
-  } else if (key === 'en') {
-    // علم الولايات المتحدة 🇺🇸
-    const stripeH = H / 13;
-    for (let i = 0; i < 13; i++) {
-      ctx.fillStyle = i % 2 === 0 ? '#b22234' : '#ffffff';
-      ctx.fillRect(0, i * stripeH, W, stripeH + 0.6);
-    }
-    ctx.fillStyle = '#3c3b6e';
-    ctx.fillRect(0, 0, W * 0.46, stripeH * 7);
-    for (let r = 0; r < 5; r++) {
-      for (let c = 0; c < 6; c++) {
-        ctx.fillStyle = '#ffffff';
-        ctx.beginPath();
-        ctx.arc(5 + c * 9.5, 4.5 + r * 8.6, 1.5, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
-  } else if (key === 'de') {
-    // علم ألمانيا 🇩🇪
+  } else if (c === 'US') {
+    const sh = H / 13;
+    for (let i = 0; i < 13; i++) { ctx.fillStyle = i % 2 === 0 ? '#b22234' : '#ffffff'; ctx.fillRect(0, i * sh, W, sh + 0.6); }
+    ctx.fillStyle = '#3c3b6e'; ctx.fillRect(0, 0, W * 0.46, sh * 7);
+    for (let r = 0; r < 5; r++) for (let cl = 0; cl < 6; cl++) { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(5 + cl * 9.5, 4.5 + r * 8.6, 1.5, 0, Math.PI * 2); ctx.fill(); }
+  } else if (c === 'GB') {
+    ctx.fillStyle = '#012169'; ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 14; ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(W,H); ctx.moveTo(W,0); ctx.lineTo(0,H); ctx.stroke();
+    ctx.strokeStyle = '#c8102e'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(W,H); ctx.moveTo(W,0); ctx.lineTo(0,H); ctx.stroke();
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(W/2 - 11, 0, 22, H); ctx.fillRect(0, H/2 - 11, W, 22);
+    ctx.fillStyle = '#c8102e'; ctx.fillRect(W/2 - 6, 0, 12, H); ctx.fillRect(0, H/2 - 6, W, 12);
+  } else if (c === 'DE') {
     ctx.fillStyle = '#000000'; ctx.fillRect(0, 0, W, H / 3);
     ctx.fillStyle = '#dd0000'; ctx.fillRect(0, H / 3, W, H / 3);
     ctx.fillStyle = '#ffce00'; ctx.fillRect(0, (H * 2) / 3, W, H / 3 + 1);
-  } else if (key === 'ja') {
-    // علم اليابان 🇯🇵
+  } else if (c === 'JP') {
     ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = '#bc002d';
-    ctx.beginPath(); ctx.arc(W / 2, H / 2, 23, 0, Math.PI * 2); ctx.fill();
-  } else if (key === 'zh') {
-    // علم الصين 🇨🇳
+    ctx.fillStyle = '#bc002d'; ctx.beginPath(); ctx.arc(W / 2, H / 2, 23, 0, Math.PI * 2); ctx.fill();
+  } else if (c === 'CN') {
     ctx.fillStyle = '#de2910'; ctx.fillRect(0, 0, W, H);
     drawFivePointStar(ctx, 22, 22, 12, 4.6, '#ffde00');
     drawFivePointStar(ctx, 41, 10, 4.2, 1.6, '#ffde00');
     drawFivePointStar(ctx, 47, 19, 4.2, 1.6, '#ffde00');
     drawFivePointStar(ctx, 47, 30, 4.2, 1.6, '#ffde00');
     drawFivePointStar(ctx, 40, 39, 4.2, 1.6, '#ffde00');
-  } else if (key === 'tr') {
-    // علم تركيا 🇹🇷
+  } else if (c === 'TR') {
     ctx.fillStyle = '#e30a17'; ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath(); ctx.arc(48, H / 2, 22, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#e30a17';
-    ctx.beginPath(); ctx.arc(54, H / 2, 17.6, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(48, H / 2, 22, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#e30a17'; ctx.beginPath(); ctx.arc(54, H / 2, 17.6, 0, Math.PI * 2); ctx.fill();
     drawFivePointStar(ctx, 74, H / 2, 9.5, 3.8, '#ffffff');
+  } else {
+    // رسم علم أي دولة أخرى تلقائياً عبر إيموجي المؤشر الإقليمي
+    ctx.fillStyle = '#e2e8f0'; ctx.fillRect(0, 0, W, H);
+    ctx.font = '56px "Segoe UI Emoji", "Apple Color Emoji", sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(isoToFlagEmoji(c), W / 2, H / 2 + 4);
   }
+}
 
+const COUNTRY_CODE_KEY = 'robot_coder_country_code';
+const GOAL_FLAG_MODE_KEY = 'robot_coder_goal_flag_mode';
+const LANG_TO_ISO = { ar: 'DZ', fr: 'FR', en: 'US', de: 'DE', ja: 'JP', zh: 'CN', tr: 'TR' };
+
+function isoToFlagEmoji(iso) {
+  const c = String(iso || '').toUpperCase();
+  if (!/^[A-Z]{2}$/.test(c)) return '🏁';
+  return String.fromCodePoint(127397 + c.charCodeAt(0), 127397 + c.charCodeAt(1));
+}
+
+function getGoalFlagMode() {
+  try { return localStorage.getItem(GOAL_FLAG_MODE_KEY) === 'lang' ? 'lang' : 'country'; } catch (_) { return 'country'; }
+}
+
+function toggleGoalFlagMode() {
+  const next = getGoalFlagMode() === 'country' ? 'lang' : 'country';
+  try { localStorage.setItem(GOAL_FLAG_MODE_KEY, next); } catch (_) {}
+  refreshGoalFlagTextures();
+  if (typeof renderGrid === 'function') renderGrid();
+  if (typeof renderMenuDrawerDynamic === 'function') renderMenuDrawerDynamic();
+  return next;
+}
+
+function getEffectiveFlagISO(lang = (typeof currentLang !== 'undefined' ? currentLang : 'ar')) {
+  if (getGoalFlagMode() === 'country') {
+    try {
+      const cached = localStorage.getItem(COUNTRY_CODE_KEY);
+      if (cached && /^[A-Z]{2}$/.test(cached)) return cached;
+    } catch (_) {}
+  }
+  return LANG_TO_ISO[lang] || 'DZ';
+}
+
+function detectPlayerCountryCode() {
+  try {
+    const cached = localStorage.getItem(COUNTRY_CODE_KEY);
+    if (cached && /^[A-Z]{2}$/.test(cached)) return Promise.resolve(cached);
+  } catch (_) {}
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return Promise.resolve(null);
+  const ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+  const timer = ctrl ? setTimeout(() => ctrl.abort(), 3000) : null;
+  return fetch('https://api.country.is/', ctrl ? { signal: ctrl.signal } : {})
+    .then((r) => (r && r.ok ? r.json() : null))
+    .then((data) => {
+      if (timer) clearTimeout(timer);
+      const code = data && data.country ? String(data.country).toUpperCase() : '';
+      if (/^[A-Z]{2}$/.test(code)) {
+        try { localStorage.setItem(COUNTRY_CODE_KEY, code); } catch (_) {}
+        refreshGoalFlagTextures();
+        if (typeof renderGrid === 'function') renderGrid();
+        return code;
+      }
+      return null;
+    })
+    .catch(() => { if (timer) clearTimeout(timer); return null; });
+}
+
+function createLanguageFlagTexture(lang = 'ar') {
+  const iso = getEffectiveFlagISO(lang);
+  if (_langFlagTexCache[iso]) return _langFlagTexCache[iso];
+  const cv = document.createElement('canvas');
+  cv.width = 128; cv.height = 84;
+  const ctx = cv.getContext('2d');
+  drawFlagByCountryISO(ctx, iso, 128, 84);
   ctx.strokeStyle = 'rgba(15,23,42,0.22)';
   ctx.lineWidth = 2;
-  ctx.strokeRect(1, 1, W - 2, H - 2);
+  ctx.strokeRect(1, 1, 126, 82);
 
   if (typeof window !== 'undefined' && window.THREE && window.THREE.CanvasTexture) {
     const tex = new window.THREE.CanvasTexture(cv);
     if (window.THREE.SRGBColorSpace) tex.colorSpace = window.THREE.SRGBColorSpace;
     tex.needsUpdate = true;
-    _langFlagTexCache[key] = tex;
+    _langFlagTexCache[iso] = tex;
     return tex;
   }
   return cv;
 }
 
 function getGoalFlagEmoji(lang = (typeof currentLang !== 'undefined' ? currentLang : 'ar')) {
-  return LANG_FLAG_EMOJI_MAP[lang] || '🏁';
+  const iso = getEffectiveFlagISO(lang);
+  return isoToFlagEmoji(iso);
+}
+
+window.detectPlayerCountryCode = detectPlayerCountryCode;
+window.getGoalFlagMode = getGoalFlagMode;
+window.toggleGoalFlagMode = toggleGoalFlagMode;
+window.isoToFlagEmoji = isoToFlagEmoji;
+window.getEffectiveFlagISO = getEffectiveFlagISO;
+
+if (typeof window !== 'undefined') {
+  setTimeout(() => { try { detectPlayerCountryCode(); } catch (_) {} }, 1800);
 }
 
 function refreshGoalFlagTextures() {
@@ -3239,3 +3356,36 @@ function refreshGoalFlagTextures() {
 window.createLanguageFlagTexture = createLanguageFlagTexture;
 window.getGoalFlagEmoji = getGoalFlagEmoji;
 window.refreshGoalFlagTextures = refreshGoalFlagTextures;
+
+// تسجيل دورة حياة WebGL للهواتف ومنع استهلاك الذاكرة خلف شاشة الدخول
+if (typeof document !== 'undefined' && typeof MobileWebGLGuard !== 'undefined') {
+  const bindGuard = () => {
+    MobileWebGLGuard.register({
+      onBoot3D: () => {
+        if (!viewMode3D) {
+          sync2DRobotSpriteVisibility();
+          return true;
+        }
+        const ok = init3DEngine();
+        apply2DOr3DContainerClasses();
+        if (ok) {
+          resize3DRenderer();
+          sync3DBoard();
+        }
+        return ok;
+      },
+      onResize3D: () => resize3DRenderer(),
+      onPause3D: () => { r3d.paused = true; },
+      onResume3D: () => {
+        r3d.paused = false;
+        r3d.lastFrameTime = performance.now();
+        if (viewMode3D && r3d.initialized && r3d.available) {
+          resize3DRenderer();
+          sync3DBoard();
+        }
+      },
+    });
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bindGuard);
+  else bindGuard();
+}

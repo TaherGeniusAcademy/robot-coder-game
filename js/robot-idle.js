@@ -522,6 +522,9 @@ function cancelRobotIdleAnim() {
   }
   hideBuddyBot();
   hideJetpackRibbon();
+  if (typeof RobotVoices !== 'undefined' && typeof RobotVoices.stopAll === 'function') {
+    RobotVoices.stopAll(true);
+  }
   if (robotIdleState.active && typeof r3d !== 'undefined') {
     const a = robotIdleState.active;
     if (r3d.robotEyeL && r3d.robotEyeL.material && a.eyeLColor != null) {
@@ -712,6 +715,11 @@ function pickNextIdleAnim(forcedId = null, forcedSub = null) {
     hiFiveDone: false,
     eyeLColor, eyeLEmis, eyeRColor, eyeREmis,
   };
+  if (typeof RobotVoices !== 'undefined' && typeof RobotVoices.speakIdle === 'function') {
+    if (['wave_hi','angry_glare','curious_scan','jetpack_panic','mini_party','happy_spin','oil_coffee_sip','robot_sneeze','breakdance_spin','cool_sunglasses','buddy_visit'].includes(chosen.id)) {
+      RobotVoices.speakIdle(chosen.id);
+    }
+  }
 }
 
 function forceTriggerIdleAnim(id, sub = null) {

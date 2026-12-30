@@ -202,50 +202,59 @@ function applySwUpdateNow() {
 }
 
 function registerServiceWorker() {
-  try {
-    // منع تكرار ظهور لافتة التحديث فوراً بعد أن ضغط اللاعب «تحديث الآن»
-    try {
-      if (window.sessionStorage && window.sessionStorage.getItem('sw_just_updated') === '1') {
-        window.sessionStorage.removeItem('sw_just_updated');
-        swSuppressBannerThisLoad = true;
-      }
-    } catch (_) {}
+  if (!('serviceWorker' in navigator) || (location.protocol !== 'http:' && location.protocol !== 'https:')) return;
+  const CURRENT_APP_VER = 'v69'; // Keep strictly synced with CACHE_NAME in sw.js!
+  const VER_STORAGE_KEY = 'robot_coder_active_sw_ver';
+  let bannerShown = false;
 
-    if ('serviceWorker' in navigator && (location.protocol === 'http:' || location.protocol === 'https:')) {
-      let swRefreshing = false;
-      navigator.serviceWorker.addEventListener('controllerchange', () => {
-        // ممنوع إعادة تحميل الصفحة تلقائياً أثناء اللعب — فقط بعد ضغط اللاعب على «تحديث الآن»!
-        if (!userRequestedSwUpdate || swRefreshing) return;
-        swRefreshing = true;
-        window.location.reload();
-      });
-      navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
-        .then((reg) => {
-          if (!reg) return;
-          pendingSwRegistration = reg;
-          if (swSuppressBannerThisLoad) {
-            if (reg.waiting) {
-              try { reg.waiting.postMessage({ type: 'SKIP_WAITING' }); } catch (_) {}
-            }
-            return;
-          }
-          if (reg.waiting && navigator.serviceWorker.controller) {
-            showSwUpdateBanner(reg);
-          }
-          reg.addEventListener('updatefound', () => {
-            const installing = reg.installing;
-            if (!installing) return;
-            installing.addEventListener('statechange', () => {
-              if (!swSuppressBannerThisLoad && installing.state === 'installed' && navigator.serviceWorker.controller) {
-                showSwUpdateBanner(reg);
-              }
-            });
-          });
-          if (typeof reg.update === 'function') reg.update().catch(() => {});
-        })
-        .catch(() => {});
+  function showUpdateBannerOnce(waitingWorker) {
+    if (bannerShown || !waitingWorker) return;
+    const savedVer = localStorage.getItem(VER_STORAGE_KEY);
+    if (!savedVer || savedVer === CURRENT_APP_VER) {
+      localStorage.setItem(VER_STORAGE_KEY, CURRENT_APP_VER);
+      return;
     }
-  } catch (e) {}
+    bannerShown = true;
+    showSwUpdateBanner(pendingSwRegistration);
+    const btnNow = document.getElementById('sw-update-now-btn');
+    if (btnNow) {
+      btnNow.onclick = () => {
+        localStorage.setItem(VER_STORAGE_KEY, CURRENT_APP_VER);
+        userRequestedSwUpdate = true;
+        waitingWorker.postMessage({ type: 'SKIP_WAITING' });
+      };
+    }
+  }
+
+  const hadController = !!navigator.serviceWorker.controller;
+  if (!localStorage.getItem(VER_STORAGE_KEY)) {
+    localStorage.setItem(VER_STORAGE_KEY, CURRENT_APP_VER);
+  }
+
+  navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then((reg) => {
+    pendingSwRegistration = reg;
+    if (hadController && reg.waiting) showUpdateBannerOnce(reg.waiting);
+
+    reg.addEventListener('updatefound', () => {
+      const newWorker = reg.installing;
+      if (!newWorker) return;
+      newWorker.addEventListener('statechange', () => {
+        if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+          bannerShown = false;
+          localStorage.setItem(VER_STORAGE_KEY, 'outdated');
+          showUpdateBannerOnce(newWorker);
+        }
+      });
+    });
+  }).catch(() => {});
+
+  let reloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (reloaded || !hadController || !userRequestedSwUpdate) return;
+    reloaded = true;
+    localStorage.setItem(VER_STORAGE_KEY, CURRENT_APP_VER);
+    window.location.reload();
+  });
 }
 
 window.addEventListener('DOMContentLoaded', initGame);

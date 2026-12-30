@@ -754,10 +754,11 @@ function updateAutoSaveBadge(state = 'saved', isoStr = lastAutoSaveTime) {
 }
 
 function updatePlayerHeaderUI() {
-  const btn = document.getElementById('btn-account');
+  const btn = document.getElementById('btn-account') || document.getElementById('header-player-avatar-btn');
+  const avatarBtn = document.getElementById('header-player-avatar-btn');
+  const avatarDot = document.getElementById('header-player-status-dot');
   const nameEl = document.getElementById('header-player-name');
   const avatarSlot = document.getElementById('header-player-avatar');
-  if (!btn || !nameEl) return;
 
   const isCloud = typeof isCloudSignedIn === 'function' && isCloudSignedIn();
   const displayLabel = isCloud
@@ -766,17 +767,27 @@ function updatePlayerHeaderUI() {
       ? (((getActiveAccount() || {}).displayName) || studentName || activeUsername)
       : (studentName ? `${studentName} ${t('guest_suffix')}` : t('header_login'));
 
+  const avSrc = resolveAvatarUrl(playerAvatar);
   if (avatarSlot) {
-    const avSrc = resolveAvatarUrl(playerAvatar);
     if (avSrc) {
-      avatarSlot.innerHTML = `<img src="${escapeHtml(avSrc)}" alt="" class="w-5 h-5 rounded-full object-cover border border-white/80 shrink-0" />`;
+      avatarSlot.innerHTML = `<img src="${escapeHtml(avSrc)}" alt="${escapeHtml(displayLabel)}" class="w-full h-full rounded-full object-cover" />`;
     } else if (isCloud || activeUsername) {
       const ch = escapeHtml((String(displayLabel || '?').trim()[0] || '?').toUpperCase());
-      avatarSlot.innerHTML = `<span class="w-5 h-5 rounded-full bg-white/25 text-white text-[10px] font-black inline-flex items-center justify-center shrink-0">${ch}</span>`;
+      avatarSlot.innerHTML = `<span class="w-full h-full rounded-full bg-indigo-600 text-white text-sm sm:text-base font-black inline-flex items-center justify-center">${ch}</span>`;
     } else {
-      avatarSlot.innerHTML = `<i data-lucide="user-circle-2" class="w-4 h-4 shrink-0"></i>`;
+      avatarSlot.innerHTML = `<i data-lucide="user-circle-2" class="w-6 h-6 text-indigo-600"></i>`;
     }
   }
+  if (avatarBtn) {
+    avatarBtn.title = isCloud ? `${displayLabel} (Firebase Cloud)` : activeUsername ? `${displayLabel}` : t('header_login');
+    avatarBtn.setAttribute('aria-label', displayLabel);
+  }
+  if (avatarDot) {
+    avatarDot.className = `absolute -bottom-0.5 -end-0.5 w-3 h-3 rounded-full border-2 border-white ${
+      isCloud ? 'bg-emerald-500' : activeUsername ? 'bg-indigo-500' : 'bg-amber-400'
+    }`;
+  }
+  if (!btn || !nameEl) return;
 
   if (isCloud) {
     nameEl.textContent = displayLabel;
