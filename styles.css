@@ -326,7 +326,7 @@ html[data-theme="dark"] .text-slate-500 {
 }
 html[data-theme="dark"] input,
 html[data-theme="dark"] select,
-html[data-theme="dark"] textarea {
+html[data-theme="dark"] textarea:not(.pro-ide-ta) {
   background-color: #1e293b !important;
   color: #f8fafc !important;
   border-color: #475569 !important;
@@ -430,7 +430,7 @@ html[data-theme="cyber"] .text-slate-600 { color: #bae6fd !important; }
 html[data-theme="cyber"] .text-slate-500 { color: #67e8f9 !important; }
 html[data-theme="cyber"] input,
 html[data-theme="cyber"] select,
-html[data-theme="cyber"] textarea {
+html[data-theme="cyber"] textarea:not(.pro-ide-ta) {
   background-color: #0f172a !important;
   color: #cffafe !important;
   border-color: #06b6d4 !important;
@@ -1245,7 +1245,7 @@ html[data-theme="ocean"] .algo-fc-viewport { background-color: #f0f9ff; border-c
 }
 
 .pro-ide-ta::-webkit-scrollbar-track {
-  background: #0b1120;
+  background: transparent;
 }
 
 .pro-ide-ta::-webkit-scrollbar-thumb {
@@ -1291,8 +1291,28 @@ html[data-theme="ocean"] .algo-fc-viewport { background-color: #f0f9ff; border-c
   scrollbar-width: thin;
 }
 
+#pro-ide-shell textarea#algo-code-editor.pro-ide-ta {
+  background: transparent !important;
+  background-color: transparent !important;
+  color: transparent !important;
+  -webkit-text-fill-color: transparent !important;
+  caret-color: #f8fafc !important;
+  opacity: 1 !important;
+  z-index: 3 !important;
+  scrollbar-width: thin;
+  scrollbar-color: #334155 transparent;
+}
+
+#pro-ide-shell pre#pro-ide-pre.pro-ide-highlight {
+  z-index: 2 !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  scrollbar-width: none !important;
+}
+
 .pro-ide-ta::selection,
-#algo-code-editor::selection {
+#algo-code-editor::selection,
+#pro-ide-shell textarea#algo-code-editor.pro-ide-ta::selection {
   color: transparent !important;
   -webkit-text-fill-color: transparent !important;
   background: rgba(56, 189, 248, 0.34) !important;
