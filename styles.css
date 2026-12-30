@@ -1212,7 +1212,8 @@ html[data-theme="ocean"] .algo-fc-viewport { background-color: #f0f9ff; border-c
   white-space: pre !important;
   overflow-wrap: normal !important;
   word-break: normal !important;
-  overflow: scroll !important;
+  overflow: auto !important;
+  background-color: transparent !important;
   font-kerning: none !important;
   font-variant-ligatures: none !important;
   text-rendering: optimizeSpeed !important;
@@ -1261,6 +1262,8 @@ html[data-theme="ocean"] .algo-fc-viewport { background-color: #f0f9ff; border-c
   pointer-events: none;
   color: #e2e8f0;
   background: transparent !important;
+  background-color: transparent !important;
+  scrollbar-width: none;
 }
 
 .pro-ide-highlight code {
@@ -1275,11 +1278,17 @@ html[data-theme="ocean"] .algo-fc-viewport { background-color: #f0f9ff; border-c
 /* Transparent Editable Layer — CRITICAL SELECTION FIX */
 .pro-ide-ta {
   z-index: 3;
+  pointer-events: auto;
   resize: none;
+  appearance: none;
+  -moz-appearance: none;
   background: transparent !important;
+  background-color: transparent !important;
   color: transparent !important;
   -webkit-text-fill-color: transparent !important;
   caret-color: #f8fafc !important;
+  scrollbar-color: #334155 #0b1120;
+  scrollbar-width: thin;
 }
 
 .pro-ide-ta::selection,

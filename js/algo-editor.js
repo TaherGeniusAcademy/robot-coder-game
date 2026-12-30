@@ -617,7 +617,7 @@
       const withoutComment = lines[i].replace(/(\/\/.*|#.*)$/, '').trim();
       if (!withoutComment) continue;
 
-      if (/^(ALGORITHM|ALGORITHME|خوارزمية)\b/i.test(withoutComment)) continue;
+      if (/^(ALGORITHM|ALGORITHME|خوارزمية)(?:\s|$|:)/i.test(withoutComment)) continue;
       if (/^(VARS|VAR|VARIABLES|متغيرات)\s*:?$/i.test(withoutComment)) {
         inVarsSection = true;
         continue;
@@ -756,9 +756,9 @@
     const tStr = line.replace(/(\/\/.*|#.*)$/, '').trim();
     return (
       /^(BEGIN|DÉBUT|DEBUT|بداية)$/i.test(tStr) ||
-      /^(PROCEDURE|PROCÉDURE|DEF|إجراء|دالة)\b/i.test(tStr) ||
-      /^(REPEAT|RÉPÉTER|REPETER|FOR|POUR|WHILE|TANT_QUE|IF|SI)\b/i.test(tStr) ||
-      /^(كرر|من\s+أجل|طالما|إذا|اذا)\b/.test(tStr)
+      /^(PROCEDURE|PROCÉDURE|DEF|إجراء|دالة)(?:\s|$|:)/i.test(tStr) ||
+      /^(REPEAT|RÉPÉTER|REPETER|FOR|POUR|WHILE|TANT_QUE|IF|SI)(?:\s|$|:)/i.test(tStr) ||
+      /^(كرر|من\s+أجل|طالما|إذا|اذا)(?:\s|$|:)/.test(tStr)
     );
   }
 
@@ -864,8 +864,8 @@
               <button type="button" class="pro-ide-btn" id="pro-ide-format" title="Auto Format">✨</button>
             </div>
             <div class="pro-ide-tool-group">
-              <button type="button" class="pro-ide-btn" id="pro-ide-guide">📖 <span id="pro-ide-guide-lbl" data-i18n="algo_guide_btn">${escapeHtml(guideLbl)}</span></button>
-              <button type="button" class="pro-ide-btn pro-ide-btn-sync" id="pro-ide-sync">✅ <span id="pro-ide-sync-lbl" data-i18n="algo_sync_btn">${escapeHtml(syncLbl)}</span></button>
+              <button type="button" class="pro-ide-btn" id="pro-ide-guide"><span id="pro-ide-guide-lbl" data-i18n="algo_guide_btn">${escapeHtml(guideLbl)}</span></button>
+              <button type="button" class="pro-ide-btn pro-ide-btn-sync" id="pro-ide-sync"><span id="pro-ide-sync-lbl" data-i18n="algo_sync_btn">${escapeHtml(syncLbl)}</span></button>
             </div>
           </div>
 
@@ -1247,7 +1247,9 @@
     syncScroll() {
       if (!this.ta || !this.preEl || !this.gutterEl) return;
       this.preEl.scrollTop = this.ta.scrollTop;
-      this.preEl.scrollLeft = this.ta.scrollLeft;
+      if (this.preEl.scrollLeft !== this.ta.scrollLeft) {
+        this.preEl.scrollLeft = this.ta.scrollLeft;
+      }
       this.gutterEl.scrollTop = this.ta.scrollTop;
       this.updateActiveLineUI();
     },
@@ -1444,6 +1446,13 @@
       this.ta.value = built.text;
       if (forceResetHistory) {
         this.history.reset(built.text, 0, 0);
+        this.ta.scrollTop = 0;
+        this.ta.scrollLeft = 0;
+        if (this.preEl) {
+          this.preEl.scrollTop = 0;
+          this.preEl.scrollLeft = 0;
+        }
+        if (this.gutterEl) this.gutterEl.scrollTop = 0;
       } else {
         this.history.push(built.text, 0, 0, true);
       }
