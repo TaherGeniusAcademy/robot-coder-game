@@ -749,13 +749,32 @@ function closeWelcomeScreen() {
       window.sessionStorage.setItem(WELCOME_SHOWN_SESSION_KEY, '1');
     }
   } catch (e) {}
-  requestAnimationFrame(() => {
-    const grid = currentMode === 'editor' ? editorGrid : gridState;
-    if (grid && grid.length > 0 && typeof positionRobotSprite === 'function') {
-      positionRobotSprite(grid.length, grid[0].length);
+  const boot3DAfterAuth = () => {
+    try {
+      if (typeof viewMode3D !== 'undefined' && viewMode3D) {
+        if (window.MobileWebGLGuard && typeof window.MobileWebGLGuard.tryBoot3DWhenReady === 'function') {
+          window.MobileWebGLGuard.tryBoot3DWhenReady();
+        }
+        if (typeof r3d !== 'undefined' && !r3d.initialized && typeof init3DEngine === 'function') {
+          init3DEngine();
+        }
+        if (typeof apply2DOr3DContainerClasses === 'function') apply2DOr3DContainerClasses();
+        if (typeof r3d !== 'undefined' && r3d.available && !r3d.usingCssFallback) {
+          if (typeof resize3DRenderer === 'function') resize3DRenderer();
+          if (typeof sync3DBoard === 'function') sync3DBoard(true);
+        }
+      }
+      if (typeof sync2DRobotSpriteVisibility === 'function') sync2DRobotSpriteVisibility();
+      const grid = currentMode === 'editor' ? editorGrid : gridState;
+      if (grid && grid.length > 0 && typeof positionRobotSprite === 'function') {
+        positionRobotSprite(grid.length, grid[0].length);
+      }
+    } catch (e) {
+      console.error('[closeWelcomeScreen] post-auth 3D boot error:', e);
     }
-    if (typeof resize3DRenderer === 'function') resize3DRenderer();
-  });
+  };
+  requestAnimationFrame(boot3DAfterAuth);
+  setTimeout(boot3DAfterAuth, 120);
   playSound('click');
 }
 

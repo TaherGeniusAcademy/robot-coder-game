@@ -226,17 +226,23 @@ function getCurrentGridFor3D() {
 }
 
 function init3DEngine() {
-  if (r3d.initialized) return true;
-  if (typeof MobileWebGLGuard !== 'undefined' && typeof document !== 'undefined' && document.body && document.body.classList.contains('auth-gate-active')) {
+  if (r3d.initialized && r3d.renderer) return true;
+  if (typeof document !== 'undefined' && document.body && document.body.classList.contains('auth-gate-active')) {
     return false;
   }
   const host = document.getElementById('board-3d-wrap');
-  if (!host) return false;
-  if ((host.clientWidth || 0) < 32 || (host.clientHeight || 0) < 32) {
+  const container = document.getElementById('board-container');
+  if (!host) {
+    console.error('[init3DEngine] Missing #board-3d-wrap');
     return false;
+  }
+  // نُظهر حاوية 3D قبل قياس أبعادها حتى لا تعود 0×0 بسبب class="hidden"
+  if (typeof viewMode3D === 'undefined' || viewMode3D) {
+    host.classList.remove('hidden');
   }
 
   if (!canUseThreeWebGL()) {
+    console.error('[init3DEngine] WebGL / THREE.js unavailable on this browser');
     r3d.available = false;
     r3d.usingCssFallback = true;
     return false;
@@ -244,8 +250,8 @@ function init3DEngine() {
 
   try {
     const THREE = window.THREE;
-    const width = Math.max(240, host.clientWidth || 380);
-    const height = Math.max(240, host.clientHeight || 380);
+    const width = Math.max(240, host.clientWidth || (container ? container.clientWidth : 0) || 360);
+    const height = Math.max(240, host.clientHeight || (container ? container.clientHeight : 0) || 360);
 
     const safeOpts = (typeof MobileWebGLGuard !== 'undefined' && typeof MobileWebGLGuard.getSafeRendererOptions === 'function')
       ? MobileWebGLGuard.getSafeRendererOptions()
@@ -436,7 +442,7 @@ function init3DEngine() {
     start3DLoop();
     return true;
   } catch (err) {
-    console.warn('3D WebGL init failed, falling back to CSS 3D:', err);
+    console.error('[init3DEngine] 3D WebGL init failed, falling back to CSS 3D:', err);
     r3d.available = false;
     r3d.usingCssFallback = true;
     return false;
@@ -3353,6 +3359,7 @@ function refreshGoalFlagTextures() {
   });
 }
 
+window.setViewMode = (mode) => setViewMode3D(mode === '3d');
 window.createLanguageFlagTexture = createLanguageFlagTexture;
 window.getGoalFlagEmoji = getGoalFlagEmoji;
 window.refreshGoalFlagTextures = refreshGoalFlagTextures;

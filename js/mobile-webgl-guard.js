@@ -79,9 +79,10 @@
   }
 
   function getBoardHost() {
-    return document.getElementById('board-3d-wrap')
-      || document.getElementById('board-3d-container')
-      || document.getElementById('board-container');
+    // نقيس #board-container أولاً لأنه ظاهر بمجرد إزالة auth-gate-active (بخلاف #board-3d-wrap الذي قد يحمل hidden قبل التهيئة!)
+    const container = document.getElementById('board-container');
+    if (container) return container;
+    return document.getElementById('board-3d-wrap') || document.getElementById('board-3d-container');
   }
 
   function hasValidBoardSize() {
@@ -91,6 +92,7 @@
     return rect.width >= 32 && rect.height >= 32;
   }
 
+  let retryCount = 0;
   function tryBoot3DWhenReady() {
     if (state.initAttempted || state.phase === 'FALLBACK_2D') return;
     if (isAuthGateOpen() || isDocumentHidden()) {
@@ -98,12 +100,18 @@
       return;
     }
     if (!hasValidBoardSize()) {
-      global.requestAnimationFrame(() => {
-        if (!state.initAttempted && !isAuthGateOpen() && hasValidBoardSize()) {
-          tryBoot3DWhenReady();
-        }
-      });
+      if (retryCount < 20) {
+        retryCount++;
+        setTimeout(tryBoot3DWhenReady, 80);
+      }
       return;
+    }
+    retryCount = 0;
+
+    // نضمن إظهار #board-3d-wrap قبل استدعاء WebGLRenderer حتى يأخذ المقاس الحقيقي ولا يعود 0×0
+    const wrap3d = document.getElementById('board-3d-wrap');
+    if (wrap3d && (typeof viewMode3D === 'undefined' || viewMode3D)) {
+      wrap3d.classList.remove('hidden');
     }
 
     state.initAttempted = true;
@@ -112,13 +120,15 @@
       if (typeof state.bootCallback === 'function') {
         const ok = state.bootCallback();
         if (ok === false) {
+          console.error('[MobileWebGLGuard] bootCallback returned false — activating 2D/CSS fallback');
+          state.initAttempted = false;
           activateSafe2DFallback('init_returned_false');
           return;
         }
       }
       scheduleSafeResize();
     } catch (err) {
-      console.warn('[MobileWebGLGuard] 3D boot failed, falling back safely to 2D:', err);
+      console.error('[MobileWebGLGuard] 3D boot failed, falling back safely to 2D:', err);
       activateSafe2DFallback('init_exception');
     }
   }
@@ -220,9 +230,16 @@
     else state.phase = 'WAITING_AUTH';
   }
 
+  function resetAndRetryBoot() {
+    state.initAttempted = false;
+    if (state.phase === 'FALLBACK_2D') state.phase = 'BOOT';
+    retryCount = 0;
+    tryBoot3DWhenReady();
+  }
+
   global.MobileWebGLGuard = {
     isMobileUA, isInAppBrowser, isLowMemoryDevice,
     getSafeRendererOptions, sync2DSpriteVisibility, shouldRender3DFrame,
-    attachCanvasLifecycle, scheduleSafeResize, tryBoot3DWhenReady, register,
+    attachCanvasLifecycle, scheduleSafeResize, tryBoot3DWhenReady, resetAndRetryBoot, register,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

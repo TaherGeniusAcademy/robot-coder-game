@@ -203,7 +203,7 @@ function applySwUpdateNow() {
 
 function registerServiceWorker() {
   if (!('serviceWorker' in navigator) || (location.protocol !== 'http:' && location.protocol !== 'https:')) return;
-  const CURRENT_APP_VER = 'v69'; // Keep strictly synced with CACHE_NAME in sw.js!
+  const CURRENT_APP_VER = 'v70'; // Keep strictly synced with CACHE_NAME in sw.js!
   const VER_STORAGE_KEY = 'robot_coder_active_sw_ver';
   let bannerShown = false;
 
