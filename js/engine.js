@@ -180,6 +180,7 @@ function computeLevelCoins(level) {
 function resetBoardState() {
   if (typeof stopVictoryOrbit3D === 'function') stopVictoryOrbit3D();
   if (typeof ExpressiveAudio !== 'undefined' && typeof ExpressiveAudio.clearVisuals === 'function') ExpressiveAudio.clearVisuals();
+  if (typeof resetBonusSwitchState === 'function') resetBonusSwitchState();
   gridState = activeLevelData.grid.map((row) => [...row]);
   totalGems = 0;
   levelHasJumpBoots = false;
@@ -854,6 +855,7 @@ function tryCollectBoardCoin(r, c) {
 function handleStepOnTile(prevR, prevC) {
   recordTrailPoint(robot.r, robot.c);
   tryCollectBoardCoin(robot.r, robot.c);
+  if (typeof markBonusSwitchAt === 'function') markBonusSwitchAt(robot.r, robot.c);
 
   if (robot.flying) {
     const fTile = gridState[robot.r][robot.c];
@@ -1185,6 +1187,7 @@ function executeSingleBlock(block) {
   if (block.type === 'toggle_switch') {
     if (!robot.flying && gridState[robot.r][robot.c] === 5) {
       lasersOff = !lasersOff;
+      if (typeof markBonusSwitchAt === 'function') markBonusSwitchAt(robot.r, robot.c);
       playSound('key');
       if (typeof trigger3DEffect === 'function') trigger3DEffect('switch', robot.r, robot.c);
       showFeedback(lasersOff ? t('msg_laser_off') : t('msg_laser_on'), 'ok');

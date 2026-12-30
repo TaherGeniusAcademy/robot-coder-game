@@ -679,6 +679,11 @@ const I18N_UI = {
     sol_title: '💡 الحلول الممكنة (BFS)',
     bonus_btn: 'الزعيم والتعاون',
     bonus_title: '👾 تحدّيات الزعيم والتعاون الثنائي',
+    bonus_obj_boss: 'اضغط جميع الأزرار البنفسجية لتعطيل درع الزعيم، ثم اتجه نحو العلم!',
+    bonus_obj_coop: 'برمِج الروبوت A والروبوت B ليتعاونا في الضغط على الأزرار وفتح الطريق نحو العلم!',
+    bonus_chip_switches: 'اضغط الأزرار البنفسجية',
+    bonus_chip_avoid_boss: 'تجنّب الزعيم',
+    bonus_chip_goal: 'اتجه نحو العلم',
     menu_sec_nav: 'التنقل والأوضاع',
     menu_sec_learn: 'التعلّم والبرمجة',
     menu_sec_shop: 'المتجر والمكافآت',
@@ -1374,6 +1379,11 @@ const I18N_UI = {
     sol_title: '💡 Solutions possibles (BFS)',
     bonus_btn: 'Boss & Co-op',
     bonus_title: '👾 Défis Boss & Duo Co-op',
+    bonus_obj_boss: 'Activez tous les boutons violets pour affaiblir le boss, puis rejoignez le drapeau !',
+    bonus_obj_coop: 'Programmez Bot A et Bot B pour coopérer, activer les boutons et atteindre le drapeau !',
+    bonus_chip_switches: 'Boutons violets',
+    bonus_chip_avoid_boss: 'Évitez le boss',
+    bonus_chip_goal: 'Rejoindre le drapeau',
     menu_sec_nav: 'Navigation & Modes',
     menu_sec_learn: 'Apprentissage & Code',
     menu_sec_shop: 'Boutique & Récompenses',
@@ -2069,6 +2079,11 @@ const I18N_UI = {
     sol_title: '💡 Possible Solutions (BFS)',
     bonus_btn: 'Boss & Co-op',
     bonus_title: '👾 Boss Turret & Twin-Bot Co-op',
+    bonus_obj_boss: 'Step on all purple switches to weaken the boss, then reach the flag!',
+    bonus_obj_coop: 'Program Bot A and Bot B to cooperate, hit the switches, and reach the flag!',
+    bonus_chip_switches: 'Purple Switches',
+    bonus_chip_avoid_boss: 'Avoid Boss',
+    bonus_chip_goal: 'Reach Flag',
     menu_sec_nav: 'Navigation & Modes',
     menu_sec_learn: 'Learning & Code',
     menu_sec_shop: 'Shop & Rewards',
@@ -2779,6 +2794,7 @@ function setLanguage(lang, opts = { manual: true }) {
   if (typeof refreshSwUpdateBannerTranslations === 'function') refreshSwUpdateBannerTranslations();
   if (typeof refreshDailyToastTranslations === 'function') refreshDailyToastTranslations();
   if (typeof refreshAlgoModeTranslations === 'function') refreshAlgoModeTranslations();
+  if (typeof updateBonusObjectiveCard === 'function') updateBonusObjectiveCard();
   if (typeof AlgoEditor !== 'undefined' && typeof AlgoEditor.refreshTranslations === 'function') AlgoEditor.refreshTranslations();
   if (typeof refreshGoalFlagTextures === 'function') refreshGoalFlagTextures();
   if (typeof renderGrid === 'function') renderGrid();
