@@ -1013,3 +1013,66 @@ html[data-theme="ocean"] .algo-mode-shell { background-color: #f0f9ff; border-co
 html[data-theme="ocean"] .algo-subtab-bar,
 html[data-theme="ocean"] .algo-action-btn { background-color: #e0f2fe; border-color: #38bdf8; color: #0369a1; }
 html[data-theme="ocean"] .algo-fc-viewport { background-color: #f0f9ff; border-color: #7dd3fc; }
+
+/* محرر الخوارزمية الملوّن بأسلوب VS Code (تطابق تام بين الخط والهوامش وطبقة التظليل) */
+.algo-hl-shell {
+  min-height: 184px;
+  max-height: 280px;
+}
+.algo-line-gutter {
+  width: 34px;
+  padding: 10px 4px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.6;
+  text-align: center;
+  color: #64748b;
+  background: #070d18;
+  border-inline-end: 1px solid #1e293b;
+  overflow: hidden;
+}
+.algo-gutter-active {
+  color: #fbbf24;
+  font-weight: 900;
+}
+.algo-hl-pre,
+.algo-hl-textarea {
+  margin: 0;
+  padding: 10px;
+  width: 100%;
+  height: 100%;
+  min-height: 184px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.6;
+  tab-size: 4;
+  white-space: pre;
+  overflow: auto;
+  box-sizing: border-box;
+}
+.algo-hl-pre {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  color: #e2e8f0;
+  background: transparent;
+}
+.algo-hl-textarea {
+  position: relative;
+  display: block;
+  resize: none;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: transparent;
+  caret-color: #f8fafc;
+}
+.hl-struct { color: #c084fc; font-weight: 800; }
+.hl-loop   { color: #fbbf24; font-weight: 800; }
+.hl-cond   { color: #fb7185; font-weight: 800; }
+.hl-cmd    { color: #38bdf8; font-weight: 700; }
+.hl-sens   { color: #34d399; font-weight: 700; }
+.hl-num    { color: #fb923c; font-weight: 700; }
+.hl-cmt    { color: #64748b; font-style: italic; }
+.hl-proc   { color: #f472b6; font-weight: 800; }
+.hl-punc   { color: #94a3b8; }

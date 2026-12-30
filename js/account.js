@@ -1182,6 +1182,7 @@ function exitGuestMode() {
 }
 
 async function handleLogoutClick() {
+  if (typeof window !== 'undefined') window._isIntentionalLogout = true;
   const wasCloud = typeof isCloudSignedIn === 'function' && isCloudSignedIn();
   const wasLocal = !!activeUsername;
   const wasGuest = !!isTempGuestSession;
@@ -1342,6 +1343,17 @@ async function enterTempGuestMode() {
   if (typeof closeWelcomeScreen === 'function') closeWelcomeScreen();
   closeAccountModal();
   refreshAppAfterAccountChange(0);
+  setTimeout(() => {
+    if (window.MobileWebGLGuard) window.MobileWebGLGuard.tryBoot3DWhenReady();
+    if (typeof window.setViewMode === 'function' && typeof viewMode3D !== 'undefined' && viewMode3D) {
+      window.setViewMode('3d');
+    }
+    if (typeof window.resize3DRenderer === 'function') window.resize3DRenderer();
+    const g = (typeof currentMode !== 'undefined' && currentMode === 'editor') ? editorGrid : gridState;
+    if (g && g.length > 0 && typeof window.positionRobotSprite === 'function') {
+      window.positionRobotSprite(g.length, g[0].length);
+    }
+  }, 120);
   showToast(t('guest_warn_msg'), 4500);
   playSound('click');
 }

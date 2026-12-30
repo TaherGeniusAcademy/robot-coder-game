@@ -734,6 +734,7 @@ function openWelcomeScreen() {
 }
 
 function closeWelcomeScreen() {
+  if (typeof window !== 'undefined') window._isIntentionalLogout = false;
   document.body.classList.remove('auth-gate-active');
   document.body.style.overflow = '';
   const screen = document.getElementById('welcome-screen');

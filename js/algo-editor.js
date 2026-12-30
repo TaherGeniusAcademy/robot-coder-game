@@ -87,10 +87,15 @@
   function setAlgoSyntaxLang(lang) {
     algoSyntaxLang = (lang === 'ar' || lang === 'fr' || lang === 'en') ? lang : 'auto';
     renderAlgoEditorToggleUI();
+    renderQuickSnippets();
     const ta = document.getElementById('algo-code-textarea');
+    const hlWrap = document.getElementById('algo-hl-shell');
     if (ta) {
-      ta.dir = getActiveSyntax() === 'ar' ? 'rtl' : 'ltr';
+      const dir = getActiveSyntax() === 'ar' ? 'rtl' : 'ltr';
+      ta.dir = dir;
+      if (hlWrap) hlWrap.dir = dir;
       ta.value = serializeWorkspaceToAlgoCode(getActiveSyntax());
+      syncAlgoHighlight();
     }
     if (typeof playSound === 'function') playSound('click');
   }
@@ -289,6 +294,73 @@
     });
   }
 
+  // --- تلوين نحوي فوري بأسلوب VS Code (Zero CDN / Zero eval) ---
+  function escHl(s) {
+    return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  function highlightAlgoLine(rawLine) {
+    const trimmed = rawLine.trim();
+    if (trimmed.startsWith('//') || trimmed.startsWith('#')) {
+      return `<span class="hl-cmt">${escHl(rawLine)}</span>`;
+    }
+    // توحيد فحص التعليق المضمّن في نهاية السطر
+    let codePart = rawLine;
+    let cmtPart = '';
+    const cIdx = rawLine.indexOf('//');
+    if (cIdx !== -1) {
+      codePart = rawLine.slice(0, cIdx);
+      cmtPart = `<span class="hl-cmt">${escHl(rawLine.slice(cIdx))}</span>`;
+    }
+    const tokenRe = /(\b(?:f1|f2|F1|F2)\s*\(\s*\)|(?:تقدم_إن_أمكن|إذا_مسدود_يمين|إذا_مسدود_يسار|إذا_فجوة_اقفز|انتظر_حتى_يفتح|فعل_الزر|اطلق_ليزر|نهاية_إجراء|نهاية_كرر|نهاية_من_أجل|نهاية_طالما|نهاية_إذا|الطريق_مسدود|الطريق_مفتوح|أمامي_فجوة|أمامي_عدو|على_زر|خوارزمية|متغيرات|إجراء|بداية|نهاية|طالما|مرات|كرر|ليس|الهدف|إذا|فإن|وإلا|تقدم|يسار|يمين|اقفز|انتظر|طيران)|[A-Za-zÀ-ÖØ-öø-ÿ_][A-Za-zÀ-ÖØ-öø-ÿ0-9_]*|\d+|[():,])/g;
+
+    const KW_STRUCT = /^(ALGORITHM|BEGIN|END|PROCEDURE|END_PROCEDURE|DEF|VARIABLES|ALGORITHME|DÉBUT|DEBUT|FIN|PROCÉDURE|FIN_PROCÉDURE|FIN_PROCEDURE|خوارزمية|متغيرات|إجراء|بداية|نهاية|نهاية_إجراء)$/i;
+    const KW_LOOP = /^(REPEAT|TIMES|END_REPEAT|WHILE|DO|END_WHILE|FOR|TO|END_FOR|POUR|DE|À|A|FAIRE|FIN_POUR|TANT_QUE|TANTQUE|FIN_TANT_QUE|كرر|مرات|نهاية_كرر|نهاية_من_أجل|طالما|نهاية_طالما)$/i;
+    const KW_COND = /^(IF|THEN|ELSE|END_IF|NOT|AND|OR|SI|ALORS|SINON|FIN_SI|NON|ET|OU|إذا|فإن|وإلا|نهاية_إذا|ليس)$/i;
+    const KW_PROC = /^(f1|f2|F1|F2)\s*\(\s*\)$/;
+    const KW_CMD = /^(MoveForward|TurnLeft|TurnRight|JumpForward|Wait|WaitUntilOpen|ToggleSwitch|ShootLaser|UseJetpack|MoveIfPossible|IfBlockedRight|IfBlockedLeft|IfPitJump|Avancer|TournerGauche|TournerDroite|Sauter|Attendre|AttendreOuvert|ActiverBouton|TirerLaser|Jetpack|AvancerSiPossible|SiBloqueDroite|SiBloqueGauche|SiFosseSauter|تقدم|يسار|يمين|اقفز|انتظر|انتظر_حتى_يفتح|فعل_الزر|اطلق_ليزر|طيران|تقدم_إن_أمكن|إذا_مسدود_يمين|إذا_مسدود_يسار|إذا_فجوة_اقفز)$/i;
+    const KW_SENS = /^(AtGoal|PathBlocked|PathOpen|PitAhead|OnSwitch|OnSpinner|EnemyAhead|GemAhead|HasKey|CanJump|EstAuBut|CheminBloque|CheminLibre|FosseDevant|SurBouton|الطريق_مسدود|الطريق_مفتوح|أمامي_فجوة|أمامي_عدو|على_زر|الهدف)$/i;
+
+    let out = '';
+    let lastIdx = 0;
+    let m;
+    while ((m = tokenRe.exec(codePart)) !== null) {
+      if (m.index > lastIdx) out += escHl(codePart.slice(lastIdx, m.index));
+      const tok = m[0];
+      if (KW_PROC.test(tok)) out += `<span class="hl-proc">${escHl(tok)}</span>`;
+      else if (KW_STRUCT.test(tok)) out += `<span class="hl-struct">${escHl(tok)}</span>`;
+      else if (KW_LOOP.test(tok)) out += `<span class="hl-loop">${escHl(tok)}</span>`;
+      else if (KW_COND.test(tok)) out += `<span class="hl-cond">${escHl(tok)}</span>`;
+      else if (KW_CMD.test(tok)) out += `<span class="hl-cmd">${escHl(tok)}</span>`;
+      else if (KW_SENS.test(tok)) out += `<span class="hl-sens">${escHl(tok)}</span>`;
+      else if (/^\d+$/.test(tok)) out += `<span class="hl-num">${escHl(tok)}</span>`;
+      else if (/^[():,]$/.test(tok)) out += `<span class="hl-punc">${escHl(tok)}</span>`;
+      else out += escHl(tok);
+      lastIdx = tokenRe.lastIndex;
+    }
+    if (lastIdx < codePart.length) out += escHl(codePart.slice(lastIdx));
+    return out + cmtPart;
+  }
+
+  function syncAlgoHighlight() {
+    const ta = document.getElementById('algo-code-textarea');
+    const codeEl = document.getElementById('algo-hl-code');
+    const gutterEl = document.getElementById('algo-line-gutter');
+    const preEl = document.getElementById('algo-hl-pre');
+    if (!ta || !codeEl) return;
+    const lines = String(ta.value || '').split('\n');
+    codeEl.innerHTML = lines.map(highlightAlgoLine).join('\n') + (ta.value.endsWith('\n') ? '\n ' : ' ');
+    if (gutterEl) {
+      const activeLine = String(ta.value.slice(0, ta.selectionStart || 0)).split('\n').length;
+      gutterEl.innerHTML = lines.map((_, i) => `<div class="${i + 1 === activeLine ? 'algo-gutter-active' : ''}">${i + 1}</div>`).join('');
+    }
+    if (preEl) {
+      preEl.scrollTop = ta.scrollTop;
+      preEl.scrollLeft = ta.scrollLeft;
+    }
+    if (gutterEl) gutterEl.scrollTop = ta.scrollTop;
+  }
+
   function mountAlgoEditorInsidePanel() {
     const wrap = document.getElementById('algo-mode-wrap');
     if (!wrap || document.getElementById('algo-editor-container')) return;
@@ -308,7 +380,13 @@
         </div>
       </div>
       <div class="relative">
-        <textarea id="algo-code-textarea" rows="7" spellcheck="false" autocomplete="off" class="w-full rounded-xl bg-slate-950 text-amber-200 border border-slate-700 p-2.5 font-mono text-xs leading-relaxed focus:outline-none focus:ring-2 focus:ring-amber-400"></textarea>
+        <div id="algo-hl-shell" class="algo-hl-shell flex rounded-xl border border-slate-700 overflow-hidden bg-[#0b1220]">
+          <div id="algo-line-gutter" class="algo-line-gutter select-none shrink-0" aria-hidden="true"></div>
+          <div class="relative flex-1 min-w-0">
+            <pre id="algo-hl-pre" class="algo-hl-pre" aria-hidden="true"><code id="algo-hl-code"></code></pre>
+            <textarea id="algo-code-textarea" rows="8" spellcheck="false" autocomplete="off" autocapitalize="off" class="algo-hl-textarea"></textarea>
+          </div>
+        </div>
         <div id="algo-ac-popup" class="hidden absolute z-40 left-2 right-2 bottom-full mb-1 max-h-44 overflow-y-auto rounded-xl bg-slate-900 border border-amber-400/70 shadow-2xl p-1 space-y-0.5 text-[11px]"></div>
       </div>
       <div id="algo-editor-err" class="hidden rounded-xl bg-rose-50 border border-rose-300 text-rose-800 px-3 py-1.5 text-[11px] font-extrabold"></div>
@@ -319,9 +397,13 @@
     renderQuickSnippets();
     bindAlgoEditorEvents();
     const ta = document.getElementById('algo-code-textarea');
+    const hlWrap = document.getElementById('algo-hl-shell');
     if (ta) {
-      ta.dir = getActiveSyntax() === 'ar' ? 'rtl' : 'ltr';
+      const dir = getActiveSyntax() === 'ar' ? 'rtl' : 'ltr';
+      ta.dir = dir;
+      if (hlWrap) hlWrap.dir = dir;
       ta.value = serializeWorkspaceToAlgoCode(getActiveSyntax());
+      syncAlgoHighlight();
     }
   }
 
@@ -329,13 +411,42 @@
     const bar = document.getElementById('algo-quick-snippets');
     if (!bar) return;
     const syn = getActiveSyntax();
-    const quickIds = ['move', 'left', 'right', 'jump', 'repeat', 'if', 'while', 'call_f1'];
-    bar.innerHTML = quickIds.map((id) => {
-      const c = ALGO_CMD_CATALOG.find((x) => x.id === id);
-      if (!c) return '';
-      const lbl = c[syn];
-      return `<button type="button" onclick="AlgoEditor.insertCmd('${id}')" class="px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 font-mono text-[10px] font-bold transition">${lbl}</button>`;
-    }).join('');
+    const chipsBySyn = {
+      ar: [
+        { id: 'move', lbl: 'تقدم()', dot: '#38bdf8' },
+        { id: 'left', lbl: 'يسار()', dot: '#38bdf8' },
+        { id: 'right', lbl: 'يمين()', dot: '#38bdf8' },
+        { id: 'jump', lbl: 'اقفز()', dot: '#38bdf8' },
+        { id: 'repeat', lbl: 'كرر 3 مرات', dot: '#fbbf24' },
+        { id: 'if', lbl: 'إذا الطريق_مسدود فإن', dot: '#fb7185' },
+        { id: 'while', lbl: 'طالما ليس الهدف', dot: '#fbbf24' },
+        { id: 'call_f1', lbl: 'f1()', dot: '#f472b6' },
+      ],
+      fr: [
+        { id: 'move', lbl: 'Avancer()', dot: '#38bdf8' },
+        { id: 'left', lbl: 'TournerGauche()', dot: '#38bdf8' },
+        { id: 'right', lbl: 'TournerDroite()', dot: '#38bdf8' },
+        { id: 'jump', lbl: 'Sauter()', dot: '#38bdf8' },
+        { id: 'repeat', lbl: 'POUR i DE 1 À 3 FAIRE', dot: '#fbbf24' },
+        { id: 'if', lbl: 'SI CheminBloque() ALORS', dot: '#fb7185' },
+        { id: 'while', lbl: 'TANT_QUE NON EstAuBut() FAIRE', dot: '#fbbf24' },
+        { id: 'call_f1', lbl: 'F1()', dot: '#f472b6' },
+      ],
+      en: [
+        { id: 'move', lbl: 'MoveForward()', dot: '#38bdf8' },
+        { id: 'left', lbl: 'TurnLeft()', dot: '#38bdf8' },
+        { id: 'right', lbl: 'TurnRight()', dot: '#38bdf8' },
+        { id: 'jump', lbl: 'JumpForward()', dot: '#38bdf8' },
+        { id: 'repeat', lbl: 'REPEAT 3 TIMES', dot: '#fbbf24' },
+        { id: 'if', lbl: 'IF PathBlocked() THEN', dot: '#fb7185' },
+        { id: 'while', lbl: 'WHILE NOT AtGoal() DO', dot: '#fbbf24' },
+        { id: 'call_f1', lbl: 'F1()', dot: '#f472b6' },
+      ],
+    };
+    const list = chipsBySyn[syn] || chipsBySyn.en;
+    bar.innerHTML = list.map((ch) =>
+      `<button type="button" onclick="AlgoEditor.insertCmd('${ch.id}')" class="px-2 py-0.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-100 font-mono text-[10px] font-bold transition inline-flex items-center gap-1 border" style="border-color:${ch.dot}66"><span class="w-1.5 h-1.5 rounded-full shrink-0" style="background:${ch.dot}"></span><span>${ch.lbl}</span></button>`
+    ).join('');
   }
 
   function getCurrentWordToken(ta) {
@@ -382,6 +493,7 @@
     ta.value = ta.value.slice(0, s) + text + ta.value.slice(e);
     ta.focus();
     ta.selectionStart = ta.selectionEnd = s + text.length;
+    syncAlgoHighlight();
   }
 
   function pickAC(idx) {
@@ -413,7 +525,10 @@
     const ta = document.getElementById('algo-code-textarea');
     if (!ta || ta._acBound) return;
     ta._acBound = true;
-    ta.addEventListener('input', () => updateAutoComplete(false));
+    ta.addEventListener('input', () => { syncAlgoHighlight(); updateAutoComplete(false); });
+    ta.addEventListener('scroll', () => syncAlgoHighlight());
+    ta.addEventListener('click', () => syncAlgoHighlight());
+    ta.addEventListener('keyup', () => syncAlgoHighlight());
     ta.addEventListener('keydown', (e) => {
       const pop = document.getElementById('algo-ac-popup');
       const open = pop && !pop.classList.contains('hidden') && acItems.length > 0;
@@ -500,8 +615,10 @@
       ];
       catsEl.innerHTML = cats.map(([k, lk]) => `<button type="button" onclick="AlgoEditor.setCat('${k}')" class="px-2.5 py-1 rounded-xl text-[11px] font-black border transition ${guideCatFilter === k ? 'bg-indigo-600 text-white border-indigo-700' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'}">${tr(lk)}</button>`).join('');
     }
+    renderAlgoEditorToggleUI();
     renderQuickSnippets();
     renderAlgoGuideList();
+    syncAlgoHighlight();
   }
 
   function renderAlgoGuideList() {
@@ -536,6 +653,7 @@
     serialize: serializeWorkspaceToAlgoCode,
     parseSafe: parseAlgoCodeToBlocksSafe,
     syncToBlocks: applyAlgoCodeToBlocks,
+    syncHighlight: syncAlgoHighlight,
     mount: mountAlgoEditorInsidePanel,
     insertCmd: insertCmdById,
     pickAC,

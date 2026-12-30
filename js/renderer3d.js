@@ -415,6 +415,7 @@ function init3DEngine() {
     scene.add(skyParticles);
 
     r3d.renderer = renderer;
+    r3d.canvas = renderer.domElement;
     r3d.scene = scene;
     r3d.camera = camera;
     r3d.povCamera = povCamera;
@@ -3015,7 +3016,16 @@ function zoom3DCamera(delta) {
 }
 
 function isWebGL3DActive() {
-  return Boolean(viewMode3D && typeof r3d !== 'undefined' && r3d.available && !r3d.usingCssFallback);
+  return Boolean(
+    viewMode3D &&
+    typeof r3d !== 'undefined' &&
+    r3d.initialized === true &&
+    r3d.available &&
+    !r3d.usingCssFallback &&
+    r3d.renderer &&
+    r3d.canvas &&
+    r3d.canvas.parentElement
+  );
 }
 
 function sync2DRobotSpriteVisibility() {
@@ -3295,6 +3305,12 @@ function detectPlayerCountryCode() {
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return Promise.resolve(null);
   const ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
   const timer = ctrl ? setTimeout(() => ctrl.abort(), 3000) : null;
+  if (typeof window !== 'undefined' && typeof window.maybeAutoSelectLanguageByCountry === 'function') {
+    try {
+      const cached = localStorage.getItem(COUNTRY_CODE_KEY);
+      if (cached && /^[A-Z]{2}$/.test(cached)) window.maybeAutoSelectLanguageByCountry(cached);
+    } catch (_) {}
+  }
   return fetch('https://api.country.is/', ctrl ? { signal: ctrl.signal } : {})
     .then((r) => (r && r.ok ? r.json() : null))
     .then((data) => {
@@ -3302,6 +3318,9 @@ function detectPlayerCountryCode() {
       const code = data && data.country ? String(data.country).toUpperCase() : '';
       if (/^[A-Z]{2}$/.test(code)) {
         try { localStorage.setItem(COUNTRY_CODE_KEY, code); } catch (_) {}
+        if (typeof window !== 'undefined' && typeof window.maybeAutoSelectLanguageByCountry === 'function') {
+          window.maybeAutoSelectLanguageByCountry(code);
+        }
         refreshGoalFlagTextures();
         if (typeof renderGrid === 'function') renderGrid();
         return code;

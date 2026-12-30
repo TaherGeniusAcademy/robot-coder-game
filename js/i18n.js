@@ -2706,10 +2706,63 @@ function applyTranslationsToDOM() {
   if (typeof refreshLucideIcons === 'function') refreshLucideIcons();
 }
 
-function setLanguage(lang) {
+const LANG_MANUAL_KEY = 'robot_coder_lang_manual';
+
+function countryCodeToLang(code) {
+  const c = String(code || '').toUpperCase();
+  if (['DZ','MA','TN','LY','EG','SA','AE','QA','KW','BH','OM','JO','LB','IQ','SY','YE','SD','PS','MR'].includes(c)) return 'ar';
+  if (['FR','BE','LU','MC','SN','CI','CM','ML','BF','NE','TG','BJ'].includes(c)) return 'fr';
+  if (['DE','AT','LI'].includes(c)) return 'de';
+  if (c === 'JP') return 'ja';
+  if (['CN','TW','HK','MO'].includes(c)) return 'zh';
+  if (['TR','CY'].includes(c)) return 'tr';
+  return 'en';
+}
+
+function maybeAutoSelectLanguageByCountry(code) {
+  try {
+    if (localStorage.getItem(LANG_MANUAL_KEY) === '1') return false;
+  } catch (_) {}
+  const mapped = countryCodeToLang(code);
+  if (mapped && mapped !== currentLang) {
+    setLanguage(mapped, { manual: false });
+    return true;
+  }
+  return false;
+}
+
+function initAutoLanguageFromCountryOrNavigator() {
+  try {
+    if (localStorage.getItem(LANG_MANUAL_KEY) === '1') return;
+    const cachedCountry = localStorage.getItem('robot_coder_country_code');
+    if (cachedCountry && /^[A-Z]{2}$/.test(cachedCountry)) {
+      const mapped = countryCodeToLang(cachedCountry);
+      if (mapped !== currentLang) {
+        currentLang = mapped;
+        safeSetStorage('robot_coder_v4_lang', mapped);
+      }
+      return;
+    }
+    const navLang = String((navigator && (navigator.language || (navigator.languages && navigator.languages[0]))) || '').toLowerCase().slice(0, 2);
+    if (['ar', 'en', 'fr', 'de', 'ja', 'zh', 'tr'].includes(navLang)) {
+      currentLang = navLang;
+      safeSetStorage('robot_coder_v4_lang', navLang);
+    }
+  } catch (_) {}
+}
+
+window.countryCodeToLang = countryCodeToLang;
+window.maybeAutoSelectLanguageByCountry = maybeAutoSelectLanguageByCountry;
+window.initAutoLanguageFromCountryOrNavigator = initAutoLanguageFromCountryOrNavigator;
+
+function setLanguage(lang, opts = { manual: true }) {
   if (!['ar', 'en', 'fr', 'de', 'ja', 'zh', 'tr'].includes(lang)) return;
+  const isManual = !opts || opts.manual !== false;
   currentLang = lang;
   safeSetStorage('robot_coder_v4_lang', lang);
+  if (isManual) {
+    try { localStorage.setItem(LANG_MANUAL_KEY, '1'); } catch (_) {}
+  }
   closeAllLangMenus();
   applyTranslationsToDOM();
   if (typeof renderMenuDrawerDynamic === 'function') renderMenuDrawerDynamic();
@@ -2723,5 +2776,5 @@ function setLanguage(lang) {
   if (typeof AlgoEditor !== 'undefined' && typeof AlgoEditor.refreshTranslations === 'function') AlgoEditor.refreshTranslations();
   if (typeof refreshGoalFlagTextures === 'function') refreshGoalFlagTextures();
   if (typeof renderGrid === 'function') renderGrid();
-  playSound('click');
+  if (isManual && typeof playSound === 'function') playSound('click');
 }

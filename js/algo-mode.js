@@ -1242,8 +1242,12 @@
 
     const ta = document.getElementById('algo-code-textarea');
     if (ta && document.activeElement !== ta && typeof AlgoEditor !== 'undefined' && typeof AlgoEditor.serialize === 'function') {
-      ta.dir = AlgoEditor.getActiveSyntax() === 'ar' ? 'rtl' : 'ltr';
+      const dir = AlgoEditor.getActiveSyntax() === 'ar' ? 'rtl' : 'ltr';
+      ta.dir = dir;
+      const hlWrap = document.getElementById('algo-hl-shell');
+      if (hlWrap) hlWrap.dir = dir;
       ta.value = AlgoEditor.serialize(AlgoEditor.getActiveSyntax());
+      if (typeof AlgoEditor.syncHighlight === 'function') AlgoEditor.syncHighlight();
     }
   }
 
