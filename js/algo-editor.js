@@ -232,7 +232,16 @@
       { code: 'إذا الطريق_مسدود فإن\n  \nنهاية_إذا', cat: 'cond', desc: 'شرط إذا كان الطريق مسدوداً' },
       { code: 'إذا أمامي_فجوة فإن\n  اقفز()\nنهاية_إذا', cat: 'cond', desc: 'شرط القفز فوق فجوة' },
       { code: 'إذا فوق_زر فإن\n  فعل_الزر()\nنهاية_إذا', cat: 'cond', desc: 'شرط الوقوف فوق زر' },
-      { code: 'f1()', cat: 'func', desc: 'استدعاء الدالة F1' },
+      { code: 'f1()', cat: 'func', desc: 'استدعاء الدالة f1' },
+      { code: 'f2()', cat: 'func', desc: 'استدعاء الدالة f2' },
+      { code: 'نهاية', cat: 'decl', desc: 'نهاية الخوارزمية' },
+      { code: 'نهاية_كرر', cat: 'loop', desc: 'إغلاق حلقة كرر' },
+      { code: 'نهاية_إذا', cat: 'cond', desc: 'إغلاق جملة إذا' },
+      { code: 'نهاية_طالما', cat: 'loop', desc: 'إغلاق حلقة طالما' },
+      { code: 'نهاية_إجراء', cat: 'decl', desc: 'إغلاق إجراء' },
+      { code: 'بداية', cat: 'decl', desc: 'بداية البرنامج الرئيسي' },
+      { code: 'خوارزمية', cat: 'decl', desc: 'ترويسة الخوارزمية' },
+      { code: 'إجراء', cat: 'decl', desc: 'تعريف إجراء فرعي' },
     ],
     fr: [
       { code: 'Avancer()', cat: 'cmd', desc: 'Avancer d’une case' },
@@ -251,6 +260,16 @@
       { code: 'SI FosseDevant() ALORS\n  Sauter()\nFIN_SI', cat: 'cond', desc: 'Condition fosse devant' },
       { code: 'SI SurBouton() ALORS\n  ActiverBouton()\nFIN_SI', cat: 'cond', desc: 'Condition sur interrupteur' },
       { code: 'F1()', cat: 'func', desc: 'Appeler la procédure F1' },
+      { code: 'F2()', cat: 'func', desc: 'Appeler la procédure F2' },
+      { code: 'FIN', cat: 'decl', desc: 'Fin de l’algorithme' },
+      { code: 'FIN_SI', cat: 'cond', desc: 'Fermer un bloc SI' },
+      { code: 'FIN_RÉPÉTER', cat: 'loop', desc: 'Fermer une boucle RÉPÉTER' },
+      { code: 'FIN_TANT_QUE', cat: 'loop', desc: 'Fermer une boucle TANT_QUE' },
+      { code: 'FIN_POUR', cat: 'loop', desc: 'Fermer une boucle POUR' },
+      { code: 'FIN_PROCÉDURE', cat: 'decl', desc: 'Fermer une procédure' },
+      { code: 'DÉBUT', cat: 'decl', desc: 'Début du programme principal' },
+      { code: 'ALGORITHME', cat: 'decl', desc: 'En-tête de l’algorithme' },
+      { code: 'PROCÉDURE', cat: 'decl', desc: 'Déclarer une procédure' },
     ],
     en: [
       { code: 'MoveForward()', cat: 'cmd', desc: 'Step 1 tile forward' },
@@ -269,6 +288,16 @@
       { code: 'IF PitAhead() THEN\n  JumpForward()\nEND_IF', cat: 'cond', desc: 'Check water pit ahead' },
       { code: 'IF OnSwitch() THEN\n  ToggleSwitch()\nEND_IF', cat: 'cond', desc: 'Check standing on switch' },
       { code: 'F1()', cat: 'func', desc: 'Call procedure F1' },
+      { code: 'F2()', cat: 'func', desc: 'Call procedure F2' },
+      { code: 'END', cat: 'decl', desc: 'End of algorithm' },
+      { code: 'END_IF', cat: 'cond', desc: 'Close IF block' },
+      { code: 'END_REPEAT', cat: 'loop', desc: 'Close REPEAT loop' },
+      { code: 'END_WHILE', cat: 'loop', desc: 'Close WHILE loop' },
+      { code: 'END_FOR', cat: 'loop', desc: 'Close FOR loop' },
+      { code: 'END_PROCEDURE', cat: 'decl', desc: 'Close procedure' },
+      { code: 'BEGIN', cat: 'decl', desc: 'Start main program' },
+      { code: 'ALGORITHM', cat: 'decl', desc: 'Algorithm header' },
+      { code: 'PROCEDURE', cat: 'decl', desc: 'Declare a procedure' },
     ],
   };
 
@@ -1359,7 +1388,10 @@
 
       const catalog = AUTOCOMPLETE_CATALOG[this.syntaxLang] || AUTOCOMPLETE_CATALOG.en;
       const lowPrefix = prefix.toLowerCase();
-      this.acItems = catalog.filter((item) => item.code.toLowerCase().includes(lowPrefix)).slice(0, 7);
+      const startsWithMatches = catalog.filter((item) =>
+        item.code.split('\n')[0].trim().toLowerCase().startsWith(lowPrefix)
+      );
+      this.acItems = startsWithMatches.slice(0, 7);
 
       if (this.acItems.length === 0) {
         this.closeAutoComplete();
