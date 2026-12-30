@@ -34,7 +34,11 @@ function computeCloudAccountExpiry(userData) {
   const starSum = Object.values(prog).reduce((acc, v) => acc + (Number(v) || 0), 0);
   const totalStars = Math.max(Number(src.totalStars) || 0, Number(gd.totalStars) || 0, starSum);
   const hasSolutions = gd.savedSolutions && Object.keys(gd.savedSolutions).length > 0;
-  const hasProgress = completedLevels > 0 || totalStars > 0 || hasSolutions;
+  const draftsObj = gd.savedDrafts || src.savedDrafts || {};
+  const hasDrafts = Object.keys(draftsObj).length > 0;
+  const boardCoinsObj = gd.collectedBoardCoinsMap || src.collectedBoardCoinsMap || {};
+  const hasBoardCoins = Object.values(boardCoinsObj).some((arr) => Array.isArray(arr) && arr.length > 0);
+  const hasProgress = completedLevels > 0 || totalStars > 0 || hasSolutions || hasDrafts || hasBoardCoins;
   const ttlDays = hasProgress ? CLOUD_ACTIVE_TTL_DAYS : CLOUD_EMPTY_TTL_DAYS;
   return {
     isEmpty: !hasProgress,
@@ -80,7 +84,113 @@ function hasAnyMeaningfulProgress(gameData) {
   const completed = Object.values(prog).filter((v) => Number(v) > 0).length;
   const stars = Object.values(prog).reduce((acc, v) => acc + (Number(v) || 0), 0);
   const sols = gameData.savedSolutions ? Object.keys(gameData.savedSolutions).length : 0;
-  return completed > 0 || stars > 0 || sols > 0;
+  const drafts = gameData.savedDrafts ? Object.keys(gameData.savedDrafts).length : 0;
+  const coinLevels = gameData.collectedBoardCoinsMap
+    ? Object.values(gameData.collectedBoardCoinsMap).filter((arr) => Array.isArray(arr) && arr.length > 0).length
+    : 0;
+  return completed > 0 || stars > 0 || sols > 0 || drafts > 0 || coinLevels > 0;
+}
+
+/**
+ * One-time safe recovery helper:
+ * Restores missing progress entries strictly from savedDrafts, collectedBoardCoinsMap,
+ * and savedSolutions without ever overwriting existing progress[levelId] > 0.
+ * Callable from DevTools console: await window.recoverProgressFromDrafts()
+ */
+async function recoverProgressFromDrafts() {
+  const maxLvl = (typeof LEVELS !== 'undefined' && Array.isArray(LEVELS) && LEVELS.length > 0) ? LEVELS.length : 90;
+  const curProg = (typeof progress !== 'undefined' && progress && typeof progress === 'object') ? { ...progress } : {};
+  const drafts = (typeof savedDrafts !== 'undefined' && savedDrafts && typeof savedDrafts === 'object') ? savedDrafts : {};
+  const coinMap = (typeof collectedBoardCoinsMap !== 'undefined' && collectedBoardCoinsMap && typeof collectedBoardCoinsMap === 'object') ? collectedBoardCoinsMap : {};
+  const sols = (typeof savedSolutions !== 'undefined' && savedSolutions && typeof savedSolutions === 'object') ? savedSolutions : {};
+
+  // Also check live Firestore doc if signed in so we don't miss anything still remote
+  let docRef = null;
+  let remoteGd = null;
+  if (isCloudSignedIn() && fbDb && fbUser) {
+    docRef = fbDb.collection('users').doc(fbUser.uid);
+    try {
+      const snap = await docRef.get();
+      if (snap && snap.exists) {
+        const d = snap.data() || {};
+        remoteGd = d.gameData || null;
+        if (remoteGd && remoteGd.progress) {
+          Object.entries(remoteGd.progress).forEach(([k, v]) => {
+            if ((Number(v) || 0) > (Number(curProg[k]) || 0)) curProg[k] = Number(v);
+          });
+        }
+      }
+    } catch (e) {
+      console.warn('Recovery remote read skipped:', e);
+    }
+  }
+
+  const allDrafts = { ...((remoteGd && remoteGd.savedDrafts) || {}), ...drafts };
+  const allCoins = { ...((remoteGd && remoteGd.collectedBoardCoinsMap) || {}), ...coinMap };
+  const allSols = { ...((remoteGd && remoteGd.savedSolutions) || {}), ...sols };
+
+  const candidateIds = new Set([
+    ...Object.keys(allDrafts),
+    ...Object.keys(allCoins).filter((k) => Array.isArray(allCoins[k]) && allCoins[k].length > 0),
+    ...Object.keys(allSols),
+  ]);
+
+  const restored = {};
+  candidateIds.forEach((rawId) => {
+    const id = Number(rawId);
+    if (!Number.isInteger(id) || id < 1 || id > maxLvl) return;
+    // Never overwrite existing progress entries
+    if ((Number(curProg[id]) || 0) > 0) return;
+
+    const solStars = allSols[id] ? Number(allSols[id].stars) || 0 : 0;
+    const hasDraft = !!allDrafts[id];
+    const hasCoins = Array.isArray(allCoins[id]) && allCoins[id].length > 0;
+    if (!solStars && !hasDraft && !hasCoins) return;
+
+    const stars = solStars > 0
+      ? Math.max(1, Math.min(3, solStars))
+      : (hasDraft && hasCoins ? 2 : 1);
+
+    curProg[id] = stars;
+    restored[id] = stars;
+  });
+
+  const restoredKeys = Object.keys(restored).map(Number).sort((a, b) => a - b);
+  if (typeof progress !== 'undefined' && progress && typeof progress === 'object') {
+    Object.entries(curProg).forEach(([k, v]) => {
+      if ((Number(v) || 0) > (Number(progress[k]) || 0)) progress[k] = Number(v);
+    });
+  }
+  cloudKnownHasProgress = hasAnyMeaningfulProgress({ progress: curProg, savedDrafts: allDrafts, collectedBoardCoinsMap: allCoins, savedSolutions: allSols });
+
+  let savedCloud = false;
+  if (docRef && cloudProfileLoadedUid === fbUser.uid) {
+    try {
+      const snap = snapshotCurrentPlayerData();
+      snap.progress = { ...(snap.progress || {}), ...curProg };
+      await docRef.set({
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+        gameData: snap,
+      }, { merge: true });
+      await updateCloudExpiryHeartbeat(docRef, { gameData: snap, progress: snap.progress });
+      savedCloud = true;
+    } catch (e) {
+      console.warn('Recovery cloud save error:', e);
+    }
+  }
+
+  if (typeof updateHeaderCounters === 'function') updateHeaderCounters();
+  if (typeof updatePlayerHeaderUI === 'function') updatePlayerHeaderUI();
+  if (typeof renderWorldMap === 'function') renderWorldMap();
+  if (typeof saveCurrentAccountNow === 'function') saveCurrentAccountNow();
+  if (restoredKeys.length > 0 && typeof showToast === 'function') {
+    showToast(`✅ Restored ${restoredKeys.length} levels!`, 4000);
+  }
+  return { restoredCount: restoredKeys.length, restoredLevels: restoredKeys, restored, savedCloud };
+}
+
+if (typeof window !== 'undefined') {
+  window.recoverProgressFromDrafts = recoverProgressFromDrafts;
 }
 
 async function updateCloudExpiryHeartbeat(docRef, userData) {
