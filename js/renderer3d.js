@@ -2660,6 +2660,7 @@ function start3DLoop() {
     // تحديث روبوت الشبح الشفاف وأصوات/مؤثرات الروبوت وكاميرا النصر السينمائية
     if (typeof updateGhost3D === 'function') updateGhost3D(dt);
     if (typeof RobotVoices !== 'undefined' && typeof RobotVoices.updateVfx === 'function') RobotVoices.updateVfx(dt);
+    if (typeof ExpressiveAudio !== 'undefined' && typeof ExpressiveAudio.update3D === 'function') ExpressiveAudio.update3D(dt, r3d);
     if (typeof updateVictoryOrbit3D === 'function') updateVictoryOrbit3D(dt);
 
     // تحديث الكاميرات مباشرةً بعد تحديث حركة الروبوت والخمول لضمان صفر تأخير (POV / PiP / Follow)!

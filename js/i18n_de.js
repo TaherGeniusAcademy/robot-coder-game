@@ -88,6 +88,8 @@ I18N_UI.de = Object.assign({}, I18N_UI.en, {
   fb_cloud_title: 'Cloud-Konto (Firebase)',
   fb_google_btn: 'Mit Google anmelden',
   fb_email_ph: 'E-Mail-Adresse',
+  fb_ttl_policy_note: 'ℹ️ Inaktive Cloud-Konten werden nach 30 Tagen (leere Konten) oder 3 Monaten (aktive Konten) automatisch entfernt.',
+  fb_expired_cleared: 'ℹ️ Dieses inaktive Cloud-Konto wurde automatisch zurückgesetzt.',
   fb_pass_ph: 'Passwort (6+ Zeichen)',
   fb_signin_btn: 'Anmelden',
   fb_signup_btn: 'Registrieren',

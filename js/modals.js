@@ -10,6 +10,7 @@ function handleWin() {
   );
   const isAlternativeForgiven = viewedForLevel && !isAssisted;
   playSound('win');
+  if (typeof ExpressiveAudio !== 'undefined' && typeof ExpressiveAudio.trigger === 'function') ExpressiveAudio.trigger('win', { force: true });
   launchConfetti();
   if (typeof trigger3DEffect === 'function') trigger3DEffect('win', robot.r, robot.c);
   if (typeof startVictoryOrbit3D === 'function') startVictoryOrbit3D();

@@ -77,7 +77,7 @@
   <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css" />
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <meta name="google-site-verification" content="l6g_9hQH4zBJBvdZRJwbw-WvHDHel8wqNh0QQuNWmAM" />
-  <link rel="stylesheet" href="styles.css?v=76" />
+  <link rel="stylesheet" href="styles.css?v=77" />
 </head>
 <body class="auth-gate-active pb-16 sm:pb-12">
   <canvas id="confetti-canvas" class="fixed inset-0 pointer-events-none z-[80]"></canvas>
@@ -1209,6 +1209,7 @@
                     <button type="button" data-i18n="fb_signup_btn" onclick="handleCloudEmailSubmit('register', 'w-cloud-email', 'w-cloud-pass', null, showWelcomeStatus)" class="py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black transition">إنشاء حساب سحابي</button>
                   </div>
                 </form>
+                <p data-i18n="fb_ttl_policy_note" class="text-[10px] leading-relaxed font-bold text-sky-900 bg-sky-100/80 border border-sky-200 rounded-xl px-2.5 py-1.5">ℹ️ للحفاظ على سرعة الخوادم: تُحذف الحسابات السحابية غير النشطة تلقائياً بعد 30 يوماً (للحسابات الفارغة) أو 3 أشهر (للحسابات الفعّالة).</p>
               </div>
               <div class="fb-setup-banner flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-sky-50 border border-sky-200 text-[11px] font-bold text-sky-900">
                 <span class="inline-flex items-center gap-1.5"><i data-lucide="cloud-off" class="w-3.5 h-3.5 text-sky-600"></i><span data-i18n="fb_cloud_title">حساب سحابي (Firebase)</span></span>
@@ -1611,40 +1612,41 @@
   <!-- محرك Three.js للعرض ثلاثي الأبعاد الاحترافي (مع بديل CSS 3D تلقائي عند عدم توفر الإنترنت) -->
   <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
   <!-- الوحدات البرمجية بالترتيب (تعمل مباشرة عبر file:// أو HTTP/HTTPS) -->
-  <script src="js/utils.js?v=76"></script>
-  <script src="js/levels.js?v=76"></script>
-  <script src="js/data.js?v=76"></script>
-  <script src="js/state.js?v=76"></script>
-  <script src="js/shop.js?v=76"></script>
-  <script src="js/robot-studio.js?v=76"></script>
-  <script src="js/level-generator.js?v=76"></script>
-  <script src="js/daily-challenge.js?v=76"></script>
-  <script src="js/community-hub.js?v=76"></script>
-  <script src="js/ghost-replay.js?v=76"></script>
-  <script src="js/python-mode.js?v=76"></script>
-  <script src="js/algo-mode.js?v=76"></script>
-  <script src="js/algo-editor.js?v=76"></script>
-  <script src="js/classroom-mode.js?v=76"></script>
-  <script src="js/bonus-coop.js?v=76"></script>
-  <script src="js/game-juice.js?v=76"></script>
-  <script src="js/i18n.js?v=76"></script>
-  <script src="js/i18n_langs.js?v=76"></script>
-  <script src="js/i18n_de.js?v=76"></script>
-  <script src="js/menu.js?v=76"></script>
-  <script src="js/fullscreen.js?v=76"></script>
-  <script src="js/floating-board.js?v=76"></script>
-  <script src="js/tour.js?v=76"></script>
-  <script src="js/firebase-sync.js?v=76"></script>
-  <script src="js/account.js?v=76"></script>
-  <script src="js/social.js?v=76"></script>
-  <script src="js/robot-idle.js?v=76"></script>
-  <script src="js/robot-voices.js?v=76"></script>
-  <script src="js/mobile-webgl-guard.js?v=76"></script>
-  <script src="js/renderer3d.js?v=76"></script>
-  <script src="js/engine.js?v=76"></script>
-  <script src="js/workspace.js?v=76"></script>
-  <script src="js/modals.js?v=76"></script>
-  <script src="js/editor.js?v=76"></script>
-  <script src="js/main.js?v=76"></script>
+  <script src="js/utils.js?v=77"></script>
+  <script src="js/levels.js?v=77"></script>
+  <script src="js/data.js?v=77"></script>
+  <script src="js/state.js?v=77"></script>
+  <script src="js/shop.js?v=77"></script>
+  <script src="js/robot-studio.js?v=77"></script>
+  <script src="js/level-generator.js?v=77"></script>
+  <script src="js/daily-challenge.js?v=77"></script>
+  <script src="js/community-hub.js?v=77"></script>
+  <script src="js/ghost-replay.js?v=77"></script>
+  <script src="js/python-mode.js?v=77"></script>
+  <script src="js/algo-mode.js?v=77"></script>
+  <script src="js/algo-editor.js?v=77"></script>
+  <script src="js/classroom-mode.js?v=77"></script>
+  <script src="js/bonus-coop.js?v=77"></script>
+  <script src="js/game-juice.js?v=77"></script>
+  <script src="js/i18n.js?v=77"></script>
+  <script src="js/i18n_langs.js?v=77"></script>
+  <script src="js/i18n_de.js?v=77"></script>
+  <script src="js/menu.js?v=77"></script>
+  <script src="js/fullscreen.js?v=77"></script>
+  <script src="js/floating-board.js?v=77"></script>
+  <script src="js/tour.js?v=77"></script>
+  <script src="js/firebase-sync.js?v=77"></script>
+  <script src="js/account.js?v=77"></script>
+  <script src="js/social.js?v=77"></script>
+  <script src="js/robot-idle.js?v=77"></script>
+  <script src="js/robot-voices.js?v=77"></script>
+  <script src="js/expressive-audio.js?v=77"></script>
+  <script src="js/mobile-webgl-guard.js?v=77"></script>
+  <script src="js/renderer3d.js?v=77"></script>
+  <script src="js/engine.js?v=77"></script>
+  <script src="js/workspace.js?v=77"></script>
+  <script src="js/modals.js?v=77"></script>
+  <script src="js/editor.js?v=77"></script>
+  <script src="js/main.js?v=77"></script>
 </body>
 </html>

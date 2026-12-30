@@ -1,4 +1,4 @@
-const CACHE_NAME = 'robot-coder-v76';
+const CACHE_NAME = 'robot-coder-v77';
 const APP_ASSETS = [
   './',
   './index.html',
@@ -33,6 +33,7 @@ const APP_ASSETS = [
   './js/social.js',
   './js/robot-idle.js',
   './js/robot-voices.js',
+  './js/expressive-audio.js',
   './js/mobile-webgl-guard.js',
   './js/renderer3d.js',
   './js/engine.js',

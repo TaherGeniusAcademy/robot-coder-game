@@ -179,6 +179,7 @@ function computeLevelCoins(level) {
 
 function resetBoardState() {
   if (typeof stopVictoryOrbit3D === 'function') stopVictoryOrbit3D();
+  if (typeof ExpressiveAudio !== 'undefined' && typeof ExpressiveAudio.clearVisuals === 'function') ExpressiveAudio.clearVisuals();
   gridState = activeLevelData.grid.map((row) => [...row]);
   totalGems = 0;
   levelHasJumpBoots = false;
@@ -885,12 +886,14 @@ function handleStepOnTile(prevR, prevC) {
     gridState[robot.r][robot.c] = 0;
     collectedGems++;
     playSound('gem');
+    if (typeof ExpressiveAudio !== 'undefined' && typeof ExpressiveAudio.trigger === 'function') ExpressiveAudio.trigger('pickup');
     if (typeof trigger3DEffect === 'function') trigger3DEffect('gem', robot.r, robot.c);
   }
   if (tile === 7) {
     gridState[robot.r][robot.c] = 0;
     hasKey = true;
     playSound('key');
+    if (typeof ExpressiveAudio !== 'undefined' && typeof ExpressiveAudio.trigger === 'function') ExpressiveAudio.trigger('pickup');
     if (typeof trigger3DEffect === 'function') trigger3DEffect('key', robot.r, robot.c);
     showFeedback(t('msg_got_key'), 'ok');
   }
@@ -898,6 +901,7 @@ function handleStepOnTile(prevR, prevC) {
     gridState[robot.r][robot.c] = 0;
     jumpUnlocked = true;
     playSound('key');
+    if (typeof ExpressiveAudio !== 'undefined' && typeof ExpressiveAudio.trigger === 'function') ExpressiveAudio.trigger('pickup');
     if (typeof trigger3DEffect === 'function') trigger3DEffect('boots', robot.r, robot.c);
     showFeedback(t('msg_got_boots'), 'ok');
   }
@@ -905,6 +909,7 @@ function handleStepOnTile(prevR, prevC) {
     gridState[robot.r][robot.c] = 0;
     jetpackUnlocked = true;
     playSound('portal');
+    if (typeof ExpressiveAudio !== 'undefined' && typeof ExpressiveAudio.trigger === 'function') ExpressiveAudio.trigger('pickup');
     if (typeof trigger3DEffect === 'function') trigger3DEffect('jetpack', robot.r, robot.c);
     showFeedback(t('msg_got_jetpack'), 'ok');
   }
@@ -912,6 +917,7 @@ function handleStepOnTile(prevR, prevC) {
     gridState[robot.r][robot.c] = 0;
     weaponUnlocked = true;
     playSound('key');
+    if (typeof ExpressiveAudio !== 'undefined' && typeof ExpressiveAudio.trigger === 'function') ExpressiveAudio.trigger('pickup');
     if (typeof trigger3DEffect === 'function') trigger3DEffect('weapon', robot.r, robot.c);
     showFeedback(t('msg_got_weapon'), 'ok');
   }
@@ -961,6 +967,7 @@ function handleStepOnTile(prevR, prevC) {
           robot.c = c;
           recordTrailPoint(robot.r, robot.c);
           playSound('portal');
+          if (typeof ExpressiveAudio !== 'undefined' && typeof ExpressiveAudio.trigger === 'function') ExpressiveAudio.trigger('portal');
           if (typeof trigger3DEffect === 'function') trigger3DEffect('portal', r, c);
           r = gridState.length;
           break;
@@ -1041,6 +1048,7 @@ function executeSingleBlock(block) {
     }
     showWaitBubble();
     playSound('tick');
+    if (typeof ExpressiveAudio !== 'undefined' && typeof ExpressiveAudio.trigger === 'function') ExpressiveAudio.trigger('wait');
     renderGrid();
     updateStatusHUD();
     return { status: 'ok' };
@@ -1089,6 +1097,7 @@ function executeSingleBlock(block) {
     robot.r = jv.jr;
     robot.c = jv.jc;
     playSound('jump');
+    if (typeof ExpressiveAudio !== 'undefined' && typeof ExpressiveAudio.trigger === 'function') ExpressiveAudio.trigger('jump');
     if (typeof trigger3DEffect === 'function') trigger3DEffect('jump', jv.jr, jv.jc);
     const sp = document.getElementById('robot-sprite');
     sp.classList.remove('robot-jumping');
@@ -1104,6 +1113,7 @@ function executeSingleBlock(block) {
       }
       robot.flying = true;
       playSound('portal');
+      if (typeof ExpressiveAudio !== 'undefined' && typeof ExpressiveAudio.trigger === 'function') ExpressiveAudio.trigger('fly');
       if (typeof trigger3DEffect === 'function') trigger3DEffect('takeoff', robot.r, robot.c);
       showFeedback(t('msg_fly_on'), 'ok');
     } else {
@@ -1206,6 +1216,7 @@ function executeSingleBlock(block) {
   if (block.type === 'if_blocked_right') {
     checkCount++;
     opsCount++;
+    if (typeof ExpressiveAudio !== 'undefined' && typeof ExpressiveAudio.trigger === 'function') ExpressiveAudio.trigger('think');
     const nr = robot.r + d.dr, nc = robot.c + d.dc;
     if (!isCellSafeToWalk(nr, nc, robot.dir)) {
       robot.dir = (robot.dir + 1) % 4;
@@ -1223,6 +1234,7 @@ function executeSingleBlock(block) {
   if (block.type === 'if_blocked_left') {
     checkCount++;
     opsCount++;
+    if (typeof ExpressiveAudio !== 'undefined' && typeof ExpressiveAudio.trigger === 'function') ExpressiveAudio.trigger('think');
     const nr = robot.r + d.dr, nc = robot.c + d.dc;
     if (!isCellSafeToWalk(nr, nc, robot.dir)) {
       robot.dir = (robot.dir + 3) % 4;
@@ -1240,6 +1252,7 @@ function executeSingleBlock(block) {
   if (block.type === 'if_pit_jump') {
     checkCount++;
     opsCount++;
+    if (typeof ExpressiveAudio !== 'undefined' && typeof ExpressiveAudio.trigger === 'function') ExpressiveAudio.trigger('think');
     if (checkCondition('pit') && jumpUnlocked) {
       const jv = validateJump(d);
       if (!jv.ok) return { status: 'error', message: jv.message };
@@ -1276,12 +1289,14 @@ function* buildExecutionGenerator(blocks, depth = 0, budget = { ops: 0 }) {
 
     if (b.type === 'repeat') {
       const times = Math.max(1, Math.min(20, Number(b.count) || 1));
+      if (typeof ExpressiveAudio !== 'undefined' && typeof ExpressiveAudio.trigger === 'function') ExpressiveAudio.trigger('loop');
       for (let i = 0; i < times; i++) {
         if (isGoalReached()) return;
         yield* buildExecutionGenerator(b.children || [], depth + 1, budget);
       }
     } else if (b.type === 'repeat_until_goal') {
       let guard = 0;
+      if (typeof ExpressiveAudio !== 'undefined' && typeof ExpressiveAudio.trigger === 'function') ExpressiveAudio.trigger('loop');
       while (!isGoalReached() && guard < 120) {
         guard++;
         if (!b.children || b.children.length === 0) {
@@ -1297,6 +1312,7 @@ function* buildExecutionGenerator(blocks, depth = 0, budget = { ops: 0 }) {
     } else if (b.type === 'if_cond') {
       checkCount++;
       opsCount++;
+      if (typeof ExpressiveAudio !== 'undefined' && typeof ExpressiveAudio.trigger === 'function') ExpressiveAudio.trigger('think');
       updateStatusHUD();
       if (checkCondition(b.condition)) {
         yield* buildExecutionGenerator(b.children || [], depth + 1, budget);
@@ -1304,6 +1320,7 @@ function* buildExecutionGenerator(blocks, depth = 0, budget = { ops: 0 }) {
     } else if (b.type === 'if_else') {
       checkCount++;
       opsCount++;
+      if (typeof ExpressiveAudio !== 'undefined' && typeof ExpressiveAudio.trigger === 'function') ExpressiveAudio.trigger('think');
       updateStatusHUD();
       if (checkCondition(b.condition)) {
         yield* buildExecutionGenerator(b.children || [], depth + 1, budget);
@@ -1337,6 +1354,7 @@ function stopExecution() {
   isRunning = false;
   stepGenerator = null;
   highlightExecutingBlock(null);
+  if (typeof ExpressiveAudio !== 'undefined' && typeof ExpressiveAudio.clearVisuals === 'function') ExpressiveAudio.clearVisuals();
   const runBtn = document.getElementById('btn-run');
   if (runBtn) runBtn.innerHTML = `<span>▶️</span><span>${t('btn_run')}</span>`;
   if (typeof syncExecFullscreenRunBtn === 'function') syncExecFullscreenRunBtn();
@@ -1386,6 +1404,7 @@ async function runProgram() {
         showFeedback(item.error, 'error');
         playSound('error');
         stopExecution();
+        if (typeof ExpressiveAudio !== 'undefined' && typeof ExpressiveAudio.trigger === 'function') ExpressiveAudio.trigger('crash', { force: true });
         return;
       }
       highlightExecutingBlock(item.block.id);
@@ -1399,6 +1418,7 @@ async function runProgram() {
         showFeedback(res.message, 'error');
         playSound('error');
         stopExecution();
+        if (typeof ExpressiveAudio !== 'undefined' && typeof ExpressiveAudio.trigger === 'function') ExpressiveAudio.trigger('crash', { force: true });
         return;
       }
       if (res.status === 'win') {
@@ -1479,6 +1499,7 @@ function stepProgram() {
       if (typeof triggerRobotExplosion === 'function') triggerRobotExplosion();
       showFeedback(res.message, 'error');
       playSound('error');
+      if (typeof ExpressiveAudio !== 'undefined' && typeof ExpressiveAudio.trigger === 'function') ExpressiveAudio.trigger('crash', { force: true });
       stepGenerator = null;
     } else if (res.status === 'win') {
       stepGenerator = null;

@@ -17,6 +17,41 @@ const FIREBASE_CONFIG = {
 };
 
 const FIREBASE_CUSTOM_CFG_KEY = 'robot_coder_v5_firebase_config';
+const CLOUD_EMPTY_TTL_DAYS = 30;
+const CLOUD_ACTIVE_TTL_DAYS = 90;
+const DAY_MS = 86400000;
+
+function computeCloudAccountExpiry(userData) {
+  const src = userData || {};
+  const prog = src.progress || (src.gameData && src.gameData.progress) || {};
+  const completedLevels = Object.values(prog).filter((v) => Number(v) > 0).length;
+  const starSum = Object.values(prog).reduce((acc, v) => acc + (Number(v) || 0), 0);
+  const totalStars = Math.max(Number(src.totalStars) || 0, starSum);
+  const hasProgress = completedLevels > 0 || totalStars > 0;
+  const ttlDays = hasProgress ? CLOUD_ACTIVE_TTL_DAYS : CLOUD_EMPTY_TTL_DAYS;
+  return {
+    isEmpty: !hasProgress,
+    accountStatus: hasProgress ? 'active' : 'empty',
+    ttlDays,
+    expiresAtMs: Date.now() + ttlDays * DAY_MS,
+  };
+}
+
+function buildCloudMetaFields(userData) {
+  const exp = computeCloudAccountExpiry(userData);
+  const expiresAtVal = (typeof firebase !== 'undefined' && firebase.firestore && firebase.firestore.Timestamp && typeof firebase.firestore.Timestamp.fromMillis === 'function')
+    ? firebase.firestore.Timestamp.fromMillis(exp.expiresAtMs)
+    : new Date(exp.expiresAtMs);
+  return {
+    lastActiveAt: Date.now(),
+    accountStatus: exp.accountStatus,
+    expiresAt: expiresAtVal,
+  };
+}
+
+if (typeof window !== 'undefined') {
+  window.computeCloudAccountExpiry = computeCloudAccountExpiry;
+}
 
 let fbApp = null;
 let fbAuth = null;
@@ -291,11 +326,28 @@ async function pullAndMergeCloudUserData(user) {
     let nextAvatar = '';
 
     if (snap.exists) {
-      // حساب سحابي موجود: نُحمّل بياناته الخاصة فقط بدون دمج بيانات لاعب سابق على الجهاز
+      // حساب سحابي موجود: نتحقق أولاً من سياسة انتهاء الصلاحية (30 يوماً للحساب الفارغ / 90 يوماً للفعّال)
       const cloudDoc = snap.data() || {};
-      finalData = cloudDoc.gameData || createEmptyPlayerData();
-      if (cloudDoc.displayName) nextName = cloudDoc.displayName;
-      if (cloudDoc.avatar !== undefined) nextAvatar = String(cloudDoc.avatar || '');
+      const lastActiveMs = Number(cloudDoc.lastActiveAt) ||
+        (cloudDoc.updatedAt && typeof cloudDoc.updatedAt.toMillis === 'function' ? cloudDoc.updatedAt.toMillis() : 0) ||
+        (cloudDoc.gameData && cloudDoc.gameData.lastSavedAt ? Date.parse(cloudDoc.gameData.lastSavedAt) : 0) ||
+        0;
+      const expCheck = computeCloudAccountExpiry({
+        progress: cloudDoc.gameData ? cloudDoc.gameData.progress : cloudDoc.progress,
+        totalStars: cloudDoc.totalStars,
+      });
+      if (lastActiveMs > 0 && (Date.now() - lastActiveMs) > expCheck.ttlDays * DAY_MS) {
+        await docRef.delete().catch(() => {});
+        finalData = createEmptyPlayerData();
+        nextAvatar = '';
+        if (typeof showToast === 'function' && typeof t === 'function') {
+          showToast(t('fb_expired_cleared'), 5000);
+        }
+      } else {
+        finalData = cloudDoc.gameData || createEmptyPlayerData();
+        if (cloudDoc.displayName) nextName = cloudDoc.displayName;
+        if (cloudDoc.avatar !== undefined) nextAvatar = String(cloudDoc.avatar || '');
+      }
     } else if (!hadActiveLocal && typeof hasAnyGuestProgress === 'function' && hasAnyGuestProgress()) {
       // حساب سحابي جديد تماماً + يوجد تقدم ضيف فقط: ننقله للحساب الجديد
       finalData = snapshotCurrentPlayerData();
@@ -316,6 +368,7 @@ async function pullAndMergeCloudUserData(user) {
       email: user.email || '',
       avatar: playerAvatar || '',
       updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+      ...buildCloudMetaFields({ progress: finalData.progress }),
       gameData: finalData,
     }, { merge: true });
 
@@ -371,6 +424,7 @@ async function flushCloudSync() {
       email: fbUser.email || '',
       avatar: playerAvatar || '',
       updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+      ...buildCloudMetaFields({ progress: snap.progress }),
       gameData: snap,
     }, { merge: true });
     updateCloudStatusBadge('synced');
