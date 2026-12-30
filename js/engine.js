@@ -1357,6 +1357,9 @@ async function runProgram() {
   if (typeof workspaceInputMode !== 'undefined' && workspaceInputMode === 'python' && typeof applyEditablePythonToBlocks === 'function') {
     if (!applyEditablePythonToBlocks()) return;
   }
+  if (typeof workspaceInputMode !== 'undefined' && workspaceInputMode === 'algo' && typeof AlgoEditor !== 'undefined' && typeof AlgoEditor.syncToBlocks === 'function') {
+    if (!AlgoEditor.syncToBlocks({ silent: true })) return;
+  }
   if (mainBlocks.length === 0) {
     showFeedback(t('msg_empty_prog'), 'warn');
     playSound('error');
@@ -1430,6 +1433,9 @@ async function runProgram() {
 
 function stepProgram() {
   if (isRunning) return;
+  if (!stepGenerator && typeof workspaceInputMode !== 'undefined' && workspaceInputMode === 'algo' && typeof AlgoEditor !== 'undefined' && typeof AlgoEditor.syncToBlocks === 'function') {
+    if (!AlgoEditor.syncToBlocks({ silent: true })) return;
+  }
   if (mainBlocks.length === 0) {
     showFeedback(t('msg_empty_prog'), 'warn');
     playSound('error');

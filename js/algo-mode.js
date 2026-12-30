@@ -1089,7 +1089,7 @@
         </div>
       </div>
 
-      <div id="algo-pseudo-view" class="algo-pseudo-box rounded-xl border p-2.5 font-mono text-xs leading-6 overflow-y-auto max-h-[380px] custom-scroll"></div>
+      <div id="algo-editor-mount"></div>
 
       <div id="algo-flowchart-view" class="hidden flex flex-col gap-1.5">
         <div class="flex items-center justify-between gap-1 text-[10px] font-black">
@@ -1177,7 +1177,7 @@
   function updateAlgoSubTabUI() {
     const pBtn = document.getElementById('algo-sub-pseudo-btn');
     const fBtn = document.getElementById('algo-sub-flow-btn');
-    const pView = document.getElementById('algo-pseudo-view');
+    const edBox = document.getElementById('algo-editor-container');
     const fView = document.getElementById('algo-flowchart-view');
     const copyBtn = document.getElementById('algo-copy-btn');
     const svgBtn = document.getElementById('algo-exp-svg-btn');
@@ -1190,7 +1190,7 @@
       ? 'px-2.5 py-1 rounded-lg text-[11px] font-black bg-indigo-600 text-white shadow-sm transition'
       : 'px-2.5 py-1 rounded-lg text-[11px] font-black opacity-75 hover:opacity-100 transition';
 
-    if (pView) pView.classList.toggle('hidden', algoSubView !== 'pseudo');
+    if (edBox) edBox.classList.toggle('hidden', algoSubView !== 'pseudo');
     if (fView) fView.classList.toggle('hidden', algoSubView !== 'flowchart');
     if (copyBtn) copyBtn.classList.toggle('hidden', algoSubView !== 'pseudo');
     if (svgBtn) svgBtn.classList.toggle('hidden', algoSubView !== 'flowchart');
@@ -1214,20 +1214,28 @@
     const m = typeof mainBlocks !== 'undefined' ? mainBlocks : (globalScope.mainBlocks || []);
     const f1 = typeof f1Blocks !== 'undefined' ? f1Blocks : (globalScope.f1Blocks || []);
     const f2 = typeof f2Blocks !== 'undefined' ? f2Blocks : (globalScope.f2Blocks || []);
-    const isRtl = getAlgoLang() === 'ar';
 
-    // Pseudocode
-    const pEl = document.getElementById('algo-pseudo-view');
-    const built = buildPseudocodeLines(m, f1, f2);
-    currentAlgoLineMap = built.lineMap;
-    currentAlgoPlainText = built.plainText;
-    if (pEl) {
-      pEl.setAttribute('dir', isRtl ? 'rtl' : 'ltr');
-      pEl.innerHTML = built.lines.map((l, idx) =>
-        `<div id="algo-line-${idx}" class="algo-line px-2 py-0.5 rounded flex gap-2.5 ${l.blockId ? 'algo-line-exec' : ''}">` +
-        `<span class="algo-lnum select-none w-5 text-center opacity-50 shrink-0">${idx + 1}</span>` +
-        `<span class="whitespace-pre">${l.html || ' '}</span></div>`
-      ).join('');
+    // Unified Algorithm Editor (single source of truth, Blocks -> Editor live sync)
+    const ta = document.getElementById('algo-code-textarea');
+    if (typeof AlgoEditor !== 'undefined' && typeof AlgoEditor.serializeWithMap === 'function') {
+      const syn = AlgoEditor.getActiveSyntax();
+      const built = AlgoEditor.serializeWithMap(syn);
+      currentAlgoLineMap = built.lineMap;
+      currentAlgoPlainText = built.text;
+      if (ta && document.activeElement !== ta) {
+        const dir = syn === 'ar' ? 'rtl' : 'ltr';
+        ta.dir = dir;
+        const hlWrap = document.getElementById('algo-hl-shell');
+        if (hlWrap) hlWrap.dir = dir;
+        const preEl = document.getElementById('algo-hl-pre');
+        if (preEl) preEl.dir = dir;
+        ta.value = built.text;
+        if (typeof AlgoEditor.syncHighlight === 'function') AlgoEditor.syncHighlight();
+      }
+    } else {
+      const built = buildPseudocodeLines(m, f1, f2);
+      currentAlgoLineMap = built.lineMap;
+      currentAlgoPlainText = built.plainText;
     }
 
     // Flowchart
@@ -1239,31 +1247,18 @@
 
     const curId = typeof currentExecutingBlockId !== 'undefined' ? currentExecutingBlockId : null;
     highlightAlgoBlock(curId);
-
-    const ta = document.getElementById('algo-code-textarea');
-    if (ta && document.activeElement !== ta && typeof AlgoEditor !== 'undefined' && typeof AlgoEditor.serialize === 'function') {
-      const dir = AlgoEditor.getActiveSyntax() === 'ar' ? 'rtl' : 'ltr';
-      ta.dir = dir;
-      const hlWrap = document.getElementById('algo-hl-shell');
-      if (hlWrap) hlWrap.dir = dir;
-      const preEl = document.getElementById('algo-hl-pre');
-      if (preEl) preEl.dir = dir;
-      ta.value = AlgoEditor.serialize(AlgoEditor.getActiveSyntax());
-      if (typeof AlgoEditor.syncHighlight === 'function') AlgoEditor.syncHighlight();
-    }
   }
 
   function highlightAlgoBlock(blockId) {
-    document.querySelectorAll('.algo-line-active').forEach((el) => el.classList.remove('algo-line-active'));
+    document.querySelectorAll('.algo-gutter-exec').forEach((el) => el.classList.remove('algo-gutter-exec'));
     document.querySelectorAll('.algo-fc-active').forEach((el) => el.classList.remove('algo-fc-active'));
     if (!blockId) return;
 
     const lineIdx = currentAlgoLineMap[blockId];
     if (lineIdx !== undefined) {
-      const lineEl = document.getElementById(`algo-line-${lineIdx}`);
-      if (lineEl) {
-        lineEl.classList.add('algo-line-active');
-        if (typeof scrollChildIfNeeded === 'function') scrollChildIfNeeded(lineEl);
+      const lnEl = document.getElementById(`algo-editor-lnum-${lineIdx}`);
+      if (lnEl) {
+        lnEl.classList.add('algo-gutter-exec');
       }
     }
 
@@ -1286,7 +1281,8 @@
   }
 
   async function copyAlgoPseudocode() {
-    const txt = currentAlgoPlainText || '';
+    const taEl = document.getElementById('algo-code-textarea');
+    const txt = (taEl && taEl.value) ? taEl.value : (currentAlgoPlainText || '');
     if (!txt) return;
     let ok = false;
     try {

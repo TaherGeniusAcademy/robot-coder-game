@@ -194,6 +194,12 @@ function setWorkspaceInputMode(mode) {
     const ok = applyEditablePythonToBlocks();
     if (!ok) return;
   }
+  if (next !== 'algo' && workspaceInputMode === 'algo') {
+    const algTa = document.getElementById('algo-code-textarea');
+    if (algTa && algTa._algoDirty && typeof AlgoEditor !== 'undefined' && typeof AlgoEditor.syncToBlocks === 'function') {
+      if (!AlgoEditor.syncToBlocks({ silent: true })) return;
+    }
+  }
   workspaceInputMode = next;
   ensurePythonModePanel();
   if (typeof ensureAlgoModePanel === 'function') ensureAlgoModePanel();

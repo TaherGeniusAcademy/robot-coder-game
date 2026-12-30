@@ -36,7 +36,7 @@
     { id: 'blk_l', cat: 'cond', blockType: 'if_blocked_left', ar: 'إذا_مسدود_يسار()', fr: 'SiBloqueGauche()', en: 'IfBlockedLeft()', descKey: 'agd_blk_l' },
     { id: 'pit_j', cat: 'cond', blockType: 'if_pit_jump', ar: 'إذا_فجوة_اقفز()', fr: 'SiFosseSauter()', en: 'IfPitJump()', descKey: 'agd_pit_j' },
     // Loops
-    { id: 'repeat', cat: 'loop', blockType: 'repeat', ar: 'كرر 3 مرات', fr: 'POUR i DE 1 À 3 FAIRE', en: 'REPEAT 3 TIMES', tpl: { ar: 'كرر 3 مرات\n    تقدم()\nنهاية_كرر', fr: 'POUR i DE 1 À 3 FAIRE\n    Avancer()\nFIN_POUR', en: 'REPEAT 3 TIMES\n    MoveForward()\nEND_REPEAT' }, descKey: 'agd_repeat' },
+    { id: 'repeat', cat: 'loop', blockType: 'repeat', ar: 'كرر 3 مرات', fr: 'RÉPÉTER 3 FOIS', en: 'REPEAT 3 TIMES', tpl: { ar: 'كرر 3 مرات\n    تقدم()\nنهاية_كرر', fr: 'RÉPÉTER 3 FOIS\n    Avancer()\nFIN_RÉPÉTER', en: 'REPEAT 3 TIMES\n    MoveForward()\nEND_REPEAT' }, descKey: 'agd_repeat' },
     { id: 'while', cat: 'loop', blockType: 'repeat_until_goal', ar: 'طالما ليس الهدف', fr: 'TANT_QUE NON EstAuBut() FAIRE', en: 'WHILE NOT AtGoal() DO', tpl: { ar: 'طالما ليس الهدف\n    تقدم()\nنهاية_طالما', fr: 'TANT_QUE NON EstAuBut() FAIRE\n    Avancer()\nFIN_TANT_QUE', en: 'WHILE NOT AtGoal() DO\n    MoveForward()\nEND_WHILE' }, descKey: 'agd_while' },
     // Conditions
     { id: 'if', cat: 'cond', blockType: 'if_cond', ar: 'إذا الطريق_مسدود فإن', fr: 'SI PathBlocked ALORS', en: 'IF PathBlocked THEN', tpl: { ar: 'إذا الطريق_مسدود فإن\n    يمين()\nنهاية_إذا', fr: 'SI PathBlocked ALORS\n    TournerDroite()\nFIN_SI', en: 'IF PathBlocked THEN\n    TurnRight()\nEND_IF' }, descKey: 'agd_if' },
@@ -45,35 +45,40 @@
     { id: 'call_f2', cat: 'proc', blockType: 'call_f2', ar: 'f2()', fr: 'f2()', en: 'f2()', descKey: 'agd_call_f2' },
   ];
 
-  // خريطة شاملة للمرادفات (AR / FR / EN) -> نوع اللبنة الداخلي
+  // خريطة شاملة للمرادفات (المختصرة + الأكاديمية AR / FR / EN) -> نوع اللبنة الداخلي
   const CALL_ALIAS_MAP = {
     'تقدم': 'move_forward', 'avancer': 'move_forward', 'moveforward': 'move_forward', 'move_forward': 'move_forward',
-    'يسار': 'turn_left', 'tournergauche': 'turn_left', 'turnleft': 'turn_left', 'turn_left': 'turn_left',
-    'يمين': 'turn_right', 'tournerdroite': 'turn_right', 'turnright': 'turn_right', 'turn_right': 'turn_right',
+    'يسار': 'turn_left', 'دوران_يسار': 'turn_left', 'tournergauche': 'turn_left', 'tourner_gauche': 'turn_left', 'turnleft': 'turn_left', 'turn_left': 'turn_left',
+    'يمين': 'turn_right', 'دوران_يمين': 'turn_right', 'tournerdroite': 'turn_right', 'tourner_droite': 'turn_right', 'turnright': 'turn_right', 'turn_right': 'turn_right',
     'اقفز': 'jump_forward', 'sauter': 'jump_forward', 'jumpforward': 'jump_forward', 'jump_forward': 'jump_forward',
-    'انتظر': 'wait', 'attendre': 'wait', 'wait': 'wait',
-    'انتظر_حتى_يفتح': 'wait_until_open', 'attendreouvert': 'wait_until_open', 'waituntilopen': 'wait_until_open', 'wait_until_open': 'wait_until_open',
-    'فعل_الزر': 'toggle_switch', 'activerbouton': 'toggle_switch', 'toggleswitch': 'toggle_switch', 'toggle_switch': 'toggle_switch',
-    'اطلق_ليزر': 'fire_weapon', 'tirerlaser': 'fire_weapon', 'shootlaser': 'fire_weapon', 'fire_weapon': 'fire_weapon',
-    'طيران': 'fly_toggle', 'jetpack': 'fly_toggle', 'usejetpack': 'fly_toggle', 'fly_toggle': 'fly_toggle',
-    'تقدم_إن_أمكن': 'move_if_possible', 'avancersipossible': 'move_if_possible', 'moveifpossible': 'move_if_possible', 'move_if_possible': 'move_if_possible',
-    'إذا_مسدود_يمين': 'if_blocked_right', 'sibloquedroite': 'if_blocked_right', 'ifblockedright': 'if_blocked_right',
-    'إذا_مسدود_يسار': 'if_blocked_left', 'sibloquegauche': 'if_blocked_left', 'ifblockedleft': 'if_blocked_left',
-    'إذا_فجوة_اقفز': 'if_pit_jump', 'sifossesauter': 'if_pit_jump', 'ifpitjump': 'if_pit_jump',
+    'انتظر': 'wait', 'انتظار': 'wait', 'attendre': 'wait', 'wait': 'wait',
+    'انتظر_حتى_يفتح': 'wait_until_open', 'انتظر_حتى_يُفتح': 'wait_until_open', 'attendreouvert': 'wait_until_open', 'attendre_ouverture': 'wait_until_open', 'waituntilopen': 'wait_until_open', 'wait_until_open': 'wait_until_open',
+    'فعل_الزر': 'toggle_switch', 'فعّل_الزر': 'toggle_switch', 'activerbouton': 'toggle_switch', 'activer_bouton': 'toggle_switch', 'toggleswitch': 'toggle_switch', 'toggle_switch': 'toggle_switch',
+    'اطلق_ليزر': 'fire_weapon', 'أطلق_ليزر': 'fire_weapon', 'tirerlaser': 'fire_weapon', 'tirer_laser': 'fire_weapon', 'shootlaser': 'fire_weapon', 'fire_weapon': 'fire_weapon',
+    'طيران': 'fly_toggle', 'نفاث': 'fly_toggle', 'jetpack': 'fly_toggle', 'usejetpack': 'fly_toggle', 'fly_toggle': 'fly_toggle',
+    'تقدم_إن_أمكن': 'move_if_possible', 'avancersipossible': 'move_if_possible', 'avancer_si_possible': 'move_if_possible', 'moveifpossible': 'move_if_possible', 'move_if_possible': 'move_if_possible',
+    'إذا_مسدود_يمين': 'if_blocked_right', 'sibloquedroite': 'if_blocked_right', 'ifblockedright': 'if_blocked_right', 'if_blocked_right': 'if_blocked_right',
+    'إذا_مسدود_يسار': 'if_blocked_left', 'sibloquegauche': 'if_blocked_left', 'ifblockedleft': 'if_blocked_left', 'if_blocked_left': 'if_blocked_left',
+    'إذا_فجوة_اقفز': 'if_pit_jump', 'sifossesauter': 'if_pit_jump', 'ifpitjump': 'if_pit_jump', 'if_pit_jump': 'if_pit_jump',
     'f1': 'call_f1', 'f2': 'call_f2',
   };
 
   const COND_ALIAS_MAP = {
     'على_زر': 'on_switch', 'onswitch': 'on_switch', 'sur_bouton': 'on_switch', 'on_switch': 'on_switch',
-    'فجوة': 'pit', 'أمامي_فجوة': 'pit', 'pitahead': 'pit', 'gouffre': 'pit', 'pit': 'pit',
-    'مسدود': 'blocked', 'الطريق_مسدود': 'blocked', 'pathblocked': 'blocked', 'bloqué': 'blocked', 'bloque': 'blocked', 'blocked': 'blocked',
-    'مفتوح': 'path_open', 'الطريق_مفتوح': 'path_open', 'pathopen': 'path_open', 'chemin_libre': 'path_open', 'path_open': 'path_open',
-    'قرص_دوار': 'on_spinner', 'على_قرص_دوار': 'on_spinner', 'onspinner': 'on_spinner', 'on_spinner': 'on_spinner',
+    'فجوة': 'pit', 'أمامي_فجوة': 'pit', 'pitahead': 'pit', 'pit_ahead': 'pit', 'gouffre': 'pit', 'fosse_devant': 'pit', 'fossedevant': 'pit', 'pit': 'pit',
+    'مسدود': 'blocked', 'الطريق_مسدود': 'blocked', 'pathblocked': 'blocked', 'chemin_bloque': 'blocked', 'cheminbloque': 'blocked', 'bloqué': 'blocked', 'bloque': 'blocked', 'blocked': 'blocked',
+    'مفتوح': 'path_open', 'الطريق_مفتوح': 'path_open', 'pathopen': 'path_open', 'chemin_libre': 'path_open', 'cheminlibre': 'path_open', 'path_open': 'path_open',
+    'قرص_دوار': 'on_spinner', 'على_قرص_دوار': 'on_spinner', 'على_قرص_دوّار': 'on_spinner', 'onspinner': 'on_spinner', 'on_spinner': 'on_spinner',
     'عدو': 'enemy_ahead', 'أمامي_عدو': 'enemy_ahead', 'enemyahead': 'enemy_ahead', 'enemy_ahead': 'enemy_ahead',
     'جوهرة': 'gem_ahead', 'أمامي_جوهرة': 'gem_ahead', 'gemahead': 'gem_ahead', 'gem_ahead': 'gem_ahead',
     'معي_مفتاح': 'has_key', 'haskey': 'has_key', 'has_key': 'has_key',
     'يمكن_القفز': 'can_jump', 'canjump': 'can_jump', 'can_jump': 'can_jump',
-    'عند_الهدف': 'on_goal', 'atgoal': 'on_goal', 'on_goal': 'on_goal',
+    'عند_الهدف': 'on_goal', 'atgoal': 'on_goal', 'au_but': 'on_goal', 'estaubut': 'on_goal', 'on_goal': 'on_goal',
+    'أمامي_جدار': 'wall_ahead', 'wall_ahead': 'wall_ahead',
+    'معي_نفاث': 'can_fly', 'can_fly': 'can_fly',
+    'أطير_الآن': 'is_flying', 'is_flying': 'is_flying',
+    'معي_سلاح': 'has_weapon', 'has_weapon': 'has_weapon',
+    'منصة_هبوط': 'on_landing', 'on_landing': 'on_landing',
   };
 
   function getActiveSyntax() {
@@ -97,73 +102,85 @@
       if (hlWrap) hlWrap.dir = dir;
       if (preEl) preEl.dir = dir;
       ta.value = serializeWorkspaceToAlgoCode(getActiveSyntax());
+      ta._algoDirty = false;
       syncAlgoHighlight();
     }
     if (typeof playSound === 'function') playSound('click');
   }
 
-  function serializeBlockList(list, syn, indent = 1) {
+  function serializeBlockList(list, syn, indent = 1, lineMap = null, linesAcc = null) {
     const sp = '    '.repeat(indent);
-    const out = [];
+    const out = linesAcc || [];
+    const pushLine = (txt, blkId = null) => {
+      if (lineMap && blkId) lineMap[blkId] = out.length;
+      out.push(txt);
+    };
     (list || []).forEach((b) => {
       if (!b) return;
       if (b.type === 'repeat') {
         const n = Math.max(1, Math.min(20, Number(b.count) || 2));
-        out.push(`${sp}${syn === 'ar' ? `كرر ${n} مرات` : syn === 'fr' ? `POUR i DE 1 À ${n} FAIRE` : `REPEAT ${n} TIMES`}`);
-        out.push(...serializeBlockList(b.children || [], syn, indent + 1));
-        out.push(`${sp}${syn === 'ar' ? 'نهاية_كرر' : syn === 'fr' ? 'FIN_POUR' : 'END_REPEAT'}`);
+        pushLine(`${sp}${syn === 'ar' ? `كرر ${n} مرات` : syn === 'fr' ? `RÉPÉTER ${n} FOIS` : `REPEAT ${n} TIMES`}`, b.id);
+        serializeBlockList(b.children || [], syn, indent + 1, lineMap, out);
+        pushLine(`${sp}${syn === 'ar' ? 'نهاية_كرر' : syn === 'fr' ? 'FIN_RÉPÉTER' : 'END_REPEAT'}`);
       } else if (b.type === 'repeat_until_goal') {
-        out.push(`${sp}${syn === 'ar' ? 'طالما ليس الهدف' : syn === 'fr' ? 'TANT_QUE NON EstAuBut() FAIRE' : 'WHILE NOT AtGoal() DO'}`);
-        out.push(...serializeBlockList(b.children || [], syn, indent + 1));
-        out.push(`${sp}${syn === 'ar' ? 'نهاية_طالما' : syn === 'fr' ? 'FIN_TANT_QUE' : 'END_WHILE'}`);
+        pushLine(`${sp}${syn === 'ar' ? 'طالما ليس الهدف' : syn === 'fr' ? 'TANT_QUE NON EstAuBut() FAIRE' : 'WHILE NOT AtGoal() DO'}`, b.id);
+        serializeBlockList(b.children || [], syn, indent + 1, lineMap, out);
+        pushLine(`${sp}${syn === 'ar' ? 'نهاية_طالما' : syn === 'fr' ? 'FIN_TANT_QUE' : 'END_WHILE'}`);
       } else if (b.type === 'if_cond' || b.type === 'if_else') {
         const cKey = b.cond || 'blocked';
-        out.push(`${sp}${syn === 'ar' ? `إذا ${cKey} فإن` : syn === 'fr' ? `SI ${cKey} ALORS` : `IF ${cKey} THEN`}`);
-        out.push(...serializeBlockList(b.children || [], syn, indent + 1));
+        pushLine(`${sp}${syn === 'ar' ? `إذا ${cKey} فإن` : syn === 'fr' ? `SI ${cKey} ALORS` : `IF ${cKey} THEN`}`, b.id);
+        serializeBlockList(b.children || [], syn, indent + 1, lineMap, out);
         if (b.type === 'if_else') {
-          out.push(`${sp}${syn === 'ar' ? 'وإلا' : syn === 'fr' ? 'SINON' : 'ELSE'}`);
-          out.push(...serializeBlockList(b.elseChildren || [], syn, indent + 1));
+          pushLine(`${sp}${syn === 'ar' ? 'وإلا' : syn === 'fr' ? 'SINON' : 'ELSE'}`);
+          serializeBlockList(b.elseChildren || [], syn, indent + 1, lineMap, out);
         }
-        out.push(`${sp}${syn === 'ar' ? 'نهاية_إذا' : syn === 'fr' ? 'FIN_SI' : 'END_IF'}`);
+        pushLine(`${sp}${syn === 'ar' ? 'نهاية_إذا' : syn === 'fr' ? 'FIN_SI' : 'END_IF'}`);
       } else {
         const cmd = ALGO_CMD_CATALOG.find((c) => c.blockType === b.type);
         const call = cmd ? cmd[syn] : `${b.type}()`;
-        out.push(`${sp}${call}`);
+        pushLine(`${sp}${call}`, b.id);
       }
     });
     return out;
   }
 
-  function serializeWorkspaceToAlgoCode(syn = getActiveSyntax()) {
+  function serializeWorkspaceWithMap(syn = getActiveSyntax()) {
     const f1 = (typeof f1Blocks !== 'undefined' && Array.isArray(f1Blocks)) ? f1Blocks : [];
     const f2 = (typeof f2Blocks !== 'undefined' && Array.isArray(f2Blocks)) ? f2Blocks : [];
     const main = (typeof mainBlocks !== 'undefined' && Array.isArray(mainBlocks)) ? mainBlocks : [];
     const lines = [];
-    lines.push(syn === 'ar' ? 'خوارزمية مغامرة_الروبوت' : syn === 'fr' ? 'ALGORITHME Aventure_Robot' : 'ALGORITHM Robot_Adventure');
+    const lineMap = {};
+    lines.push(syn === 'ar' ? 'خوارزمية مغامرة_الروبوت' : syn === 'fr' ? 'ALGORITHME Robot_Aventure' : 'ALGORITHM Robot_Adventure');
     if (f1.length > 0) {
       lines.push(syn === 'ar' ? 'إجراء f1()' : syn === 'fr' ? 'PROCÉDURE f1()' : 'PROCEDURE f1()');
       lines.push(syn === 'ar' ? 'بداية' : syn === 'fr' ? 'DÉBUT' : 'BEGIN');
-      lines.push(...serializeBlockList(f1, syn, 1));
+      serializeBlockList(f1, syn, 1, lineMap, lines);
       lines.push(syn === 'ar' ? 'نهاية_إجراء' : syn === 'fr' ? 'FIN_PROCÉDURE' : 'END_PROCEDURE');
     }
     if (f2.length > 0) {
       lines.push(syn === 'ar' ? 'إجراء f2()' : syn === 'fr' ? 'PROCÉDURE f2()' : 'PROCEDURE f2()');
       lines.push(syn === 'ar' ? 'بداية' : syn === 'fr' ? 'DÉBUT' : 'BEGIN');
-      lines.push(...serializeBlockList(f2, syn, 1));
+      serializeBlockList(f2, syn, 1, lineMap, lines);
       lines.push(syn === 'ar' ? 'نهاية_إجراء' : syn === 'fr' ? 'FIN_PROCÉDURE' : 'END_PROCEDURE');
     }
     lines.push(syn === 'ar' ? 'بداية' : syn === 'fr' ? 'DÉBUT' : 'BEGIN');
-    lines.push(...serializeBlockList(main, syn, 1));
+    serializeBlockList(main, syn, 1, lineMap, lines);
     lines.push(syn === 'ar' ? 'نهاية' : syn === 'fr' ? 'FIN' : 'END');
-    return lines.join('\n');
+    return { text: lines.join('\n'), lineMap };
   }
 
-  // --- محلّل خوارزميات آمن تماماً (Zero eval / Zero Function) يدعم AR / FR / EN معاً ---
+  function serializeWorkspaceToAlgoCode(syn = getActiveSyntax()) {
+    return serializeWorkspaceWithMap(syn).text;
+  }
+
+  // --- محلّل خوارزميات آمن تماماً (Zero eval / Zero Function) يدعم الصيغة الموحدة + الأكاديمية AR / FR / EN ---
   function parseAlgoCodeToBlocksSafe(src) {
     const rawLines = String(src || '').replace(/\r\n/g, '\n').split('\n');
     const mainOut = [];
     const f1Out = [];
     const f2Out = [];
+    let hasF1 = false;
+    let hasF2 = false;
     let curTarget = mainOut;
     const stack = [{ kind: 'root', list: mainOut }];
     const makeBlk = (type, extra = {}) => {
@@ -182,7 +199,10 @@
 
       const procM = line.match(/^(?:إجراء|PROCÉDURE|PROCEDURE)\s+(f1|f2)\s*\(\s*\)$/i);
       if (procM) {
-        curTarget = procM[1].toLowerCase() === 'f1' ? f1Out : f2Out;
+        const pn = procM[1].toLowerCase();
+        if (pn === 'f1') hasF1 = true;
+        if (pn === 'f2') hasF2 = true;
+        curTarget = pn === 'f1' ? f1Out : f2Out;
         stack.length = 0;
         stack.push({ kind: 'proc', list: curTarget });
         continue;
@@ -195,34 +215,34 @@
       }
       if (/^(نهاية|FIN|END)$/i.test(line)) continue;
 
-      // REPEAT / POUR / كرر
-      const repM = line.match(/^(?:كرر\s+(\d+)\s*مرات?|POUR\s+\w+\s+DE\s+1\s+[ÀA]\s+(\d+)\s+FAIRE|REPEAT\s+(\d+)\s+TIMES|FOR\s+\w+\s*=\s*1\s+TO\s+(\d+)\s+DO)$/i);
+      // REPEAT / RÉPÉTER / POUR / FOR / كرر / من أجل
+      const repM = line.match(/^(?:كرر\s+(\d+)(?:\s*مرات?|\s*مرة)?|من\s+أجل\s+\w+\s+من\s+1\s+إلى\s+(\d+)\s+افعل|R[ÉE]P[ÉE]TER\s+(\d+)\s+FOIS|POUR\s+\w+\s+DE\s+1\s+[ÀA]\s+(\d+)\s+FAIRE|REPEAT\s+(\d+)\s+TIMES|FOR\s+\w+\s+(?:FROM|=)\s*1\s+TO\s+(\d+)\s+DO)$/i);
       if (repM) {
-        const n = Math.max(1, Math.min(20, parseInt(repM[1] || repM[2] || repM[3] || repM[4], 10)));
+        const n = Math.max(1, Math.min(20, parseInt(repM[1] || repM[2] || repM[3] || repM[4] || repM[5] || repM[6], 10)));
         const blk = makeBlk('repeat', { count: n, children: [] });
         stack[stack.length - 1].list.push(blk);
         stack.push({ kind: 'repeat', list: blk.children, blk });
         continue;
       }
-      if (/^(نهاية_كرر|نهاية_من_أجل|FIN_POUR|END_REPEAT|END_FOR)$/i.test(line)) {
+      if (/^(نهاية_كرر|نهاية_من_أجل|FIN_R[ÉE]P[ÉE]TER|FIN_POUR|END_REPEAT|END_FOR)$/i.test(line)) {
         if (stack.length > 1) stack.pop();
         continue;
       }
 
       // WHILE / TANT_QUE / طالما
-      if (/^(?:طالما|TANT_?QUE|WHILE)(?:\s|$)/i.test(line)) {
+      if (/^(?:طالما|TANT[\s_]?QUE|WHILE)(?:\s|$)/i.test(line)) {
         const blk = makeBlk('repeat_until_goal', { children: [] });
         stack[stack.length - 1].list.push(blk);
         stack.push({ kind: 'while', list: blk.children, blk });
         continue;
       }
-      if (/^(نهاية_طالما|FIN_TANT_?QUE|END_WHILE)$/i.test(line)) {
+      if (/^(نهاية_طالما|FIN_TANT[\s_]?QUE|END_WHILE)$/i.test(line)) {
         if (stack.length > 1) stack.pop();
         continue;
       }
 
-      // IF / SI / إذا
-      const ifM = line.match(/^(?:إذا|SI|IF)\s*\(?\s*([^\s\)]+)\s*\)?\s*(?:فإن|ALORS|THEN)$/i);
+      // IF / SI / إذا (يدعم optional robot. / الروبوت. و () حول الشرط)
+      const ifM = line.match(/^(?:إذا|SI|IF)\s*\(?\s*(?:(?:الروبوت|robot)\.)?([^\s\)\(]+)\s*(?:\(\s*\))?\s*\)?\s*(?:فإن|ALORS|THEN)$/i);
       if (ifM) {
         const rawCond = ifM[1].toLowerCase().replace(/[^a-z0-9_\u0600-\u06ff]/g, '');
         const condKey = COND_ALIAS_MAP[rawCond] || COND_ALIAS_MAP[ifM[1].toLowerCase()] || 'blocked';
@@ -245,13 +265,15 @@
         continue;
       }
 
-      // Function / Action call
-      const callM = line.match(/^([a-zA-Z0-9_\u0600-\u06ff]+)\s*\(\s*\)$/);
+      // Function / Action call (يدعم المختصر + الروبوت.أمر() + robot.cmd() + استدعاء f1() / APPELER f1())
+      const callM = line.match(/^(?:(?:استدعاء|APPELER|CALL)\s+)?(?:(?:الروبوت|robot)\.)?([a-zA-Z0-9_\u0600-\u06ff\u064e-\u0652]+)\s*\(\s*\)$/i);
       if (callM) {
-        const key = callM[1].toLowerCase();
-        const bType = CALL_ALIAS_MAP[key] || CALL_ALIAS_MAP[callM[1]];
+        const rawFn = callM[1];
+        const key = rawFn.toLowerCase();
+        const plainKey = key.replace(/[\u064b-\u0652]/g, '');
+        const bType = CALL_ALIAS_MAP[key] || CALL_ALIAS_MAP[rawFn] || CALL_ALIAS_MAP[plainKey];
         if (!bType) {
-          return { ok: false, error: `${tr('py_err_line')} ${lineNo}: ${tr('py_err_unknown')} '${callM[1]}()'` };
+          return { ok: false, error: `${tr('py_err_line')} ${lineNo}: ${tr('py_err_unknown')} '${rawFn}()'` };
         }
         stack[stack.length - 1].list.push(makeBlk(bType));
         continue;
@@ -260,10 +282,10 @@
       return { ok: false, error: `${tr('py_err_line')} ${lineNo}: ${tr('py_err_syntax')} → "${line}"` };
     }
 
-    return { ok: true, main: mainOut, f1: f1Out, f2: f2Out };
+    return { ok: true, main: mainOut, f1: f1Out, f2: f2Out, hasF1, hasF2 };
   }
 
-  function applyAlgoCodeToBlocks() {
+  function applyAlgoCodeToBlocks(opts = {}) {
     const ta = document.getElementById('algo-code-textarea');
     const errEl = document.getElementById('algo-editor-err');
     if (!ta) return true;
@@ -274,13 +296,18 @@
       return false;
     }
     if (errEl) errEl.classList.add('hidden');
+    if (typeof pushWorkspaceUndo === 'function' && !opts.silent) pushWorkspaceUndo();
     if (typeof mainBlocks !== 'undefined') mainBlocks = res.main;
-    if (res.f1.length > 0 && typeof f1Blocks !== 'undefined') f1Blocks = res.f1;
-    if (res.f2.length > 0 && typeof f2Blocks !== 'undefined') f2Blocks = res.f2;
-    if (typeof renderLivePython === 'function') renderLivePython();
-    if (typeof renderAlgoModeViews === 'function') renderAlgoModeViews();
-    if (typeof scheduleAutoSave === 'function') scheduleAutoSave();
-    if (typeof showToast === 'function') showToast(t('algo_synced_toast'), 1700);
+    if ((res.hasF1 || res.f1.length > 0) && typeof f1Blocks !== 'undefined') f1Blocks = res.f1;
+    if ((res.hasF2 || res.f2.length > 0) && typeof f2Blocks !== 'undefined') f2Blocks = res.f2;
+    ta._algoDirty = false;
+    if (typeof renderWorkspace === 'function') renderWorkspace();
+    else {
+      if (typeof renderLivePython === 'function') renderLivePython();
+      if (typeof renderAlgoModeViews === 'function') renderAlgoModeViews();
+      if (typeof scheduleAutoSave === 'function') scheduleAutoSave();
+    }
+    if (!opts.silent && typeof showToast === 'function') showToast(t('algo_synced_toast'), 1700);
     return true;
   }
 
@@ -314,14 +341,14 @@
       codePart = rawLine.slice(0, cIdx);
       cmtPart = `<span class="hl-cmt">${escHl(rawLine.slice(cIdx))}</span>`;
     }
-    const tokenRe = /(\b(?:f1|f2|F1|F2)\s*\(\s*\)|(?:تقدم_إن_أمكن|إذا_مسدود_يمين|إذا_مسدود_يسار|إذا_فجوة_اقفز|انتظر_حتى_يفتح|فعل_الزر|اطلق_ليزر|نهاية_إجراء|نهاية_كرر|نهاية_من_أجل|نهاية_طالما|نهاية_إذا|الطريق_مسدود|الطريق_مفتوح|أمامي_فجوة|أمامي_عدو|على_زر|خوارزمية|متغيرات|إجراء|بداية|نهاية|طالما|مرات|كرر|ليس|الهدف|إذا|فإن|وإلا|تقدم|يسار|يمين|اقفز|انتظر|طيران)|[A-Za-zÀ-ÖØ-öø-ÿ_][A-Za-zÀ-ÖØ-öø-ÿ0-9_]*|\d+|[():,])/g;
+    const tokenRe = /(\b(?:f1|f2|F1|F2)\s*\(\s*\)|(?:تقدم_إن_أمكن|إذا_مسدود_يمين|إذا_مسدود_يسار|إذا_فجوة_اقفز|انتظر_حتى_يفتح|فعل_الزر|اطلق_ليزر|دوران_يمين|دوران_يسار|نهاية_إجراء|نهاية_كرر|نهاية_من_أجل|نهاية_طالما|نهاية_إذا|الطريق_مسدود|الطريق_مفتوح|أمامي_فجوة|أمامي_عدو|على_زر|الروبوت|خوارزمية|متغيرات|استدعاء|إجراء|بداية|نهاية|طالما|مرات|كرر|ليس|الهدف|إذا|فإن|وإلا|تقدم|يسار|يمين|اقفز|انتظر|انتظار|طيران|نفاث|أجل|إلى|افعل|من)|[A-Za-zÀ-ÖØ-öø-ÿ_][A-Za-zÀ-ÖØ-öø-ÿ0-9_]*|\d+|[():,.])/g;
 
-    const KW_STRUCT = /^(ALGORITHM|BEGIN|END|PROCEDURE|END_PROCEDURE|DEF|VARIABLES|ALGORITHME|DÉBUT|DEBUT|FIN|PROCÉDURE|FIN_PROCÉDURE|FIN_PROCEDURE|خوارزمية|متغيرات|إجراء|بداية|نهاية|نهاية_إجراء)$/i;
-    const KW_LOOP = /^(REPEAT|TIMES|END_REPEAT|WHILE|DO|END_WHILE|FOR|TO|END_FOR|POUR|DE|À|A|FAIRE|FIN_POUR|TANT_QUE|TANTQUE|FIN_TANT_QUE|كرر|مرات|نهاية_كرر|نهاية_من_أجل|طالما|نهاية_طالما)$/i;
+    const KW_STRUCT = /^(ALGORITHM|BEGIN|END|PROCEDURE|END_PROCEDURE|DEF|VARIABLES|ALGORITHME|DÉBUT|DEBUT|FIN|PROCÉDURE|FIN_PROCÉDURE|FIN_PROCEDURE|استدعاء|APPELER|CALL|خوارزمية|متغيرات|إجراء|بداية|نهاية|نهاية_إجراء)$/i;
+    const KW_LOOP = /^(REPEAT|TIMES|END_REPEAT|WHILE|DO|END_WHILE|FOR|FROM|TO|END_FOR|RÉPÉTER|REPETER|FOIS|FIN_RÉPÉTER|FIN_REPETER|POUR|DE|À|A|FAIRE|FIN_POUR|TANT_QUE|TANTQUE|FIN_TANT_QUE|كرر|مرات|نهاية_كرر|نهاية_من_أجل|من|أجل|إلى|افعل|طالما|نهاية_طالما)$/i;
     const KW_COND = /^(IF|THEN|ELSE|END_IF|NOT|AND|OR|SI|ALORS|SINON|FIN_SI|NON|ET|OU|إذا|فإن|وإلا|نهاية_إذا|ليس)$/i;
     const KW_PROC = /^(f1|f2|F1|F2)\s*\(\s*\)$/;
-    const KW_CMD = /^(MoveForward|TurnLeft|TurnRight|JumpForward|Wait|WaitUntilOpen|ToggleSwitch|ShootLaser|UseJetpack|MoveIfPossible|IfBlockedRight|IfBlockedLeft|IfPitJump|Avancer|TournerGauche|TournerDroite|Sauter|Attendre|AttendreOuvert|ActiverBouton|TirerLaser|Jetpack|AvancerSiPossible|SiBloqueDroite|SiBloqueGauche|SiFosseSauter|تقدم|يسار|يمين|اقفز|انتظر|انتظر_حتى_يفتح|فعل_الزر|اطلق_ليزر|طيران|تقدم_إن_أمكن|إذا_مسدود_يمين|إذا_مسدود_يسار|إذا_فجوة_اقفز)$/i;
-    const KW_SENS = /^(AtGoal|PathBlocked|PathOpen|PitAhead|OnSwitch|OnSpinner|EnemyAhead|GemAhead|HasKey|CanJump|EstAuBut|CheminBloque|CheminLibre|FosseDevant|SurBouton|الطريق_مسدود|الطريق_مفتوح|أمامي_فجوة|أمامي_عدو|على_زر|الهدف)$/i;
+    const KW_CMD = /^(MoveForward|TurnLeft|TurnRight|JumpForward|Wait|WaitUntilOpen|ToggleSwitch|ShootLaser|UseJetpack|MoveIfPossible|IfBlockedRight|IfBlockedLeft|IfPitJump|move_forward|turn_left|turn_right|jump_forward|Avancer|TournerGauche|TournerDroite|Sauter|Attendre|AttendreOuvert|ActiverBouton|TirerLaser|Jetpack|AvancerSiPossible|SiBloqueDroite|SiBloqueGauche|SiFosseSauter|tourner_gauche|tourner_droite|تقدم|يسار|يمين|دوران_يسار|دوران_يمين|اقفز|انتظر|انتظار|انتظر_حتى_يفتح|فعل_الزر|اطلق_ليزر|طيران|نفاث|تقدم_إن_أمكن|إذا_مسدود_يمين|إذا_مسدود_يسار|إذا_فجوة_اقفز)$/i;
+    const KW_SENS = /^(AtGoal|PathBlocked|PathOpen|PitAhead|OnSwitch|OnSpinner|EnemyAhead|GemAhead|HasKey|CanJump|pit_ahead|EstAuBut|CheminBloque|CheminLibre|FosseDevant|SurBouton|الطريق_مسدود|الطريق_مفتوح|أمامي_فجوة|أمامي_عدو|على_زر|الهدف|الروبوت|robot)$/i;
 
     let out = '';
     let lastIdx = 0;
@@ -367,7 +394,7 @@
     codeEl.innerHTML = lines.map(highlightAlgoLine).join('\n') + (ta.value.endsWith('\n') ? '\n\u200b' : '');
     if (gutterEl) {
       const activeLine = String(ta.value.slice(0, ta.selectionStart || 0)).split('\n').length;
-      gutterEl.innerHTML = lines.map((_, i) => `<div class="${i + 1 === activeLine ? 'algo-gutter-active' : ''}">${i + 1}</div>`).join('');
+      gutterEl.innerHTML = lines.map((_, i) => `<div id="algo-editor-lnum-${i}" class="${i + 1 === activeLine ? 'algo-gutter-active' : ''}">${i + 1}</div>`).join('');
     }
     syncAlgoScroll();
   }
@@ -377,7 +404,7 @@
     if (!wrap || document.getElementById('algo-editor-container')) return;
     const box = document.createElement('div');
     box.id = 'algo-editor-container';
-    box.className = 'space-y-1.5 pt-1 border-t border-slate-200/70';
+    box.className = 'space-y-1.5';
     box.innerHTML = `
       <div class="flex flex-wrap items-center justify-between gap-1.5">
         <div class="flex items-center gap-1 bg-slate-100/80 p-0.5 rounded-lg border border-slate-200">
@@ -403,7 +430,8 @@
       <div id="algo-editor-err" class="hidden rounded-xl bg-rose-50 border border-rose-300 text-rose-800 px-3 py-1.5 text-[11px] font-extrabold"></div>
       <div id="algo-quick-snippets" class="flex flex-wrap gap-1"></div>
     `;
-    wrap.appendChild(box);
+    const mountTarget = document.getElementById('algo-editor-mount') || wrap;
+    mountTarget.appendChild(box);
     renderAlgoEditorToggleUI();
     renderQuickSnippets();
     bindAlgoEditorEvents();
@@ -440,7 +468,7 @@
         { id: 'left', lbl: 'TournerGauche()', dot: '#38bdf8' },
         { id: 'right', lbl: 'TournerDroite()', dot: '#38bdf8' },
         { id: 'jump', lbl: 'Sauter()', dot: '#38bdf8' },
-        { id: 'repeat', lbl: 'POUR i DE 1 À 3 FAIRE', dot: '#fbbf24' },
+        { id: 'repeat', lbl: 'RÉPÉTER 3 FOIS', dot: '#fbbf24' },
         { id: 'if', lbl: 'SI CheminBloque() ALORS', dot: '#fb7185' },
         { id: 'while', lbl: 'TANT_QUE NON EstAuBut() FAIRE', dot: '#fbbf24' },
         { id: 'call_f1', lbl: 'F1()', dot: '#f472b6' },
@@ -538,7 +566,7 @@
     const ta = document.getElementById('algo-code-textarea');
     if (!ta || ta._acBound) return;
     ta._acBound = true;
-    ta.addEventListener('input', () => { syncAlgoHighlight(); updateAutoComplete(false); });
+    ta.addEventListener('input', () => { ta._algoDirty = true; syncAlgoHighlight(); updateAutoComplete(false); });
     ta.addEventListener('scroll', syncAlgoScroll);
     ta.addEventListener('click', () => syncAlgoHighlight());
     ta.addEventListener('keyup', () => syncAlgoHighlight());
@@ -664,6 +692,7 @@
     setSyntax: setAlgoSyntaxLang,
     getActiveSyntax,
     serialize: serializeWorkspaceToAlgoCode,
+    serializeWithMap: serializeWorkspaceWithMap,
     parseSafe: parseAlgoCodeToBlocksSafe,
     syncToBlocks: applyAlgoCodeToBlocks,
     syncHighlight: syncAlgoHighlight,
