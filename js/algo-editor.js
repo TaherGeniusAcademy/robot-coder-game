@@ -581,7 +581,12 @@
    * 5. Zero-eval Multi-Language Parser (Simplified + Academic AR/FR/EN)
    ****************************************************************************/
   function parseConditionName(raw) {
-    const s = raw.trim().replace(/^\(/, '').replace(/\)$/, '').replace(/^(?:الروبوت|robot)\./i, '').replace(/\(\)$/, '').toLowerCase();
+    const s = raw.trim()
+      .replace(/^\(([\s\S]*)\)$/, '$1')
+      .trim()
+      .replace(/^(?:الروبوت|robot)\s*\.\s*/i, '')
+      .replace(/\s*\(\s*\)\s*$/, '')
+      .toLowerCase();
     if (/^(pathblocked|cheminbloque|الطريق_مسدود|مسدود)$/.test(s)) return 'blocked';
     if (/^(pathopen|cheminouvert|cheminlibre|الطريق_مفتوح|مفتوح)$/.test(s)) return 'path_open';
     if (/^(pitahead|pit_ahead|fossedevant|أمامي_فجوة|امامي_فجوة|فجوة)$/.test(s)) return 'pit';
