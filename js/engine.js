@@ -79,6 +79,9 @@ function loadLevel(index, options = {}) {
   renderPalette();
   renderQuickLevelBar();
   renderWorkspace();
+  if (typeof window !== 'undefined' && window.AlgoEditor && typeof window.AlgoEditor.syncFromBlocks === 'function') {
+    window.AlgoEditor.syncFromBlocks(true);
+  }
 
   isLoadingAccountOrLevel = wasLoading;
   if (!wasLoading) {
@@ -1358,7 +1361,7 @@ async function runProgram() {
     if (!applyEditablePythonToBlocks()) return;
   }
   if (typeof workspaceInputMode !== 'undefined' && workspaceInputMode === 'algo' && typeof AlgoEditor !== 'undefined' && typeof AlgoEditor.syncToBlocks === 'function') {
-    if (!AlgoEditor.syncToBlocks({ silent: true })) return;
+    if (!AlgoEditor.syncToBlocks(true)) return;
   }
   if (mainBlocks.length === 0) {
     showFeedback(t('msg_empty_prog'), 'warn');

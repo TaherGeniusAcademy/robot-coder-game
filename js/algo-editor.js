@@ -1,614 +1,1535 @@
-/*****************************************************************
- * AlgoEditor — Interactive Algorithm Code Editor (AR / FR / EN)
- * + Smart Live Auto-Complete (Ctrl+Space / Typing / Tap-to-Insert)
- * + Dedicated Searchable Commands Guide Modal (ALL 7 Languages!)
- * - 100% safe zero-eval AST parser producing mainBlocks/f1Blocks/f2Blocks
- *****************************************************************/
-(function (global) {
+/**
+ * ============================================================================
+ *  Programmer Robot Adventure — Pro IDE Algorithm Editor (js/algo-editor.js)
+ *  Zero-CDN | Pixel-Perfect Selection | BiDi RTL/LTR | Undo/Redo Stack
+ *  Live Diagnostics | Auto-Indent | Smart Auto-Complete | Two-Way Block Sync
+ *  + Full 7-Language Searchable 21-Command Guide Modal
+ * ============================================================================
+ */
+(function (globalScope) {
   'use strict';
 
-  let algoSyntaxLang = 'auto'; // 'auto' | 'ar' | 'fr' | 'en'
-  let acSelectedIdx = 0;
-  let acItems = [];
-  let guideSearchQuery = '';
-  let guideCatFilter = 'all';
+  const LINE_HEIGHT_PX = 24;
+  const PADDING_TOP_PX = 12;
 
-  // --- قاموس الأوامر الكامل للتحرير والإكمال التلقائي والدليل ---
+  // Helpers reading/writing live top-level lexical bindings from state.js/i18n.js
+  function getMainBlocks() {
+    return typeof mainBlocks !== 'undefined' ? mainBlocks : (globalScope.mainBlocks || []);
+  }
+  function getF1Blocks() {
+    return typeof f1Blocks !== 'undefined' ? f1Blocks : (globalScope.f1Blocks || []);
+  }
+  function getF2Blocks() {
+    return typeof f2Blocks !== 'undefined' ? f2Blocks : (globalScope.f2Blocks || []);
+  }
+  function getUiLang() {
+    return typeof currentLang !== 'undefined' ? currentLang : (globalScope.currentLang || 'ar');
+  }
+  function tr(key) {
+    return typeof t === 'function' ? t(key) : key;
+  }
+  function nextBlockId() {
+    if (typeof blockIdCounter !== 'undefined') return 'blk_' + (blockIdCounter++);
+    if (typeof globalScope.blockIdCounter === 'number') return 'blk_' + (globalScope.blockIdCounter++);
+    return 'blk_ide_' + Math.random().toString(36).slice(2, 9);
+  }
+
+  /****************************************************************************
+   * 1. Undo / Redo Command History Manager (Never wiped by programmatic edits!)
+   ****************************************************************************/
+  class UndoHistory {
+    constructor(maxSize = 150) {
+      this.maxSize = maxSize;
+      this.stack = [];
+      this.index = -1;
+      this.lastPushTime = 0;
+    }
+
+    reset(value, selStart = 0, selEnd = 0) {
+      this.stack = [{ value: String(value || ''), selStart, selEnd }];
+      this.index = 0;
+      this.lastPushTime = Date.now();
+    }
+
+    current() {
+      return this.index >= 0 ? this.stack[this.index] : null;
+    }
+
+    push(value, selStart, selEnd, forceNewEntry = false) {
+      const strVal = String(value || '');
+      const cur = this.current();
+      if (cur && cur.value === strVal) {
+        cur.selStart = selStart;
+        cur.selEnd = selEnd;
+        return;
+      }
+
+      const now = Date.now();
+      if (this.index < this.stack.length - 1) {
+        this.stack = this.stack.slice(0, this.index + 1);
+      }
+
+      const canCoalesce =
+        !forceNewEntry &&
+        cur &&
+        now - this.lastPushTime < 450 &&
+        Math.abs(strVal.length - cur.value.length) === 1 &&
+        !strVal.endsWith('\n') &&
+        !strVal.endsWith(' ');
+
+      if (canCoalesce && this.index > 0) {
+        this.stack[this.index] = { value: strVal, selStart, selEnd };
+      } else {
+        this.stack.push({ value: strVal, selStart, selEnd });
+        if (this.stack.length > this.maxSize) {
+          this.stack.shift();
+        } else {
+          this.index++;
+        }
+      }
+      this.lastPushTime = now;
+    }
+
+    canUndo() {
+      return this.index > 0;
+    }
+
+    canRedo() {
+      return this.index >= 0 && this.index < this.stack.length - 1;
+    }
+
+    undo() {
+      if (!this.canUndo()) return null;
+      this.index--;
+      return this.stack[this.index];
+    }
+
+    redo() {
+      if (!this.canRedo()) return null;
+      this.index++;
+      return this.stack[this.index];
+    }
+  }
+
+  /****************************************************************************
+   * 2. Multi-Language Syntax Dictionaries (AR | FR | EN) & 21-Cmd Guide Catalog
+   ****************************************************************************/
+  const TOKENS = {
+    decl: new Set([
+      'ALGORITHM', 'BEGIN', 'END', 'PROCEDURE', 'DEF', 'VARS', 'VAR',
+      'ALGORITHME', 'DÉBUT', 'DEBUT', 'FIN', 'PROCÉDURE', 'VARIABLES',
+      'خوارزمية', 'بداية', 'نهاية', 'إجراء', 'دالة', 'متغيرات', 'نهاية_إجراء', 'نهاية_دالة',
+    ]),
+    loop: new Set([
+      'REPEAT', 'TIMES', 'END_REPEAT', 'WHILE', 'DO', 'END_WHILE', 'FOR', 'FROM', 'TO', 'END_FOR',
+      'RÉPÉTER', 'REPETER', 'FOIS', 'FIN_RÉPÉTER', 'FIN_REPETER', 'POUR', 'DE', 'À', 'A', 'FAIRE',
+      'FIN_POUR', 'TANT_QUE', 'FIN_TANT_QUE',
+      'كرر', 'مرات', 'مرة', 'نهاية_كرر', 'طالما', 'نهاية_طالما', 'من', 'أجل', 'إلى', 'افعل', 'نهاية_من_أجل',
+    ]),
+    cond: new Set([
+      'IF', 'THEN', 'ELSE', 'END_IF', 'NOT', 'AND', 'OR',
+      'SI', 'ALORS', 'SINON', 'FIN_SI', 'NON', 'ET', 'OU',
+      'إذا', 'اذا', 'فإن', 'فان', 'وإلا', 'والا', 'نهاية_إذا', 'نهاية_اذا', 'ليس', 'و', 'أو',
+    ]),
+    cmd: new Set([
+      'MoveForward', 'TurnLeft', 'TurnRight', 'JumpForward', 'Wait', 'WaitUntilOpen',
+      'ToggleSwitch', 'ShootLaser', 'UseJetpack', 'MoveIfPossible',
+      'Avancer', 'TournerGauche', 'TournerDroite', 'Sauter', 'Attendre', 'AttendreOuvert',
+      'ActiverBouton', 'TirerLaser', 'UtiliserJetpack', 'AvancerSiPossible',
+      'تقدم', 'يسار', 'دوران_يسار', 'يمين', 'دوران_يمين', 'اقفز', 'انتظر', 'انتظر_حتى_يفتح',
+      'فعل_الزر', 'تبديل_الزر', 'أطلق_ليزر', 'اطلق_ليزر', 'تشغيل_النفاث', 'نفاث', 'تقدم_إن_أمكن', 'الروبوت', 'robot',
+    ]),
+    sensor: new Set([
+      'AtGoal', 'PathBlocked', 'PathOpen', 'PitAhead', 'OnSwitch', 'OnSpinner', 'EnemyAhead',
+      'EstAuBut', 'CheminBloque', 'CheminOuvert', 'FosseDevant', 'SurBouton', 'SurPivot', 'EnnemiDevant',
+      'الهدف', 'عند_الهدف', 'الطريق_مسدود', 'الطريق_مفتوح', 'أمامي_فجوة', 'فوق_زر', 'على_زر', 'فوق_قرص', 'أمامي_عدو',
+    ]),
+    func: new Set(['F1', 'F2', 'f1', 'f2', 'الدالة1', 'الدالة2']),
+  };
+
+  const TOKEN_SETS_LOWER = {};
+  Object.keys(TOKENS).forEach((cat) => {
+    TOKEN_SETS_LOWER[cat] = new Set(Array.from(TOKENS[cat]).map((w) => w.toLowerCase()));
+  });
+
   const ALGO_CMD_CATALOG = [
-    // Structure
-    { id: 'begin', cat: 'struct', blockType: null, ar: 'بداية', fr: 'DÉBUT', en: 'BEGIN', tpl: { ar: 'بداية\n    \nنهاية', fr: 'DÉBUT\n    \nFIN', en: 'BEGIN\n    \nEND' }, descKey: 'agd_begin' },
+    { id: 'begin', cat: 'struct', blockType: null, ar: 'بداية', fr: 'DÉBUT', en: 'BEGIN', tpl: { ar: 'بداية\n  \nنهاية', fr: 'DÉBUT\n  \nFIN', en: 'BEGIN\n  \nEND' }, descKey: 'agd_begin' },
     { id: 'end', cat: 'struct', blockType: null, ar: 'نهاية', fr: 'FIN', en: 'END', tpl: null, descKey: 'agd_end' },
-    { id: 'proc_f1', cat: 'struct', blockType: null, ar: 'إجراء f1()', fr: 'PROCÉDURE f1()', en: 'PROCEDURE f1()', tpl: { ar: 'إجراء f1()\nبداية\n    تقدم()\nنهاية_إجراء', fr: 'PROCÉDURE f1()\nDÉBUT\n    Avancer()\nFIN_PROCÉDURE', en: 'PROCEDURE f1()\nBEGIN\n    MoveForward()\nEND_PROCEDURE' }, descKey: 'agd_proc' },
-    // Movement
+    { id: 'proc_f1', cat: 'struct', blockType: null, ar: 'إجراء f1()', fr: 'PROCÉDURE F1()', en: 'PROCEDURE F1()', tpl: { ar: 'إجراء f1()\n  تقدم()\nنهاية_إجراء', fr: 'PROCÉDURE F1()\n  Avancer()\nFIN_PROCÉDURE', en: 'PROCEDURE F1()\n  MoveForward()\nEND_PROCEDURE' }, descKey: 'agd_proc' },
     { id: 'move', cat: 'move', blockType: 'move_forward', ar: 'تقدم()', fr: 'Avancer()', en: 'MoveForward()', descKey: 'agd_move' },
     { id: 'left', cat: 'move', blockType: 'turn_left', ar: 'يسار()', fr: 'TournerGauche()', en: 'TurnLeft()', descKey: 'agd_left' },
     { id: 'right', cat: 'move', blockType: 'turn_right', ar: 'يمين()', fr: 'TournerDroite()', en: 'TurnRight()', descKey: 'agd_right' },
     { id: 'jump', cat: 'move', blockType: 'jump_forward', ar: 'اقفز()', fr: 'Sauter()', en: 'JumpForward()', descKey: 'agd_jump' },
-    // Actions & Tools
     { id: 'wait', cat: 'act', blockType: 'wait', ar: 'انتظر()', fr: 'Attendre()', en: 'Wait()', descKey: 'agd_wait' },
     { id: 'wait_open', cat: 'act', blockType: 'wait_until_open', ar: 'انتظر_حتى_يفتح()', fr: 'AttendreOuvert()', en: 'WaitUntilOpen()', descKey: 'agd_wait_open' },
     { id: 'switch', cat: 'act', blockType: 'toggle_switch', ar: 'فعل_الزر()', fr: 'ActiverBouton()', en: 'ToggleSwitch()', descKey: 'agd_switch' },
-    { id: 'laser', cat: 'act', blockType: 'fire_weapon', ar: 'اطلق_ليزر()', fr: 'TirerLaser()', en: 'ShootLaser()', descKey: 'agd_laser' },
-    { id: 'jet', cat: 'act', blockType: 'fly_toggle', ar: 'طيران()', fr: 'Jetpack()', en: 'UseJetpack()', descKey: 'agd_jet' },
-    // Smart Actions
+    { id: 'laser', cat: 'act', blockType: 'fire_weapon', ar: 'أطلق_ليزر()', fr: 'TirerLaser()', en: 'ShootLaser()', descKey: 'agd_laser' },
+    { id: 'jet', cat: 'act', blockType: 'fly_toggle', ar: 'نفاث()', fr: 'UtiliserJetpack()', en: 'UseJetpack()', descKey: 'agd_jet' },
     { id: 'move_if', cat: 'cond', blockType: 'move_if_possible', ar: 'تقدم_إن_أمكن()', fr: 'AvancerSiPossible()', en: 'MoveIfPossible()', descKey: 'agd_move_if' },
-    { id: 'blk_r', cat: 'cond', blockType: 'if_blocked_right', ar: 'إذا_مسدود_يمين()', fr: 'SiBloqueDroite()', en: 'IfBlockedRight()', descKey: 'agd_blk_r' },
-    { id: 'blk_l', cat: 'cond', blockType: 'if_blocked_left', ar: 'إذا_مسدود_يسار()', fr: 'SiBloqueGauche()', en: 'IfBlockedLeft()', descKey: 'agd_blk_l' },
-    { id: 'pit_j', cat: 'cond', blockType: 'if_pit_jump', ar: 'إذا_فجوة_اقفز()', fr: 'SiFosseSauter()', en: 'IfPitJump()', descKey: 'agd_pit_j' },
-    // Loops
-    { id: 'repeat', cat: 'loop', blockType: 'repeat', ar: 'كرر 3 مرات', fr: 'RÉPÉTER 3 FOIS', en: 'REPEAT 3 TIMES', tpl: { ar: 'كرر 3 مرات\n    تقدم()\nنهاية_كرر', fr: 'RÉPÉTER 3 FOIS\n    Avancer()\nFIN_RÉPÉTER', en: 'REPEAT 3 TIMES\n    MoveForward()\nEND_REPEAT' }, descKey: 'agd_repeat' },
-    { id: 'while', cat: 'loop', blockType: 'repeat_until_goal', ar: 'طالما ليس الهدف', fr: 'TANT_QUE NON EstAuBut() FAIRE', en: 'WHILE NOT AtGoal() DO', tpl: { ar: 'طالما ليس الهدف\n    تقدم()\nنهاية_طالما', fr: 'TANT_QUE NON EstAuBut() FAIRE\n    Avancer()\nFIN_TANT_QUE', en: 'WHILE NOT AtGoal() DO\n    MoveForward()\nEND_WHILE' }, descKey: 'agd_while' },
-    // Conditions
-    { id: 'if', cat: 'cond', blockType: 'if_cond', ar: 'إذا الطريق_مسدود فإن', fr: 'SI PathBlocked ALORS', en: 'IF PathBlocked THEN', tpl: { ar: 'إذا الطريق_مسدود فإن\n    يمين()\nنهاية_إذا', fr: 'SI PathBlocked ALORS\n    TournerDroite()\nFIN_SI', en: 'IF PathBlocked THEN\n    TurnRight()\nEND_IF' }, descKey: 'agd_if' },
-    // Procedures
-    { id: 'call_f1', cat: 'proc', blockType: 'call_f1', ar: 'f1()', fr: 'f1()', en: 'f1()', descKey: 'agd_call_f1' },
-    { id: 'call_f2', cat: 'proc', blockType: 'call_f2', ar: 'f2()', fr: 'f2()', en: 'f2()', descKey: 'agd_call_f2' },
+    { id: 'blk_r', cat: 'cond', blockType: 'if_blocked_right', ar: 'إذا الطريق_مسدود فإن\n  يمين()\nنهاية_إذا', fr: 'SI CheminBloque() ALORS\n  TournerDroite()\nFIN_SI', en: 'IF PathBlocked() THEN\n  TurnRight()\nEND_IF', descKey: 'agd_blk_r' },
+    { id: 'blk_l', cat: 'cond', blockType: 'if_blocked_left', ar: 'إذا الطريق_مسدود فإن\n  يسار()\nنهاية_إذا', fr: 'SI CheminBloque() ALORS\n  TournerGauche()\nFIN_SI', en: 'IF PathBlocked() THEN\n  TurnLeft()\nEND_IF', descKey: 'agd_blk_l' },
+    { id: 'pit_j', cat: 'cond', blockType: 'if_pit_jump', ar: 'إذا أمامي_فجوة فإن\n  اقفز()\nنهاية_إذا', fr: 'SI FosseDevant() ALORS\n  Sauter()\nFIN_SI', en: 'IF PitAhead() THEN\n  JumpForward()\nEND_IF', descKey: 'agd_pit_j' },
+    { id: 'repeat', cat: 'loop', blockType: 'repeat', ar: 'كرر 3 مرات', fr: 'RÉPÉTER 3 FOIS', en: 'REPEAT 3 TIMES', tpl: { ar: 'كرر 3 مرات\n  تقدم()\nنهاية_كرر', fr: 'RÉPÉTER 3 FOIS\n  Avancer()\nFIN_RÉPÉTER', en: 'REPEAT 3 TIMES\n  MoveForward()\nEND_REPEAT' }, descKey: 'agd_repeat' },
+    { id: 'while', cat: 'loop', blockType: 'repeat_until_goal', ar: 'طالما ليس الهدف', fr: 'TANT_QUE NON EstAuBut() FAIRE', en: 'WHILE NOT AtGoal() DO', tpl: { ar: 'طالما ليس الهدف\n  تقدم()\nنهاية_طالما', fr: 'TANT_QUE NON EstAuBut() FAIRE\n  Avancer()\nFIN_TANT_QUE', en: 'WHILE NOT AtGoal() DO\n  MoveForward()\nEND_WHILE' }, descKey: 'agd_while' },
+    { id: 'if', cat: 'cond', blockType: 'if_cond', ar: 'إذا الطريق_مسدود فإن', fr: 'SI CheminBloque() ALORS', en: 'IF PathBlocked() THEN', tpl: { ar: 'إذا الطريق_مسدود فإن\n  يمين()\nنهاية_إذا', fr: 'SI CheminBloque() ALORS\n  TournerDroite()\nFIN_SI', en: 'IF PathBlocked() THEN\n  TurnRight()\nEND_IF' }, descKey: 'agd_if' },
+    { id: 'call_f1', cat: 'proc', blockType: 'call_f1', ar: 'f1()', fr: 'F1()', en: 'F1()', descKey: 'agd_call_f1' },
+    { id: 'call_f2', cat: 'proc', blockType: 'call_f2', ar: 'f2()', fr: 'F2()', en: 'F2()', descKey: 'agd_call_f2' },
   ];
 
-  // خريطة شاملة للمرادفات (المختصرة + الأكاديمية AR / FR / EN) -> نوع اللبنة الداخلي
-  const CALL_ALIAS_MAP = {
-    'تقدم': 'move_forward', 'avancer': 'move_forward', 'moveforward': 'move_forward', 'move_forward': 'move_forward',
-    'يسار': 'turn_left', 'دوران_يسار': 'turn_left', 'tournergauche': 'turn_left', 'tourner_gauche': 'turn_left', 'turnleft': 'turn_left', 'turn_left': 'turn_left',
-    'يمين': 'turn_right', 'دوران_يمين': 'turn_right', 'tournerdroite': 'turn_right', 'tourner_droite': 'turn_right', 'turnright': 'turn_right', 'turn_right': 'turn_right',
-    'اقفز': 'jump_forward', 'sauter': 'jump_forward', 'jumpforward': 'jump_forward', 'jump_forward': 'jump_forward',
-    'انتظر': 'wait', 'انتظار': 'wait', 'attendre': 'wait', 'wait': 'wait',
-    'انتظر_حتى_يفتح': 'wait_until_open', 'انتظر_حتى_يُفتح': 'wait_until_open', 'attendreouvert': 'wait_until_open', 'attendre_ouverture': 'wait_until_open', 'waituntilopen': 'wait_until_open', 'wait_until_open': 'wait_until_open',
-    'فعل_الزر': 'toggle_switch', 'فعّل_الزر': 'toggle_switch', 'activerbouton': 'toggle_switch', 'activer_bouton': 'toggle_switch', 'toggleswitch': 'toggle_switch', 'toggle_switch': 'toggle_switch',
-    'اطلق_ليزر': 'fire_weapon', 'أطلق_ليزر': 'fire_weapon', 'tirerlaser': 'fire_weapon', 'tirer_laser': 'fire_weapon', 'shootlaser': 'fire_weapon', 'fire_weapon': 'fire_weapon',
-    'طيران': 'fly_toggle', 'نفاث': 'fly_toggle', 'jetpack': 'fly_toggle', 'usejetpack': 'fly_toggle', 'fly_toggle': 'fly_toggle',
-    'تقدم_إن_أمكن': 'move_if_possible', 'avancersipossible': 'move_if_possible', 'avancer_si_possible': 'move_if_possible', 'moveifpossible': 'move_if_possible', 'move_if_possible': 'move_if_possible',
-    'إذا_مسدود_يمين': 'if_blocked_right', 'sibloquedroite': 'if_blocked_right', 'ifblockedright': 'if_blocked_right', 'if_blocked_right': 'if_blocked_right',
-    'إذا_مسدود_يسار': 'if_blocked_left', 'sibloquegauche': 'if_blocked_left', 'ifblockedleft': 'if_blocked_left', 'if_blocked_left': 'if_blocked_left',
-    'إذا_فجوة_اقفز': 'if_pit_jump', 'sifossesauter': 'if_pit_jump', 'ifpitjump': 'if_pit_jump', 'if_pit_jump': 'if_pit_jump',
-    'f1': 'call_f1', 'f2': 'call_f2',
+  const SNIPPETS_BY_LANG = {
+    ar: [
+      { label: 'تقدم()', code: 'تقدم()', cat: 'cmd' },
+      { label: 'يسار()', code: 'يسار()', cat: 'cmd' },
+      { label: 'يمين()', code: 'يمين()', cat: 'cmd' },
+      { label: 'اقفز()', code: 'اقفز()', cat: 'cmd' },
+      { label: 'فعل_الزر()', code: 'فعل_الزر()', cat: 'cmd' },
+      { label: 'انتظر()', code: 'انتظر()', cat: 'cmd' },
+      { label: 'كرر 3 مرات', code: 'كرر 3 مرات\n  تقدم()\nنهاية_كرر', cat: 'loop' },
+      { label: 'طالما ليس الهدف', code: 'طالما ليس الهدف\n  تقدم()\nنهاية_طالما', cat: 'loop' },
+      { label: 'إذا الطريق_مسدود فإن', code: 'إذا الطريق_مسدود فإن\n  يمين()\nنهاية_إذا', cat: 'cond' },
+      { label: 'f1()', code: 'f1()', cat: 'func' },
+    ],
+    fr: [
+      { label: 'Avancer()', code: 'Avancer()', cat: 'cmd' },
+      { label: 'TournerGauche()', code: 'TournerGauche()', cat: 'cmd' },
+      { label: 'TournerDroite()', code: 'TournerDroite()', cat: 'cmd' },
+      { label: 'Sauter()', code: 'Sauter()', cat: 'cmd' },
+      { label: 'ActiverBouton()', code: 'ActiverBouton()', cat: 'cmd' },
+      { label: 'Attendre()', code: 'Attendre()', cat: 'cmd' },
+      { label: 'RÉPÉTER 3 FOIS', code: 'RÉPÉTER 3 FOIS\n  Avancer()\nFIN_RÉPÉTER', cat: 'loop' },
+      { label: 'TANT_QUE NON EstAuBut()', code: 'TANT_QUE NON EstAuBut() FAIRE\n  Avancer()\nFIN_TANT_QUE', cat: 'loop' },
+      { label: 'SI CheminBloque() ALORS', code: 'SI CheminBloque() ALORS\n  TournerDroite()\nFIN_SI', cat: 'cond' },
+      { label: 'F1()', code: 'F1()', cat: 'func' },
+    ],
+    en: [
+      { label: 'MoveForward()', code: 'MoveForward()', cat: 'cmd' },
+      { label: 'TurnLeft()', code: 'TurnLeft()', cat: 'cmd' },
+      { label: 'TurnRight()', code: 'TurnRight()', cat: 'cmd' },
+      { label: 'JumpForward()', code: 'JumpForward()', cat: 'cmd' },
+      { label: 'ToggleSwitch()', code: 'ToggleSwitch()', cat: 'cmd' },
+      { label: 'Wait()', code: 'Wait()', cat: 'cmd' },
+      { label: 'REPEAT 3 TIMES', code: 'REPEAT 3 TIMES\n  MoveForward()\nEND_REPEAT', cat: 'loop' },
+      { label: 'WHILE NOT AtGoal() DO', code: 'WHILE NOT AtGoal() DO\n  MoveForward()\nEND_WHILE', cat: 'loop' },
+      { label: 'IF PathBlocked() THEN', code: 'IF PathBlocked() THEN\n  TurnRight()\nEND_IF', cat: 'cond' },
+      { label: 'F1()', code: 'F1()', cat: 'func' },
+    ],
   };
 
-  const COND_ALIAS_MAP = {
-    'على_زر': 'on_switch', 'onswitch': 'on_switch', 'sur_bouton': 'on_switch', 'on_switch': 'on_switch',
-    'فجوة': 'pit', 'أمامي_فجوة': 'pit', 'pitahead': 'pit', 'pit_ahead': 'pit', 'gouffre': 'pit', 'fosse_devant': 'pit', 'fossedevant': 'pit', 'pit': 'pit',
-    'مسدود': 'blocked', 'الطريق_مسدود': 'blocked', 'pathblocked': 'blocked', 'chemin_bloque': 'blocked', 'cheminbloque': 'blocked', 'bloqué': 'blocked', 'bloque': 'blocked', 'blocked': 'blocked',
-    'مفتوح': 'path_open', 'الطريق_مفتوح': 'path_open', 'pathopen': 'path_open', 'chemin_libre': 'path_open', 'cheminlibre': 'path_open', 'path_open': 'path_open',
-    'قرص_دوار': 'on_spinner', 'على_قرص_دوار': 'on_spinner', 'على_قرص_دوّار': 'on_spinner', 'onspinner': 'on_spinner', 'on_spinner': 'on_spinner',
-    'عدو': 'enemy_ahead', 'أمامي_عدو': 'enemy_ahead', 'enemyahead': 'enemy_ahead', 'enemy_ahead': 'enemy_ahead',
-    'جوهرة': 'gem_ahead', 'أمامي_جوهرة': 'gem_ahead', 'gemahead': 'gem_ahead', 'gem_ahead': 'gem_ahead',
-    'معي_مفتاح': 'has_key', 'haskey': 'has_key', 'has_key': 'has_key',
-    'يمكن_القفز': 'can_jump', 'canjump': 'can_jump', 'can_jump': 'can_jump',
-    'عند_الهدف': 'on_goal', 'atgoal': 'on_goal', 'au_but': 'on_goal', 'estaubut': 'on_goal', 'on_goal': 'on_goal',
-    'أمامي_جدار': 'wall_ahead', 'wall_ahead': 'wall_ahead',
-    'معي_نفاث': 'can_fly', 'can_fly': 'can_fly',
-    'أطير_الآن': 'is_flying', 'is_flying': 'is_flying',
-    'معي_سلاح': 'has_weapon', 'has_weapon': 'has_weapon',
-    'منصة_هبوط': 'on_landing', 'on_landing': 'on_landing',
+  const AUTOCOMPLETE_CATALOG = {
+    ar: [
+      { code: 'تقدم()', cat: 'cmd', desc: 'حركة خطوة للأمام' },
+      { code: 'يسار()', cat: 'cmd', desc: 'دوران 90° لليسار' },
+      { code: 'يمين()', cat: 'cmd', desc: 'دوران 90° لليمين' },
+      { code: 'اقفز()', cat: 'cmd', desc: 'قفز فوق فجوة مائية' },
+      { code: 'فعل_الزر()', cat: 'cmd', desc: 'تفعيل الزر الكهربائي' },
+      { code: 'انتظر()', cat: 'cmd', desc: 'انتظار نبضة زمنية' },
+      { code: 'انتظر_حتى_يفتح()', cat: 'cmd', desc: 'انتظار فتح الجسر/الليزر' },
+      { code: 'أطلق_ليزر()', cat: 'cmd', desc: 'إطلاق شعاع ليزر' },
+      { code: 'نفاث()', cat: 'cmd', desc: 'إقلاع أو هبوط بالمحرك النفاث' },
+      { code: 'تقدم_إن_أمكن()', cat: 'cmd', desc: 'تقدم إذا كان الطريق مفتوحاً' },
+      { code: 'كرر 3 مرات\n  \nنهاية_كرر', cat: 'loop', desc: 'تكرار بعدد محدد' },
+      { code: 'طالما ليس الهدف\n  \nنهاية_طالما', cat: 'loop', desc: 'تكرار حتى الوصول للعلم' },
+      { code: 'إذا الطريق_مسدود فإن\n  \nنهاية_إذا', cat: 'cond', desc: 'شرط إذا كان الطريق مسدوداً' },
+      { code: 'إذا أمامي_فجوة فإن\n  اقفز()\nنهاية_إذا', cat: 'cond', desc: 'شرط القفز فوق فجوة' },
+      { code: 'إذا فوق_زر فإن\n  فعل_الزر()\nنهاية_إذا', cat: 'cond', desc: 'شرط الوقوف فوق زر' },
+      { code: 'f1()', cat: 'func', desc: 'استدعاء الدالة F1' },
+    ],
+    fr: [
+      { code: 'Avancer()', cat: 'cmd', desc: 'Avancer d’une case' },
+      { code: 'TournerGauche()', cat: 'cmd', desc: 'Pivoter à gauche 90°' },
+      { code: 'TournerDroite()', cat: 'cmd', desc: 'Pivoter à droite 90°' },
+      { code: 'Sauter()', cat: 'cmd', desc: 'Sauter par-dessus une fosse' },
+      { code: 'ActiverBouton()', cat: 'cmd', desc: 'Activer l’interrupteur' },
+      { code: 'Attendre()', cat: 'cmd', desc: 'Attendre 1 cycle' },
+      { code: 'AttendreOuvert()', cat: 'cmd', desc: 'Attendre que la voie s’ouvre' },
+      { code: 'TirerLaser()', cat: 'cmd', desc: 'Tirer un laser' },
+      { code: 'UtiliserJetpack()', cat: 'cmd', desc: 'Décoller / atterrir (Jetpack)' },
+      { code: 'AvancerSiPossible()', cat: 'cmd', desc: 'Avancer si la voie est libre' },
+      { code: 'RÉPÉTER 3 FOIS\n  \nFIN_RÉPÉTER', cat: 'loop', desc: 'Boucle de répétition' },
+      { code: 'TANT_QUE NON EstAuBut() FAIRE\n  \nFIN_TANT_QUE', cat: 'loop', desc: 'Répéter jusqu’au drapeau' },
+      { code: 'SI CheminBloque() ALORS\n  \nFIN_SI', cat: 'cond', desc: 'Condition voie bloquée' },
+      { code: 'SI FosseDevant() ALORS\n  Sauter()\nFIN_SI', cat: 'cond', desc: 'Condition fosse devant' },
+      { code: 'SI SurBouton() ALORS\n  ActiverBouton()\nFIN_SI', cat: 'cond', desc: 'Condition sur interrupteur' },
+      { code: 'F1()', cat: 'func', desc: 'Appeler la procédure F1' },
+    ],
+    en: [
+      { code: 'MoveForward()', cat: 'cmd', desc: 'Step 1 tile forward' },
+      { code: 'TurnLeft()', cat: 'cmd', desc: 'Rotate 90° left' },
+      { code: 'TurnRight()', cat: 'cmd', desc: 'Rotate 90° right' },
+      { code: 'JumpForward()', cat: 'cmd', desc: 'Jump over a water pit' },
+      { code: 'ToggleSwitch()', cat: 'cmd', desc: 'Toggle laser switch' },
+      { code: 'Wait()', cat: 'cmd', desc: 'Wait 1 tick' },
+      { code: 'WaitUntilOpen()', cat: 'cmd', desc: 'Wait until bridge/laser opens' },
+      { code: 'ShootLaser()', cat: 'cmd', desc: 'Fire laser beam' },
+      { code: 'UseJetpack()', cat: 'cmd', desc: 'Take off or land jetpack' },
+      { code: 'MoveIfPossible()', cat: 'cmd', desc: 'Move forward if path is clear' },
+      { code: 'REPEAT 3 TIMES\n  \nEND_REPEAT', cat: 'loop', desc: 'Fixed count loop' },
+      { code: 'WHILE NOT AtGoal() DO\n  \nEND_WHILE', cat: 'loop', desc: 'Loop until goal flag' },
+      { code: 'IF PathBlocked() THEN\n  \nEND_IF', cat: 'cond', desc: 'Check if front is blocked' },
+      { code: 'IF PitAhead() THEN\n  JumpForward()\nEND_IF', cat: 'cond', desc: 'Check water pit ahead' },
+      { code: 'IF OnSwitch() THEN\n  ToggleSwitch()\nEND_IF', cat: 'cond', desc: 'Check standing on switch' },
+      { code: 'F1()', cat: 'func', desc: 'Call procedure F1' },
+    ],
   };
 
-  function getActiveSyntax() {
-    if (algoSyntaxLang === 'ar' || algoSyntaxLang === 'fr' || algoSyntaxLang === 'en') return algoSyntaxLang;
-    const lg = (typeof currentLang !== 'undefined' ? currentLang : 'ar');
-    if (lg === 'ar') return 'ar';
-    if (lg === 'fr') return 'fr';
-    return 'en';
+  /****************************************************************************
+   * 3. Single-Pass Zero-Corruption Syntax Highlighter
+   ****************************************************************************/
+  function escapeHtml(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
   }
 
-  function setAlgoSyntaxLang(lang) {
-    algoSyntaxLang = (lang === 'ar' || lang === 'fr' || lang === 'en') ? lang : 'auto';
-    renderAlgoEditorToggleUI();
-    renderQuickSnippets();
-    const ta = document.getElementById('algo-code-textarea');
-    const hlWrap = document.getElementById('algo-hl-shell');
-    const preEl = document.getElementById('algo-hl-pre');
-    if (ta) {
-      const dir = getActiveSyntax() === 'ar' ? 'rtl' : 'ltr';
-      ta.dir = dir;
-      if (hlWrap) hlWrap.dir = dir;
-      if (preEl) preEl.dir = dir;
-      ta.value = serializeWorkspaceToAlgoCode(getActiveSyntax());
-      ta._algoDirty = false;
-      syncAlgoHighlight();
-    }
-    if (typeof playSound === 'function') playSound('click');
+  function classifyWord(word) {
+    const low = word.toLowerCase();
+    if (TOKEN_SETS_LOWER.decl.has(low)) return 'ide-tok-decl';
+    if (TOKEN_SETS_LOWER.loop.has(low)) return 'ide-tok-loop';
+    if (TOKEN_SETS_LOWER.cond.has(low)) return 'ide-tok-cond';
+    if (TOKEN_SETS_LOWER.func.has(low)) return 'ide-tok-func';
+    if (TOKEN_SETS_LOWER.cmd.has(low)) return 'ide-tok-cmd';
+    if (TOKEN_SETS_LOWER.sensor.has(low)) return 'ide-tok-sensor';
+    return 'ide-tok-plain';
   }
 
-  function serializeBlockList(list, syn, indent = 1, lineMap = null, linesAcc = null) {
-    const sp = '    '.repeat(indent);
-    const out = linesAcc || [];
-    const pushLine = (txt, blkId = null) => {
-      if (lineMap && blkId) lineMap[blkId] = out.length;
-      out.push(txt);
-    };
-    (list || []).forEach((b) => {
-      if (!b) return;
-      if (b.type === 'repeat') {
-        const n = Math.max(1, Math.min(20, Number(b.count) || 2));
-        pushLine(`${sp}${syn === 'ar' ? `كرر ${n} مرات` : syn === 'fr' ? `RÉPÉTER ${n} FOIS` : `REPEAT ${n} TIMES`}`, b.id);
-        serializeBlockList(b.children || [], syn, indent + 1, lineMap, out);
-        pushLine(`${sp}${syn === 'ar' ? 'نهاية_كرر' : syn === 'fr' ? 'FIN_RÉPÉTER' : 'END_REPEAT'}`);
-      } else if (b.type === 'repeat_until_goal') {
-        pushLine(`${sp}${syn === 'ar' ? 'طالما ليس الهدف' : syn === 'fr' ? 'TANT_QUE NON EstAuBut() FAIRE' : 'WHILE NOT AtGoal() DO'}`, b.id);
-        serializeBlockList(b.children || [], syn, indent + 1, lineMap, out);
-        pushLine(`${sp}${syn === 'ar' ? 'نهاية_طالما' : syn === 'fr' ? 'FIN_TANT_QUE' : 'END_WHILE'}`);
-      } else if (b.type === 'if_cond' || b.type === 'if_else') {
-        const cKey = b.cond || 'blocked';
-        pushLine(`${sp}${syn === 'ar' ? `إذا ${cKey} فإن` : syn === 'fr' ? `SI ${cKey} ALORS` : `IF ${cKey} THEN`}`, b.id);
-        serializeBlockList(b.children || [], syn, indent + 1, lineMap, out);
-        if (b.type === 'if_else') {
-          pushLine(`${sp}${syn === 'ar' ? 'وإلا' : syn === 'fr' ? 'SINON' : 'ELSE'}`);
-          serializeBlockList(b.elseChildren || [], syn, indent + 1, lineMap, out);
-        }
-        pushLine(`${sp}${syn === 'ar' ? 'نهاية_إذا' : syn === 'fr' ? 'FIN_SI' : 'END_IF'}`);
+  const TOKEN_REGEX = /(\/\/[^\n]*|#[^\n]*)|(\d+)|([\u0600-\u06FFA-Za-zÀ-ÖØ-öø-ÿ_][\u0600-\u06FFA-Za-zÀ-ÖØ-öø-ÿ0-9_]*)|([():,.\[\]])|([^\s\d\u0600-\u06FFA-Za-zÀ-ÖØ-öø-ÿ_():,.\[\]\/#]+|\s+|\/|#)/g;
+
+  function highlightCodeToHtml(rawText) {
+    const safeText = String(rawText || '');
+    let out = '';
+    let match;
+    TOKEN_REGEX.lastIndex = 0;
+
+    while ((match = TOKEN_REGEX.exec(safeText)) !== null) {
+      if (match[1]) {
+        out += `<span class="ide-tok-comm">${escapeHtml(match[1])}</span>`;
+      } else if (match[2]) {
+        out += `<span class="ide-tok-num">${escapeHtml(match[2])}</span>`;
+      } else if (match[3]) {
+        const cls = classifyWord(match[3]);
+        out += `<span class="${cls}">${escapeHtml(match[3])}</span>`;
+      } else if (match[4]) {
+        out += `<span class="ide-tok-punc">${escapeHtml(match[4])}</span>`;
       } else {
-        const cmd = ALGO_CMD_CATALOG.find((c) => c.blockType === b.type);
-        const call = cmd ? cmd[syn] : `${b.type}()`;
-        pushLine(`${sp}${call}`, b.id);
+        out += escapeHtml(match[5]);
       }
-    });
+    }
+
+    if (safeText.endsWith('\n') || safeText.length === 0) {
+      out += ' ';
+    }
     return out;
   }
 
-  function serializeWorkspaceWithMap(syn = getActiveSyntax()) {
-    const f1 = (typeof f1Blocks !== 'undefined' && Array.isArray(f1Blocks)) ? f1Blocks : [];
-    const f2 = (typeof f2Blocks !== 'undefined' && Array.isArray(f2Blocks)) ? f2Blocks : [];
-    const main = (typeof mainBlocks !== 'undefined' && Array.isArray(mainBlocks)) ? mainBlocks : [];
+  /****************************************************************************
+   * 4. Unified Code Generator (Blocks → Algorithm Code in AR | FR | EN)
+   ****************************************************************************/
+  const BLOCK_TO_CMD = {
+    ar: {
+      move_forward: 'تقدم()',
+      turn_left: 'يسار()',
+      turn_right: 'يمين()',
+      jump_forward: 'اقفز()',
+      toggle_switch: 'فعل_الزر()',
+      wait: 'انتظر()',
+      wait_until_open: 'انتظر_حتى_يفتح()',
+      fire_weapon: 'أطلق_ليزر()',
+      shoot_laser: 'أطلق_ليزر()',
+      shoot: 'أطلق_ليزر()',
+      fly_toggle: 'نفاث()',
+      use_jetpack: 'نفاث()',
+      move_if_possible: 'تقدم_إن_أمكن()',
+      call_f1: 'f1()',
+      call_f2: 'f2()',
+    },
+    fr: {
+      move_forward: 'Avancer()',
+      turn_left: 'TournerGauche()',
+      turn_right: 'TournerDroite()',
+      jump_forward: 'Sauter()',
+      toggle_switch: 'ActiverBouton()',
+      wait: 'Attendre()',
+      wait_until_open: 'AttendreOuvert()',
+      fire_weapon: 'TirerLaser()',
+      shoot_laser: 'TirerLaser()',
+      shoot: 'TirerLaser()',
+      fly_toggle: 'UtiliserJetpack()',
+      use_jetpack: 'UtiliserJetpack()',
+      move_if_possible: 'AvancerSiPossible()',
+      call_f1: 'F1()',
+      call_f2: 'F2()',
+    },
+    en: {
+      move_forward: 'MoveForward()',
+      turn_left: 'TurnLeft()',
+      turn_right: 'TurnRight()',
+      jump_forward: 'JumpForward()',
+      toggle_switch: 'ToggleSwitch()',
+      wait: 'Wait()',
+      wait_until_open: 'WaitUntilOpen()',
+      fire_weapon: 'ShootLaser()',
+      shoot_laser: 'ShootLaser()',
+      shoot: 'ShootLaser()',
+      fly_toggle: 'UseJetpack()',
+      use_jetpack: 'UseJetpack()',
+      move_if_possible: 'MoveIfPossible()',
+      call_f1: 'F1()',
+      call_f2: 'F2()',
+    },
+  };
+
+  const COND_TO_TEXT = {
+    ar: {
+      blocked: 'الطريق_مسدود',
+      path_open: 'الطريق_مفتوح',
+      pit: 'أمامي_فجوة',
+      on_switch: 'فوق_زر',
+      on_spinner: 'فوق_قرص',
+      enemy_ahead: 'أمامي_عدو',
+    },
+    fr: {
+      blocked: 'CheminBloque()',
+      path_open: 'CheminOuvert()',
+      pit: 'FosseDevant()',
+      on_switch: 'SurBouton()',
+      on_spinner: 'SurPivot()',
+      enemy_ahead: 'EnnemiDevant()',
+    },
+    en: {
+      blocked: 'PathBlocked()',
+      path_open: 'PathOpen()',
+      pit: 'PitAhead()',
+      on_switch: 'OnSwitch()',
+      on_spinner: 'OnSpinner()',
+      enemy_ahead: 'EnemyAhead()',
+    },
+  };
+
+  function serializeBlockList(blocks, lang, indent, lineMap, linesAcc) {
+    const pad = '  '.repeat(indent);
+    const cmds = BLOCK_TO_CMD[lang] || BLOCK_TO_CMD.en;
+    const conds = COND_TO_TEXT[lang] || COND_TO_TEXT.en;
+    const lines = linesAcc || [];
+    const pushLine = (txt, blkId = null) => {
+      if (lineMap && blkId) lineMap[blkId] = lines.length;
+      lines.push(txt);
+    };
+
+    (blocks || []).forEach((b) => {
+      if (!b || !b.type) return;
+      if (b.type === 'repeat') {
+        const n = Math.max(1, Math.min(20, Number(b.count) || 3));
+        if (lang === 'ar') {
+          pushLine(`${pad}كرر ${n} مرات`, b.id);
+          serializeBlockList(b.children, lang, indent + 1, lineMap, lines);
+          pushLine(`${pad}نهاية_كرر`);
+        } else if (lang === 'fr') {
+          pushLine(`${pad}RÉPÉTER ${n} FOIS`, b.id);
+          serializeBlockList(b.children, lang, indent + 1, lineMap, lines);
+          pushLine(`${pad}FIN_RÉPÉTER`);
+        } else {
+          pushLine(`${pad}REPEAT ${n} TIMES`, b.id);
+          serializeBlockList(b.children, lang, indent + 1, lineMap, lines);
+          pushLine(`${pad}END_REPEAT`);
+        }
+      } else if (b.type === 'repeat_until_goal') {
+        if (lang === 'ar') {
+          pushLine(`${pad}طالما ليس الهدف`, b.id);
+          serializeBlockList(b.children, lang, indent + 1, lineMap, lines);
+          pushLine(`${pad}نهاية_طالما`);
+        } else if (lang === 'fr') {
+          pushLine(`${pad}TANT_QUE NON EstAuBut() FAIRE`, b.id);
+          serializeBlockList(b.children, lang, indent + 1, lineMap, lines);
+          pushLine(`${pad}FIN_TANT_QUE`);
+        } else {
+          pushLine(`${pad}WHILE NOT AtGoal() DO`, b.id);
+          serializeBlockList(b.children, lang, indent + 1, lineMap, lines);
+          pushLine(`${pad}END_WHILE`);
+        }
+      } else if (b.type === 'if_cond' || b.type === 'if_else') {
+        const cKey = b.condition || b.cond || 'blocked';
+        const cTxt = conds[cKey] || conds.blocked;
+        if (lang === 'ar') {
+          pushLine(`${pad}إذا ${cTxt} فإن`, b.id);
+          serializeBlockList(b.children, lang, indent + 1, lineMap, lines);
+          if (b.type === 'if_else') {
+            pushLine(`${pad}وإلا`);
+            serializeBlockList(b.elseChildren, lang, indent + 1, lineMap, lines);
+          }
+          pushLine(`${pad}نهاية_إذا`);
+        } else if (lang === 'fr') {
+          pushLine(`${pad}SI ${cTxt} ALORS`, b.id);
+          serializeBlockList(b.children, lang, indent + 1, lineMap, lines);
+          if (b.type === 'if_else') {
+            pushLine(`${pad}SINON`);
+            serializeBlockList(b.elseChildren, lang, indent + 1, lineMap, lines);
+          }
+          pushLine(`${pad}FIN_SI`);
+        } else {
+          pushLine(`${pad}IF ${cTxt} THEN`, b.id);
+          serializeBlockList(b.children, lang, indent + 1, lineMap, lines);
+          if (b.type === 'if_else') {
+            pushLine(`${pad}ELSE`);
+            serializeBlockList(b.elseChildren, lang, indent + 1, lineMap, lines);
+          }
+          pushLine(`${pad}END_IF`);
+        }
+      } else if (b.type === 'if_blocked_right') {
+        serializeBlockList([{ id: b.id, type: 'if_cond', condition: 'blocked', children: [{ type: 'turn_right' }] }], lang, indent, lineMap, lines);
+      } else if (b.type === 'if_blocked_left') {
+        serializeBlockList([{ id: b.id, type: 'if_cond', condition: 'blocked', children: [{ type: 'turn_left' }] }], lang, indent, lineMap, lines);
+      } else if (b.type === 'if_pit_jump') {
+        serializeBlockList([{ id: b.id, type: 'if_cond', condition: 'pit', children: [{ type: 'jump_forward' }] }], lang, indent, lineMap, lines);
+      } else if (cmds[b.type]) {
+        pushLine(`${pad}${cmds[b.type]}`, b.id);
+      }
+    });
+
+    return lines;
+  }
+
+  function generateCodeWithMap(mBlocks, f1B, lang = 'en', f2B = []) {
+    const L = lang === 'ar' || lang === 'fr' ? lang : 'en';
     const lines = [];
     const lineMap = {};
-    lines.push(syn === 'ar' ? 'خوارزمية مغامرة_الروبوت' : syn === 'fr' ? 'ALGORITHME Robot_Aventure' : 'ALGORITHM Robot_Adventure');
-    if (f1.length > 0) {
-      lines.push(syn === 'ar' ? 'إجراء f1()' : syn === 'fr' ? 'PROCÉDURE f1()' : 'PROCEDURE f1()');
-      lines.push(syn === 'ar' ? 'بداية' : syn === 'fr' ? 'DÉBUT' : 'BEGIN');
-      serializeBlockList(f1, syn, 1, lineMap, lines);
-      lines.push(syn === 'ar' ? 'نهاية_إجراء' : syn === 'fr' ? 'FIN_PROCÉDURE' : 'END_PROCEDURE');
+
+    if (L === 'ar') lines.push('خوارزمية مغامرة_الروبوت');
+    else if (L === 'fr') lines.push('ALGORITHME Robot_Aventure');
+    else lines.push('ALGORITHM Robot_Adventure');
+
+    if (Array.isArray(f1B) && f1B.length > 0) {
+      lines.push('');
+      if (L === 'ar') {
+        lines.push('إجراء f1()');
+        serializeBlockList(f1B, L, 1, lineMap, lines);
+        lines.push('نهاية_إجراء');
+      } else if (L === 'fr') {
+        lines.push('PROCÉDURE F1()');
+        serializeBlockList(f1B, L, 1, lineMap, lines);
+        lines.push('FIN_PROCÉDURE');
+      } else {
+        lines.push('PROCEDURE F1()');
+        serializeBlockList(f1B, L, 1, lineMap, lines);
+        lines.push('END_PROCEDURE');
+      }
     }
-    if (f2.length > 0) {
-      lines.push(syn === 'ar' ? 'إجراء f2()' : syn === 'fr' ? 'PROCÉDURE f2()' : 'PROCEDURE f2()');
-      lines.push(syn === 'ar' ? 'بداية' : syn === 'fr' ? 'DÉBUT' : 'BEGIN');
-      serializeBlockList(f2, syn, 1, lineMap, lines);
-      lines.push(syn === 'ar' ? 'نهاية_إجراء' : syn === 'fr' ? 'FIN_PROCÉDURE' : 'END_PROCEDURE');
+
+    if (Array.isArray(f2B) && f2B.length > 0) {
+      lines.push('');
+      if (L === 'ar') {
+        lines.push('إجراء f2()');
+        serializeBlockList(f2B, L, 1, lineMap, lines);
+        lines.push('نهاية_إجراء');
+      } else if (L === 'fr') {
+        lines.push('PROCÉDURE F2()');
+        serializeBlockList(f2B, L, 1, lineMap, lines);
+        lines.push('FIN_PROCÉDURE');
+      } else {
+        lines.push('PROCEDURE F2()');
+        serializeBlockList(f2B, L, 1, lineMap, lines);
+        lines.push('END_PROCEDURE');
+      }
     }
-    lines.push(syn === 'ar' ? 'بداية' : syn === 'fr' ? 'DÉBUT' : 'BEGIN');
-    serializeBlockList(main, syn, 1, lineMap, lines);
-    lines.push(syn === 'ar' ? 'نهاية' : syn === 'fr' ? 'FIN' : 'END');
+
+    lines.push('');
+    lines.push(L === 'ar' ? 'بداية' : L === 'fr' ? 'DÉBUT' : 'BEGIN');
+    const bodyStart = lines.length;
+    serializeBlockList(mBlocks, L, 1, lineMap, lines);
+    if (lines.length === bodyStart) {
+      lines.push('  ' + (L === 'ar' ? '// اكتب أوامرك هنا' : L === 'fr' ? '// Écrivez vos instructions ici' : '// Write your commands here'));
+    }
+    lines.push(L === 'ar' ? 'نهاية' : L === 'fr' ? 'FIN' : 'END');
+
     return { text: lines.join('\n'), lineMap };
   }
 
-  function serializeWorkspaceToAlgoCode(syn = getActiveSyntax()) {
-    return serializeWorkspaceWithMap(syn).text;
+  function generateCodeFromBlocks(mBlocks, f1B, lang = 'en', f2B = []) {
+    return generateCodeWithMap(mBlocks, f1B, lang, f2B).text;
   }
 
-  // --- محلّل خوارزميات آمن تماماً (Zero eval / Zero Function) يدعم الصيغة الموحدة + الأكاديمية AR / FR / EN ---
-  function parseAlgoCodeToBlocksSafe(src) {
-    const rawLines = String(src || '').replace(/\r\n/g, '\n').split('\n');
-    const mainOut = [];
-    const f1Out = [];
-    const f2Out = [];
-    let hasF1 = false;
-    let hasF2 = false;
-    let curTarget = mainOut;
-    const stack = [{ kind: 'root', list: mainOut }];
-    const makeBlk = (type, extra = {}) => {
-      const base = typeof createBlockInstance === 'function' ? createBlockInstance(type) : { id: 'alg_' + Date.now() + Math.random().toString(36).slice(2, 6), type };
-      return { ...base, ...extra };
-    };
+  /****************************************************************************
+   * 5. Zero-eval Multi-Language Parser (Simplified + Academic AR/FR/EN)
+   ****************************************************************************/
+  function parseConditionName(raw) {
+    const s = raw.trim().replace(/^\(/, '').replace(/\)$/, '').replace(/^(?:الروبوت|robot)\./i, '').replace(/\(\)$/, '').toLowerCase();
+    if (/^(pathblocked|cheminbloque|الطريق_مسدود|مسدود)$/.test(s)) return 'blocked';
+    if (/^(pathopen|cheminouvert|cheminlibre|الطريق_مفتوح|مفتوح)$/.test(s)) return 'path_open';
+    if (/^(pitahead|pit_ahead|fossedevant|أمامي_فجوة|امامي_فجوة|فجوة)$/.test(s)) return 'pit';
+    if (/^(onswitch|on_switch|surbouton|فوق_زر|على_زر)$/.test(s)) return 'on_switch';
+    if (/^(onspinner|on_spinner|surpivot|فوق_قرص|على_قرص_دوار)$/.test(s)) return 'on_spinner';
+    if (/^(enemyahead|enemy_ahead|ennemidevant|أمامي_عدو|امامي_عدو)$/.test(s)) return 'enemy_ahead';
+    return null;
+  }
 
-    const tr = typeof t === 'function' ? t : (k) => k;
-    for (let i = 0; i < rawLines.length; i++) {
+  function resolveJetpackBlockType() {
+    if (typeof BLOCK_META !== 'undefined' && BLOCK_META && BLOCK_META.use_jetpack) return 'use_jetpack';
+    if (globalScope.BLOCK_META && globalScope.BLOCK_META.use_jetpack) return 'use_jetpack';
+    return 'fly_toggle';
+  }
+
+  function resolveShootBlockType() {
+    if (typeof BLOCK_META !== 'undefined' && BLOCK_META && BLOCK_META.shoot_laser) return 'shoot_laser';
+    if (globalScope.BLOCK_META && globalScope.BLOCK_META.shoot_laser) return 'shoot_laser';
+    return 'fire_weapon';
+  }
+
+  function parseSingleCommand(cleanLine) {
+    const stripped = cleanLine
+      .replace(/^(?:استدعاء|APPELER|CALL)\s+/i, '')
+      .replace(/^(?:الروبوت|robot)\s*\.\s*/i, '')
+      .replace(/;\s*$/, '')
+      .trim();
+
+    const m = stripped.match(/^([\u0600-\u06FFA-Za-z_][\u0600-\u06FFA-Za-z0-9_]*)\s*(?:\(\s*\))?$/);
+    if (!m) return null;
+    const w = m[1].toLowerCase().replace(/[\u064b-\u0652]/g, '');
+
+    if (/^(moveforward|move_forward|avancer|تقدم|تقدم_للأمام)$/.test(w)) return { type: 'move_forward' };
+    if (/^(turnleft|turn_left|tournergauche|tourner_gauche|يسار|دوران_يسار)$/.test(w)) return { type: 'turn_left' };
+    if (/^(turnright|turn_right|tournerdroite|tourner_droite|يمين|دوران_يمين)$/.test(w)) return { type: 'turn_right' };
+    if (/^(jumpforward|jump_forward|sauter|اقفز|قفز)$/.test(w)) return { type: 'jump_forward' };
+    if (/^(toggleswitch|toggle_switch|activerbouton|activer_bouton|فعل_الزر|تبديل_الزر)$/.test(w)) return { type: 'toggle_switch' };
+    if (/^(wait|attendre|انتظر|انتظار)$/.test(w)) return { type: 'wait' };
+    if (/^(waituntilopen|wait_until_open|attendreouvert|attendre_ouverture|انتظر_حتى_يفتح)$/.test(w)) return { type: 'wait_until_open' };
+    if (/^(shootlaser|shoot|fire_weapon|tirerlaser|tirer_laser|أطلق_ليزر|اطلق_ليزر)$/.test(w)) return { type: resolveShootBlockType() };
+    if (/^(usejetpack|flytoggle|fly_toggle|utiliserjetpack|jetpack|نفاث|تشغيل_النفاث|طيران)$/.test(w)) return { type: resolveJetpackBlockType() };
+    if (/^(moveifpossible|move_if_possible|avancersipossible|avancer_si_possible|تقدم_إن_أمكن|تقدم_ان_امكن)$/.test(w)) return { type: 'move_if_possible' };
+    if (/^(f1|الدالة1)$/.test(w)) return { type: 'call_f1' };
+    if (/^(f2|الدالة2)$/.test(w)) return { type: 'call_f2' };
+    return null;
+  }
+
+  function parseAlgorithmCode(codeText) {
+    const lines = String(codeText || '').split(/\r?\n/);
+    const outMain = [];
+    const outF1 = [];
+    const outF2 = [];
+
+    const stack = [{ kind: 'root', list: outMain, line: 0 }];
+    let inVarsSection = false;
+    const errors = [];
+
+    const currentList = () => stack[stack.length - 1].list;
+
+    for (let i = 0; i < lines.length; i++) {
       const lineNo = i + 1;
-      const line = rawLines[i].trim();
-      if (!line || line.startsWith('//') || line.startsWith('#')) continue;
-      if (/^(?:خوارزمية|ALGORITHME|ALGORITHM)(?:\s|$)/i.test(line)) continue;
-      if (/^(?:متغيرات|VARIABLES)(?:\s|$)/i.test(line) || /^i\s*:/i.test(line)) continue;
-      if (/^(بداية|DÉBUT|DEBUT|BEGIN)$/i.test(line)) continue;
+      const withoutComment = lines[i].replace(/(\/\/.*|#.*)$/, '').trim();
+      if (!withoutComment) continue;
 
-      const procM = line.match(/^(?:إجراء|PROCÉDURE|PROCEDURE)\s+(f1|f2)\s*\(\s*\)$/i);
-      if (procM) {
-        const pn = procM[1].toLowerCase();
-        if (pn === 'f1') hasF1 = true;
-        if (pn === 'f2') hasF2 = true;
-        curTarget = pn === 'f1' ? f1Out : f2Out;
-        stack.length = 0;
-        stack.push({ kind: 'proc', list: curTarget });
+      if (/^(ALGORITHM|ALGORITHME|خوارزمية)\b/i.test(withoutComment)) continue;
+      if (/^(VARS|VAR|VARIABLES|متغيرات)\s*:?$/i.test(withoutComment)) {
+        inVarsSection = true;
         continue;
       }
-      if (/^(نهاية_إجراء|FIN_PROCÉDURE|FIN_PROCEDURE|END_PROCEDURE)$/i.test(line)) {
-        curTarget = mainOut;
-        stack.length = 0;
-        stack.push({ kind: 'root', list: mainOut });
+      if (/^(BEGIN|DÉBUT|DEBUT|بداية)\s*:?$/i.test(withoutComment)) {
+        inVarsSection = false;
         continue;
       }
-      if (/^(نهاية|FIN|END)$/i.test(line)) continue;
-
-      // REPEAT / RÉPÉTER / POUR / FOR / كرر / من أجل
-      const repM = line.match(/^(?:كرر\s+(\d+)(?:\s*مرات?|\s*مرة)?|من\s+أجل\s+\w+\s+من\s+1\s+إلى\s+(\d+)\s+افعل|R[ÉE]P[ÉE]TER\s+(\d+)\s+FOIS|POUR\s+\w+\s+DE\s+1\s+[ÀA]\s+(\d+)\s+FAIRE|REPEAT\s+(\d+)\s+TIMES|FOR\s+\w+\s+(?:FROM|=)\s*1\s+TO\s+(\d+)\s+DO)$/i);
-      if (repM) {
-        const n = Math.max(1, Math.min(20, parseInt(repM[1] || repM[2] || repM[3] || repM[4] || repM[5] || repM[6], 10)));
-        const blk = makeBlk('repeat', { count: n, children: [] });
-        stack[stack.length - 1].list.push(blk);
-        stack.push({ kind: 'repeat', list: blk.children, blk });
+      if (inVarsSection && /^[\u0600-\u06FFA-Za-z_]\w*\s*:/.test(withoutComment)) {
         continue;
       }
-      if (/^(نهاية_كرر|نهاية_من_أجل|FIN_R[ÉE]P[ÉE]TER|FIN_POUR|END_REPEAT|END_FOR)$/i.test(line)) {
-        if (stack.length > 1) stack.pop();
+      if (/^(END|FIN|نهاية)\s*\.?$/i.test(withoutComment)) {
+        if (stack.length > 1 && stack[stack.length - 1].kind === 'proc') {
+          stack.pop();
+        }
         continue;
       }
 
-      // WHILE / TANT_QUE / طالما
-      if (/^(?:طالما|TANT[\s_]?QUE|WHILE)(?:\s|$)/i.test(line)) {
-        const blk = makeBlk('repeat_until_goal', { children: [] });
-        stack[stack.length - 1].list.push(blk);
-        stack.push({ kind: 'while', list: blk.children, blk });
+      // Procedure F1 / F2 opener
+      const procMatch = withoutComment.match(/^(?:PROCEDURE|PROCÉDURE|DEF|إجراء|دالة)\s+(f1|f2|الدالة1|الدالة2)\s*(?:\(\s*\))?\s*:?$/i);
+      if (procMatch) {
+        inVarsSection = false;
+        const target = /2/.test(procMatch[1]) ? outF2 : outF1;
+        stack.push({ kind: 'proc', list: target, line: lineNo });
         continue;
       }
-      if (/^(نهاية_طالما|FIN_TANT[\s_]?QUE|END_WHILE)$/i.test(line)) {
-        if (stack.length > 1) stack.pop();
+      if (/^(END_PROCEDURE|FIN_PROCÉDURE|FIN_PROCEDURE|نهاية_إجراء|نهاية_دالة)$/i.test(withoutComment)) {
+        if (stack.length > 1 && stack[stack.length - 1].kind === 'proc') {
+          stack.pop();
+        } else {
+          errors.push({ line: lineNo, msg: `Unexpected procedure end at line ${lineNo}` });
+        }
         continue;
       }
 
-      // IF / SI / إذا (يدعم optional robot. / الروبوت. و () حول الشرط)
-      const ifM = line.match(/^(?:إذا|SI|IF)\s*\(?\s*(?:(?:الروبوت|robot)\.)?([^\s\)\(]+)\s*(?:\(\s*\))?\s*\)?\s*(?:فإن|ALORS|THEN)$/i);
-      if (ifM) {
-        const rawCond = ifM[1].toLowerCase().replace(/[^a-z0-9_\u0600-\u06ff]/g, '');
-        const condKey = COND_ALIAS_MAP[rawCond] || COND_ALIAS_MAP[ifM[1].toLowerCase()] || 'blocked';
-        const blk = makeBlk('if_cond', { cond: condKey, children: [], elseChildren: [] });
-        stack[stack.length - 1].list.push(blk);
-        stack.push({ kind: 'if', list: blk.children, blk });
+      // REPEAT N TIMES / RÉPÉTER N FOIS / كرر N مرات / FOR / POUR / من أجل
+      const repMatch =
+        withoutComment.match(/^(?:REPEAT|RÉPÉTER|REPETER)\s+(\d+)\s*(?:TIMES|FOIS)?\s*:?$/i) ||
+        withoutComment.match(/^كرر\s+(\d+)\s*(?:مرات|مرة)?\s*:?$/) ||
+        withoutComment.match(/^(?:FOR|POUR)\s+\w+\s+(?:FROM|DE|=)\s*1\s+(?:TO|À|A)\s+(\d+)\s*(?:DO|FAIRE)?\s*:?$/i) ||
+        withoutComment.match(/^من\s+أجل\s+\S+\s+من\s+1\s+إلى\s+(\d+)\s*(?:افعل)?\s*:?$/);
+      if (repMatch) {
+        const count = Math.max(1, Math.min(20, parseInt(repMatch[1], 10) || 1));
+        const block = { type: 'repeat', count, children: [] };
+        currentList().push(block);
+        stack.push({ kind: 'repeat', list: block.children, line: lineNo });
         continue;
       }
-      if (/^(وإلا|SINON|ELSE)$/i.test(line)) {
+      if (/^(END_REPEAT|FIN_RÉPÉTER|FIN_REPETER|END_FOR|FIN_POUR|نهاية_كرر|نهاية_من_أجل)$/i.test(withoutComment)) {
+        if (stack.length > 1 && stack[stack.length - 1].kind === 'repeat') {
+          stack.pop();
+        } else {
+          errors.push({ line: lineNo, msg: `Unmatched END_REPEAT at line ${lineNo}` });
+        }
+        continue;
+      }
+
+      // WHILE NOT AtGoal() DO / TANT_QUE NON EstAuBut() FAIRE / طالما ليس الهدف
+      if (
+        /^(?:WHILE|TANT_QUE)\s+(?:NOT|NON)\s+(?:AtGoal|EstAuBut)\s*(?:\(\s*\))?\s*(?:DO|FAIRE)?\s*:?$/i.test(withoutComment) ||
+        /^طالما\s+ليس\s+(?:الهدف|عند_الهدف)\s*(?:افعل)?\s*:?$/.test(withoutComment)
+      ) {
+        const block = { type: 'repeat_until_goal', children: [] };
+        currentList().push(block);
+        stack.push({ kind: 'while', list: block.children, line: lineNo });
+        continue;
+      }
+      if (/^(END_WHILE|FIN_TANT_QUE|نهاية_طالما)$/i.test(withoutComment)) {
+        if (stack.length > 1 && stack[stack.length - 1].kind === 'while') {
+          stack.pop();
+        } else {
+          errors.push({ line: lineNo, msg: `Unmatched END_WHILE at line ${lineNo}` });
+        }
+        continue;
+      }
+
+      // IF <cond> THEN / SI <cond> ALORS / إذا <cond> فإن
+      const ifMatch =
+        withoutComment.match(/^(?:IF|SI)\s+\(?\s*([^\s:()]+(?:\(\s*\))?)\s*\)?\s*(?:THEN|ALORS)?\s*:?$/i) ||
+        withoutComment.match(/^(?:إذا|اذا)\s+\(?\s*([^\s:()]+(?:\(\s*\))?)\s*\)?\s*(?:فإن|فان)?\s*:?$/);
+      if (ifMatch) {
+        const cond = parseConditionName(ifMatch[1]);
+        if (!cond) {
+          errors.push({ line: lineNo, msg: `Unknown condition "${ifMatch[1]}" at line ${lineNo}` });
+          continue;
+        }
+        const block = { type: 'if_cond', condition: cond, children: [], elseChildren: [] };
+        currentList().push(block);
+        stack.push({ kind: 'if', list: block.children, blk: block, line: lineNo });
+        continue;
+      }
+      if (/^(ELSE|SINON|وإلا|والا)\s*:?$/i.test(withoutComment)) {
         const top = stack[stack.length - 1];
-        if (!top || top.kind !== 'if' || !top.blk) {
-          return { ok: false, error: `${tr('py_err_line')} ${lineNo}: ${tr('py_err_else')}` };
+        if (top && top.kind === 'if' && top.blk) {
+          top.blk.type = 'if_else';
+          top.list = top.blk.elseChildren;
+        } else {
+          errors.push({ line: lineNo, msg: `Unexpected ELSE at line ${lineNo}` });
         }
-        top.blk.type = 'if_else';
-        top.list = top.blk.elseChildren;
         continue;
       }
-      if (/^(نهاية_إذا|FIN_SI|END_IF)$/i.test(line)) {
-        if (stack.length > 1) stack.pop();
-        continue;
-      }
-
-      // Function / Action call (يدعم المختصر + الروبوت.أمر() + robot.cmd() + استدعاء f1() / APPELER f1())
-      const callM = line.match(/^(?:(?:استدعاء|APPELER|CALL)\s+)?(?:(?:الروبوت|robot)\.)?([a-zA-Z0-9_\u0600-\u06ff\u064e-\u0652]+)\s*\(\s*\)$/i);
-      if (callM) {
-        const rawFn = callM[1];
-        const key = rawFn.toLowerCase();
-        const plainKey = key.replace(/[\u064b-\u0652]/g, '');
-        const bType = CALL_ALIAS_MAP[key] || CALL_ALIAS_MAP[rawFn] || CALL_ALIAS_MAP[plainKey];
-        if (!bType) {
-          return { ok: false, error: `${tr('py_err_line')} ${lineNo}: ${tr('py_err_unknown')} '${rawFn}()'` };
+      if (/^(END_IF|FIN_SI|نهاية_إذا|نهاية_اذا)$/i.test(withoutComment)) {
+        if (stack.length > 1 && stack[stack.length - 1].kind === 'if') {
+          stack.pop();
+        } else {
+          errors.push({ line: lineNo, msg: `Unmatched END_IF at line ${lineNo}` });
         }
-        stack[stack.length - 1].list.push(makeBlk(bType));
         continue;
       }
 
-      return { ok: false, error: `${tr('py_err_line')} ${lineNo}: ${tr('py_err_syntax')} → "${line}"` };
+      // Single Robot Action Command
+      const cmd = parseSingleCommand(withoutComment);
+      if (cmd) {
+        currentList().push(cmd);
+        continue;
+      }
+
+      errors.push({ line: lineNo, msg: `Unknown instruction "${withoutComment}" at line ${lineNo}` });
     }
 
-    return { ok: true, main: mainOut, f1: f1Out, f2: f2Out, hasF1, hasF2 };
+    while (stack.length > 1) {
+      const unclosed = stack.pop();
+      errors.push({
+        line: unclosed.line,
+        msg: `Unclosed "${unclosed.kind}" block opened at line ${unclosed.line}`,
+      });
+    }
+
+    return { ok: errors.length === 0, mainBlocks: outMain, f1Blocks: outF1, f2Blocks: outF2, errors };
   }
 
-  function applyAlgoCodeToBlocks(opts = {}) {
-    const ta = document.getElementById('algo-code-textarea');
-    const errEl = document.getElementById('algo-editor-err');
-    if (!ta) return true;
-    const res = parseAlgoCodeToBlocksSafe(ta.value);
-    if (!res.ok) {
-      if (errEl) { errEl.textContent = `❌ ${res.error}`; errEl.classList.remove('hidden'); }
-      if (typeof playSound === 'function') playSound('error');
-      return false;
-    }
-    if (errEl) errEl.classList.add('hidden');
-    if (typeof pushWorkspaceUndo === 'function' && !opts.silent) pushWorkspaceUndo();
-    if (typeof mainBlocks !== 'undefined') mainBlocks = res.main;
-    if ((res.hasF1 || res.f1.length > 0) && typeof f1Blocks !== 'undefined') f1Blocks = res.f1;
-    if ((res.hasF2 || res.f2.length > 0) && typeof f2Blocks !== 'undefined') f2Blocks = res.f2;
-    ta._algoDirty = false;
-    if (typeof renderWorkspace === 'function') renderWorkspace();
-    else {
-      if (typeof renderLivePython === 'function') renderLivePython();
-      if (typeof renderAlgoModeViews === 'function') renderAlgoModeViews();
-      if (typeof scheduleAutoSave === 'function') scheduleAutoSave();
-    }
-    if (!opts.silent && typeof showToast === 'function') showToast(t('algo_synced_toast'), 1700);
-    return true;
+  /****************************************************************************
+   * 6. Auto-Indent & Formatter Helpers
+   ****************************************************************************/
+  function isBlockOpenerLine(line) {
+    const tStr = line.replace(/(\/\/.*|#.*)$/, '').trim();
+    return (
+      /^(BEGIN|DÉBUT|DEBUT|بداية)$/i.test(tStr) ||
+      /^(PROCEDURE|PROCÉDURE|DEF|إجراء|دالة)\b/i.test(tStr) ||
+      /^(REPEAT|RÉPÉTER|REPETER|FOR|POUR|WHILE|TANT_QUE|IF|SI)\b/i.test(tStr) ||
+      /^(كرر|من\s+أجل|طالما|إذا|اذا)\b/.test(tStr)
+    );
   }
 
-  // --- واجهة محرر الخوارزمية + الإكمال التلقائي ---
-  function renderAlgoEditorToggleUI() {
-    const syn = getActiveSyntax();
-    ['ar', 'fr', 'en'].forEach((k) => {
-      const b = document.getElementById(`algo-syn-btn-${k}`);
-      if (!b) return;
-      b.className = k === syn
-        ? 'px-2 py-0.5 rounded-md bg-indigo-600 text-white text-[10px] font-black transition'
-        : 'px-2 py-0.5 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-black transition';
-    });
+  function isBlockCloserLine(line) {
+    const tStr = line.replace(/(\/\/.*|#.*)$/, '').trim();
+    return (
+      /^(END|FIN|نهاية|END_REPEAT|FIN_RÉPÉTER|FIN_REPETER|END_FOR|FIN_POUR|END_WHILE|FIN_TANT_QUE|END_IF|FIN_SI|END_PROCEDURE|FIN_PROCÉDURE)$/i.test(tStr) ||
+      /^(نهاية_كرر|نهاية_من_أجل|نهاية_طالما|نهاية_إذا|نهاية_اذا|نهاية_إجراء|نهاية_دالة)$/.test(tStr)
+    );
   }
 
-  // --- تلوين نحوي فوري بأسلوب VS Code (Zero CDN / Zero eval) ---
-  function escHl(s) {
-    return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  function formatAlgorithmCode(text) {
+    const lines = String(text || '').split(/\r?\n/);
+    let depth = 0;
+    return lines
+      .map((raw) => {
+        const trimmed = raw.trim();
+        if (!trimmed) return '';
+        if (isBlockCloserLine(trimmed)) {
+          depth = Math.max(0, depth - 1);
+        }
+        const indented = '  '.repeat(depth) + trimmed;
+        if (isBlockOpenerLine(trimmed) && !isBlockCloserLine(trimmed)) {
+          depth++;
+        }
+        return indented;
+      })
+      .join('\n');
   }
 
-  function highlightAlgoLine(rawLine) {
-    const trimmed = rawLine.trim();
-    if (trimmed.startsWith('//') || trimmed.startsWith('#')) {
-      return `<span class="hl-cmt">${escHl(rawLine)}</span>`;
-    }
-    // توحيد فحص التعليق المضمّن في نهاية السطر
-    let codePart = rawLine;
-    let cmtPart = '';
-    const cIdx = rawLine.indexOf('//');
-    if (cIdx !== -1) {
-      codePart = rawLine.slice(0, cIdx);
-      cmtPart = `<span class="hl-cmt">${escHl(rawLine.slice(cIdx))}</span>`;
-    }
-    const tokenRe = /(\b(?:f1|f2|F1|F2)\s*\(\s*\)|(?:تقدم_إن_أمكن|إذا_مسدود_يمين|إذا_مسدود_يسار|إذا_فجوة_اقفز|انتظر_حتى_يفتح|فعل_الزر|اطلق_ليزر|دوران_يمين|دوران_يسار|نهاية_إجراء|نهاية_كرر|نهاية_من_أجل|نهاية_طالما|نهاية_إذا|الطريق_مسدود|الطريق_مفتوح|أمامي_فجوة|أمامي_عدو|على_زر|الروبوت|خوارزمية|متغيرات|استدعاء|إجراء|بداية|نهاية|طالما|مرات|كرر|ليس|الهدف|إذا|فإن|وإلا|تقدم|يسار|يمين|اقفز|انتظر|انتظار|طيران|نفاث|أجل|إلى|افعل|من)|[A-Za-zÀ-ÖØ-öø-ÿ_][A-Za-zÀ-ÖØ-öø-ÿ0-9_]*|\d+|[():,.])/g;
+  /****************************************************************************
+   * 7. Main ProAlgoIDE Controller
+   ****************************************************************************/
+  let guideSearchQuery = '';
+  let guideCatFilter = 'all';
 
-    const KW_STRUCT = /^(ALGORITHM|BEGIN|END|PROCEDURE|END_PROCEDURE|DEF|VARIABLES|ALGORITHME|DÉBUT|DEBUT|FIN|PROCÉDURE|FIN_PROCÉDURE|FIN_PROCEDURE|استدعاء|APPELER|CALL|خوارزمية|متغيرات|إجراء|بداية|نهاية|نهاية_إجراء)$/i;
-    const KW_LOOP = /^(REPEAT|TIMES|END_REPEAT|WHILE|DO|END_WHILE|FOR|FROM|TO|END_FOR|RÉPÉTER|REPETER|FOIS|FIN_RÉPÉTER|FIN_REPETER|POUR|DE|À|A|FAIRE|FIN_POUR|TANT_QUE|TANTQUE|FIN_TANT_QUE|كرر|مرات|نهاية_كرر|نهاية_من_أجل|من|أجل|إلى|افعل|طالما|نهاية_طالما)$/i;
-    const KW_COND = /^(IF|THEN|ELSE|END_IF|NOT|AND|OR|SI|ALORS|SINON|FIN_SI|NON|ET|OU|إذا|فإن|وإلا|نهاية_إذا|ليس)$/i;
-    const KW_PROC = /^(f1|f2|F1|F2)\s*\(\s*\)$/;
-    const KW_CMD = /^(MoveForward|TurnLeft|TurnRight|JumpForward|Wait|WaitUntilOpen|ToggleSwitch|ShootLaser|UseJetpack|MoveIfPossible|IfBlockedRight|IfBlockedLeft|IfPitJump|move_forward|turn_left|turn_right|jump_forward|Avancer|TournerGauche|TournerDroite|Sauter|Attendre|AttendreOuvert|ActiverBouton|TirerLaser|Jetpack|AvancerSiPossible|SiBloqueDroite|SiBloqueGauche|SiFosseSauter|tourner_gauche|tourner_droite|تقدم|يسار|يمين|دوران_يسار|دوران_يمين|اقفز|انتظر|انتظار|انتظر_حتى_يفتح|فعل_الزر|اطلق_ليزر|طيران|نفاث|تقدم_إن_أمكن|إذا_مسدود_يمين|إذا_مسدود_يسار|إذا_فجوة_اقفز)$/i;
-    const KW_SENS = /^(AtGoal|PathBlocked|PathOpen|PitAhead|OnSwitch|OnSpinner|EnemyAhead|GemAhead|HasKey|CanJump|pit_ahead|EstAuBut|CheminBloque|CheminLibre|FosseDevant|SurBouton|الطريق_مسدود|الطريق_مفتوح|أمامي_فجوة|أمامي_عدو|على_زر|الهدف|الروبوت|robot)$/i;
+  const ProAlgoIDE = {
+    catalog: ALGO_CMD_CATALOG,
+    mountEl: null,
+    ta: null,
+    codeEl: null,
+    preEl: null,
+    gutterEl: null,
+    bodyEl: null,
+    activeLineBar: null,
+    statusEl: null,
+    snippetsEl: null,
+    acEl: null,
+    btnUndo: null,
+    btnRedo: null,
+    syntaxLang: 'ar',
+    history: new UndoHistory(150),
+    acItems: [],
+    acIndex: 0,
+    lastErrors: [],
+    lastLineMap: {},
+    execLineIdx: null,
+    diagTimer: null,
+    isFocused: false,
+    isDirty: false,
 
-    let out = '';
-    let lastIdx = 0;
-    let m;
-    while ((m = tokenRe.exec(codePart)) !== null) {
-      if (m.index > lastIdx) out += escHl(codePart.slice(lastIdx, m.index));
-      const tok = m[0];
-      if (KW_PROC.test(tok)) out += `<span class="hl-proc">${escHl(tok)}</span>`;
-      else if (KW_STRUCT.test(tok)) out += `<span class="hl-struct">${escHl(tok)}</span>`;
-      else if (KW_LOOP.test(tok)) out += `<span class="hl-loop">${escHl(tok)}</span>`;
-      else if (KW_COND.test(tok)) out += `<span class="hl-cond">${escHl(tok)}</span>`;
-      else if (KW_CMD.test(tok)) out += `<span class="hl-cmd">${escHl(tok)}</span>`;
-      else if (KW_SENS.test(tok)) out += `<span class="hl-sens">${escHl(tok)}</span>`;
-      else if (/^\d+$/.test(tok)) out += `<span class="hl-num">${escHl(tok)}</span>`;
-      else if (/^[():,]$/.test(tok)) out += `<span class="hl-punc">${escHl(tok)}</span>`;
-      else out += escHl(tok);
-      lastIdx = tokenRe.lastIndex;
-    }
-    if (lastIdx < codePart.length) out += escHl(codePart.slice(lastIdx));
-    return out + cmtPart;
-  }
+    getDir() {
+      return this.syntaxLang === 'ar' ? 'rtl' : 'ltr';
+    },
 
-  function syncAlgoScroll() {
-    const ta = document.getElementById('algo-code-textarea');
-    const gutterEl = document.getElementById('algo-line-gutter');
-    const preEl = document.getElementById('algo-hl-pre');
-    if (!ta) return;
-    if (preEl) {
-      preEl.scrollTop = ta.scrollTop;
-      preEl.scrollLeft = ta.scrollLeft;
-    }
-    if (gutterEl) gutterEl.scrollTop = ta.scrollTop;
-  }
+    getActiveSyntax() {
+      return this.syntaxLang;
+    },
 
-  function syncAlgoHighlight() {
-    const ta = document.getElementById('algo-code-textarea');
-    const codeEl = document.getElementById('algo-hl-code');
-    const gutterEl = document.getElementById('algo-line-gutter');
-    const preEl = document.getElementById('algo-hl-pre');
-    if (!ta || !codeEl) return;
-    if (preEl && ta.dir) preEl.dir = ta.dir;
-    const lines = String(ta.value || '').split('\n');
-    codeEl.innerHTML = lines.map(highlightAlgoLine).join('\n') + (ta.value.endsWith('\n') ? '\n\u200b' : '');
-    if (gutterEl) {
-      const activeLine = String(ta.value.slice(0, ta.selectionStart || 0)).split('\n').length;
-      gutterEl.innerHTML = lines.map((_, i) => `<div id="algo-editor-lnum-${i}" class="${i + 1 === activeLine ? 'algo-gutter-active' : ''}">${i + 1}</div>`).join('');
-    }
-    syncAlgoScroll();
-  }
+    init(containerId = 'algo-editor-container') {
+      const host = document.getElementById(containerId);
+      if (!host) return false;
+      this.mountEl = host;
 
-  function mountAlgoEditorInsidePanel() {
-    const wrap = document.getElementById('algo-mode-wrap');
-    if (!wrap || document.getElementById('algo-editor-container')) return;
-    const box = document.createElement('div');
-    box.id = 'algo-editor-container';
-    box.className = 'space-y-1.5';
-    box.innerHTML = `
-      <div class="flex flex-wrap items-center justify-between gap-1.5">
-        <div class="flex items-center gap-1 bg-slate-100/80 p-0.5 rounded-lg border border-slate-200">
-          <button id="algo-syn-btn-ar" type="button" onclick="AlgoEditor.setSyntax('ar')">AR</button>
-          <button id="algo-syn-btn-fr" type="button" onclick="AlgoEditor.setSyntax('fr')">FR</button>
-          <button id="algo-syn-btn-en" type="button" onclick="AlgoEditor.setSyntax('en')">EN</button>
-        </div>
-        <div class="flex items-center gap-1">
-          <button type="button" onclick="AlgoEditor.openGuide()" class="px-2 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-[10px] font-black transition" data-i18n="algo_guide_btn">${t('algo_guide_btn')}</button>
-          <button type="button" onclick="AlgoEditor.syncToBlocks()" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-black transition" data-i18n="algo_sync_btn">${t('algo_sync_btn')}</button>
-        </div>
-      </div>
-      <div class="relative">
-        <div id="algo-hl-shell" class="algo-hl-shell flex rounded-xl border border-slate-700 overflow-hidden bg-[#0b1220]">
-          <div id="algo-line-gutter" class="algo-line-gutter select-none shrink-0" aria-hidden="true"></div>
-          <div class="algo-hl-editor-wrap relative flex-1 min-w-0">
-            <pre id="algo-hl-pre" class="algo-hl-pre" aria-hidden="true"><code id="algo-hl-code"></code></pre>
-            <textarea id="algo-code-textarea" rows="8" spellcheck="false" autocomplete="off" autocapitalize="off" class="algo-hl-textarea"></textarea>
+      const uiLang = getUiLang();
+      this.syntaxLang = uiLang === 'ar' ? 'ar' : uiLang === 'fr' ? 'fr' : 'en';
+
+      this.renderShell();
+      this.bindEvents();
+      this.syncFromBlocks(true);
+      return true;
+    },
+
+    mount() {
+      return this.init('algo-editor-container');
+    },
+
+    renderShell() {
+      const guideLbl = tr('algo_guide_btn') === 'algo_guide_btn' ? 'دليل الأوامر' : tr('algo_guide_btn');
+      const syncLbl = tr('algo_sync_btn') === 'algo_sync_btn' ? 'مزامنة ← لبنات' : tr('algo_sync_btn');
+
+      this.mountEl.innerHTML = `
+        <div class="pro-ide-shell" id="pro-ide-shell">
+          <div class="pro-ide-toolbar">
+            <div class="pro-ide-tool-group">
+              <div class="pro-ide-lang-tabs" role="tablist">
+                <button type="button" class="pro-ide-lang-btn" data-lang="ar">AR</button>
+                <button type="button" class="pro-ide-lang-btn" data-lang="fr">FR</button>
+                <button type="button" class="pro-ide-lang-btn" data-lang="en">EN</button>
+              </div>
+              <button type="button" class="pro-ide-btn" id="pro-ide-undo" title="Undo (Ctrl+Z)" aria-label="Undo">↶</button>
+              <button type="button" class="pro-ide-btn" id="pro-ide-redo" title="Redo (Ctrl+Y)" aria-label="Redo">↷</button>
+              <button type="button" class="pro-ide-btn" id="pro-ide-format" title="Auto Format">✨</button>
+            </div>
+            <div class="pro-ide-tool-group">
+              <button type="button" class="pro-ide-btn" id="pro-ide-guide">📖 <span id="pro-ide-guide-lbl" data-i18n="algo_guide_btn">${escapeHtml(guideLbl)}</span></button>
+              <button type="button" class="pro-ide-btn pro-ide-btn-sync" id="pro-ide-sync">✅ <span id="pro-ide-sync-lbl" data-i18n="algo_sync_btn">${escapeHtml(syncLbl)}</span></button>
+            </div>
           </div>
+
+          <div class="pro-ide-body" id="pro-ide-body" dir="${this.getDir()}">
+            <div class="pro-ide-gutter" id="pro-ide-gutter" aria-hidden="true"></div>
+            <div class="pro-ide-stage">
+              <div class="pro-ide-active-line-bar" id="pro-ide-active-line-bar"></div>
+              <pre class="pro-ide-highlight" id="pro-ide-pre" aria-hidden="true"><code id="pro-ide-code"></code></pre>
+              <textarea
+                id="algo-code-editor"
+                class="pro-ide-ta"
+                spellcheck="false"
+                autocapitalize="off"
+                autocomplete="off"
+                autocorrect="off"
+                wrap="off"
+                aria-label="Algorithm Code Editor"
+              ></textarea>
+              <div class="pro-ide-ac" id="pro-ide-ac" role="listbox"></div>
+            </div>
+          </div>
+
+          <div class="pro-ide-status is-ok" id="pro-ide-status">
+            <span id="pro-ide-status-msg">✓ Ready</span>
+            <span id="pro-ide-cursor-pos">Ln 1, Col 1</span>
+          </div>
+
+          <div class="pro-ide-snippets" id="pro-ide-snippets"></div>
         </div>
-        <div id="algo-ac-popup" class="hidden absolute z-40 left-2 right-2 bottom-full mb-1 max-h-44 overflow-y-auto rounded-xl bg-slate-900 border border-amber-400/70 shadow-2xl p-1 space-y-0.5 text-[11px]"></div>
-      </div>
-      <div id="algo-editor-err" class="hidden rounded-xl bg-rose-50 border border-rose-300 text-rose-800 px-3 py-1.5 text-[11px] font-extrabold"></div>
-      <div id="algo-quick-snippets" class="flex flex-wrap gap-1"></div>
-    `;
-    const mountTarget = document.getElementById('algo-editor-mount') || wrap;
-    mountTarget.appendChild(box);
-    renderAlgoEditorToggleUI();
-    renderQuickSnippets();
-    bindAlgoEditorEvents();
-    const ta = document.getElementById('algo-code-textarea');
-    const hlWrap = document.getElementById('algo-hl-shell');
-    const preEl = document.getElementById('algo-hl-pre');
-    if (ta) {
-      const dir = getActiveSyntax() === 'ar' ? 'rtl' : 'ltr';
-      ta.dir = dir;
-      if (hlWrap) hlWrap.dir = dir;
-      if (preEl) preEl.dir = dir;
-      ta.value = serializeWorkspaceToAlgoCode(getActiveSyntax());
-      syncAlgoHighlight();
-    }
-  }
+      `;
 
-  function renderQuickSnippets() {
-    const bar = document.getElementById('algo-quick-snippets');
-    if (!bar) return;
-    const syn = getActiveSyntax();
-    const chipsBySyn = {
-      ar: [
-        { id: 'move', lbl: 'تقدم()', dot: '#38bdf8' },
-        { id: 'left', lbl: 'يسار()', dot: '#38bdf8' },
-        { id: 'right', lbl: 'يمين()', dot: '#38bdf8' },
-        { id: 'jump', lbl: 'اقفز()', dot: '#38bdf8' },
-        { id: 'repeat', lbl: 'كرر 3 مرات', dot: '#fbbf24' },
-        { id: 'if', lbl: 'إذا الطريق_مسدود فإن', dot: '#fb7185' },
-        { id: 'while', lbl: 'طالما ليس الهدف', dot: '#fbbf24' },
-        { id: 'call_f1', lbl: 'f1()', dot: '#f472b6' },
-      ],
-      fr: [
-        { id: 'move', lbl: 'Avancer()', dot: '#38bdf8' },
-        { id: 'left', lbl: 'TournerGauche()', dot: '#38bdf8' },
-        { id: 'right', lbl: 'TournerDroite()', dot: '#38bdf8' },
-        { id: 'jump', lbl: 'Sauter()', dot: '#38bdf8' },
-        { id: 'repeat', lbl: 'RÉPÉTER 3 FOIS', dot: '#fbbf24' },
-        { id: 'if', lbl: 'SI CheminBloque() ALORS', dot: '#fb7185' },
-        { id: 'while', lbl: 'TANT_QUE NON EstAuBut() FAIRE', dot: '#fbbf24' },
-        { id: 'call_f1', lbl: 'F1()', dot: '#f472b6' },
-      ],
-      en: [
-        { id: 'move', lbl: 'MoveForward()', dot: '#38bdf8' },
-        { id: 'left', lbl: 'TurnLeft()', dot: '#38bdf8' },
-        { id: 'right', lbl: 'TurnRight()', dot: '#38bdf8' },
-        { id: 'jump', lbl: 'JumpForward()', dot: '#38bdf8' },
-        { id: 'repeat', lbl: 'REPEAT 3 TIMES', dot: '#fbbf24' },
-        { id: 'if', lbl: 'IF PathBlocked() THEN', dot: '#fb7185' },
-        { id: 'while', lbl: 'WHILE NOT AtGoal() DO', dot: '#fbbf24' },
-        { id: 'call_f1', lbl: 'F1()', dot: '#f472b6' },
-      ],
-    };
-    const list = chipsBySyn[syn] || chipsBySyn.en;
-    bar.innerHTML = list.map((ch) =>
-      `<button type="button" onclick="AlgoEditor.insertCmd('${ch.id}')" class="px-2 py-0.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-100 font-mono text-[10px] font-bold transition inline-flex items-center gap-1 border" style="border-color:${ch.dot}66"><span class="w-1.5 h-1.5 rounded-full shrink-0" style="background:${ch.dot}"></span><span>${ch.lbl}</span></button>`
-    ).join('');
-  }
+      this.bodyEl = this.mountEl.querySelector('#pro-ide-body');
+      this.gutterEl = this.mountEl.querySelector('#pro-ide-gutter');
+      this.activeLineBar = this.mountEl.querySelector('#pro-ide-active-line-bar');
+      this.preEl = this.mountEl.querySelector('#pro-ide-pre');
+      this.codeEl = this.mountEl.querySelector('#pro-ide-code');
+      this.ta = this.mountEl.querySelector('#algo-code-editor');
+      this.acEl = this.mountEl.querySelector('#pro-ide-ac');
+      this.statusEl = this.mountEl.querySelector('#pro-ide-status');
+      this.snippetsEl = this.mountEl.querySelector('#pro-ide-snippets');
+      this.btnUndo = this.mountEl.querySelector('#pro-ide-undo');
+      this.btnRedo = this.mountEl.querySelector('#pro-ide-redo');
 
-  function getCurrentWordToken(ta) {
-    const pos = ta.selectionStart || 0;
-    const before = ta.value.slice(0, pos);
-    const m = before.match(/([a-zA-Z0-9_\u0600-\u06ff]+)$/);
-    return m ? { word: m[1], start: pos - m[1].length, end: pos } : { word: '', start: pos, end: pos };
-  }
+      this.updateLangTabsUI();
+      this.renderSnippets();
+    },
 
-  function updateAutoComplete(force = false) {
-    const ta = document.getElementById('algo-code-textarea');
-    const pop = document.getElementById('algo-ac-popup');
-    if (!ta || !pop) return;
-    const tok = getCurrentWordToken(ta);
-    if (!force && tok.word.length < 1) {
-      pop.classList.add('hidden');
-      acItems = [];
-      return;
-    }
-    const q = tok.word.toLowerCase();
-    const syn = getActiveSyntax();
-    acItems = ALGO_CMD_CATALOG.filter((c) => {
-      if (!q) return true;
-      return c.ar.toLowerCase().includes(q) || c.fr.toLowerCase().includes(q) || c.en.toLowerCase().includes(q) || c.id.includes(q);
-    }).slice(0, 7);
+    bindEvents() {
+      this.mountEl.querySelectorAll('.pro-ide-lang-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          this.setSyntaxLang(btn.getAttribute('data-lang'));
+        });
+      });
 
-    if (acItems.length === 0) {
-      pop.classList.add('hidden');
-      return;
-    }
-    acSelectedIdx = 0;
-    pop.innerHTML = acItems.map((c, idx) => `
-      <button type="button" onmousedown="event.preventDefault(); AlgoEditor.pickAC(${idx})" class="w-full text-start px-2.5 py-1.5 rounded-lg flex items-center justify-between gap-2 transition ${idx === acSelectedIdx ? 'bg-amber-500/25 text-amber-200 border border-amber-400/40' : 'text-slate-200 hover:bg-slate-800'}">
-        <span class="font-mono font-black truncate">${c[syn]}</span>
-        <span class="text-[10px] text-slate-400 truncate max-w-[55%]">${typeof t === 'function' ? t(c.descKey) : ''}</span>
-      </button>
-    `).join('');
-    pop.classList.remove('hidden');
-  }
+      this.btnUndo.addEventListener('click', () => this.undo());
+      this.btnRedo.addEventListener('click', () => this.redo());
+      this.mountEl.querySelector('#pro-ide-format').addEventListener('click', () => this.formatCode());
+      this.mountEl.querySelector('#pro-ide-sync').addEventListener('click', () => this.syncToBlocks(true));
+      this.mountEl.querySelector('#pro-ide-guide').addEventListener('click', () => openAlgoGuideModal());
 
-  function insertTextAtCursor(ta, text, replaceStart = null, replaceEnd = null) {
-    const s = replaceStart !== null ? replaceStart : (ta.selectionStart || 0);
-    const e = replaceEnd !== null ? replaceEnd : (ta.selectionEnd || s);
-    ta.value = ta.value.slice(0, s) + text + ta.value.slice(e);
-    ta.focus();
-    ta.selectionStart = ta.selectionEnd = s + text.length;
-    syncAlgoHighlight();
-  }
+      this.statusEl.addEventListener('click', () => {
+        if (this.lastErrors.length > 0) {
+          this.jumpToLine(this.lastErrors[0].line);
+        }
+      });
 
-  function pickAC(idx) {
-    const ta = document.getElementById('algo-code-textarea');
-    const pop = document.getElementById('algo-ac-popup');
-    const item = acItems[idx];
-    if (!ta || !item) return;
-    const tok = getCurrentWordToken(ta);
-    const syn = getActiveSyntax();
-    const ins = (item.tpl && item.tpl[syn]) ? item.tpl[syn] : item[syn];
-    insertTextAtCursor(ta, ins, tok.start, tok.end);
-    if (pop) pop.classList.add('hidden');
-    acItems = [];
-  }
+      this.ta.addEventListener('input', () => {
+        this.isDirty = true;
+        this.history.push(this.ta.value, this.ta.selectionStart, this.ta.selectionEnd, false);
+        this.refreshView();
+        this.updateAutoComplete();
+        this.scheduleDiagnostics();
+      });
 
-  function insertCmdById(id) {
-    const ta = document.getElementById('algo-code-textarea');
-    const item = ALGO_CMD_CATALOG.find((c) => c.id === id);
-    if (!ta || !item) return;
-    const syn = getActiveSyntax();
-    const ins = (item.tpl && item.tpl[syn]) ? item.tpl[syn] : item[syn];
-    const prefix = ta.value && !ta.value.endsWith('\n') ? '\n' : '';
-    insertTextAtCursor(ta, prefix + ins);
-    if (typeof closeAlgoGuideModal === 'function') closeAlgoGuideModal();
-    if (typeof playSound === 'function') playSound('click');
-  }
+      this.ta.addEventListener('scroll', () => this.syncScroll());
+      this.ta.addEventListener('click', () => {
+        this.updateActiveLineUI();
+        this.closeAutoComplete();
+      });
+      this.ta.addEventListener('keyup', (e) => {
+        if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) {
+          this.updateActiveLineUI();
+        }
+      });
+      this.ta.addEventListener('focus', () => {
+        this.isFocused = true;
+        this.updateActiveLineUI();
+      });
+      this.ta.addEventListener('blur', () => {
+        this.isFocused = false;
+        setTimeout(() => this.closeAutoComplete(), 160);
+      });
 
-  function bindAlgoEditorEvents() {
-    const ta = document.getElementById('algo-code-textarea');
-    if (!ta || ta._acBound) return;
-    ta._acBound = true;
-    ta.addEventListener('input', () => { ta._algoDirty = true; syncAlgoHighlight(); updateAutoComplete(false); });
-    ta.addEventListener('scroll', syncAlgoScroll);
-    ta.addEventListener('click', () => syncAlgoHighlight());
-    ta.addEventListener('keyup', () => syncAlgoHighlight());
-    ta.addEventListener('keydown', (e) => {
-      const pop = document.getElementById('algo-ac-popup');
-      const open = pop && !pop.classList.contains('hidden') && acItems.length > 0;
-      if (e.ctrlKey && e.code === 'Space') {
+      this.ta.addEventListener('keydown', (e) => this.handleKeyDown(e));
+    },
+
+    handleKeyDown(e) {
+      const mod = e.ctrlKey || e.metaKey;
+
+      if (mod && !e.shiftKey && e.key.toLowerCase() === 'z') {
         e.preventDefault();
-        updateAutoComplete(true);
+        this.undo();
         return;
       }
-      if (!open) return;
-      if (e.key === 'ArrowDown') {
-        e.preventDefault();
-        acSelectedIdx = (acSelectedIdx + 1) % acItems.length;
-        Array.from(pop.children).forEach((el, i) => {
-          el.classList.toggle('bg-amber-500/25', i === acSelectedIdx);
-          el.classList.toggle('text-amber-200', i === acSelectedIdx);
-        });
-      } else if (e.key === 'ArrowUp') {
-        e.preventDefault();
-        acSelectedIdx = (acSelectedIdx - 1 + acItems.length) % acItems.length;
-        Array.from(pop.children).forEach((el, i) => {
-          el.classList.toggle('bg-amber-500/25', i === acSelectedIdx);
-          el.classList.toggle('text-amber-200', i === acSelectedIdx);
-        });
-      } else if (e.key === 'Enter' || e.key === 'Tab') {
-        e.preventDefault();
-        pickAC(acSelectedIdx);
-      } else if (e.key === 'Escape') {
-        e.preventDefault();
-        pop.classList.add('hidden');
-      }
-    });
-  }
 
-  // --- دليل أوامر الخوارزمية المترجم لجميع اللغات الـ 7 (#algo-guide-modal) ---
+      if ((mod && e.key.toLowerCase() === 'y') || (mod && e.shiftKey && e.key.toLowerCase() === 'z')) {
+        e.preventDefault();
+        this.redo();
+        return;
+      }
+
+      if (mod && e.code === 'Space') {
+        e.preventDefault();
+        this.updateAutoComplete(true);
+        return;
+      }
+
+      if (this.acEl.classList.contains('open')) {
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          this.acIndex = (this.acIndex + 1) % this.acItems.length;
+          this.renderAutoCompleteList();
+          return;
+        }
+        if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          this.acIndex = (this.acIndex - 1 + this.acItems.length) % this.acItems.length;
+          this.renderAutoCompleteList();
+          return;
+        }
+        if (e.key === 'Enter' || e.key === 'Tab') {
+          e.preventDefault();
+          this.applyAutoCompleteItem(this.acItems[this.acIndex]);
+          return;
+        }
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          this.closeAutoComplete();
+          return;
+        }
+      }
+
+      if (e.key === 'Tab') {
+        e.preventDefault();
+        this.handleTabIndent(e.shiftKey);
+        return;
+      }
+
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        this.handleSmartEnter();
+        return;
+      }
+
+      if (e.key === '(' && !mod) {
+        e.preventDefault();
+        this.insertWithUndo('()', 1);
+        return;
+      }
+      if (e.key === ')' && !mod) {
+        const pos = this.ta.selectionStart;
+        if (pos === this.ta.selectionEnd && this.ta.value[pos] === ')') {
+          e.preventDefault();
+          this.ta.setSelectionRange(pos + 1, pos + 1);
+          this.updateActiveLineUI();
+        }
+      }
+    },
+
+    handleSmartEnter() {
+      const val = this.ta.value;
+      const start = this.ta.selectionStart;
+      const end = this.ta.selectionEnd;
+      const lineStart = val.lastIndexOf('\n', start - 1) + 1;
+      const curLineText = val.slice(lineStart, start);
+      const indentMatch = curLineText.match(/^(\s*)/);
+      let nextIndent = indentMatch ? indentMatch[1] : '';
+      if (isBlockOpenerLine(curLineText)) {
+        nextIndent += '  ';
+      }
+
+      this.isDirty = true;
+      this.history.push(val, start, end, true);
+      const insertion = '\n' + nextIndent;
+      const nextVal = val.slice(0, start) + insertion + val.slice(end);
+      const nextPos = start + insertion.length;
+      this.applyValue(nextVal, nextPos, nextPos, true);
+    },
+
+    handleTabIndent(isOutdent) {
+      const val = this.ta.value;
+      const start = this.ta.selectionStart;
+      const end = this.ta.selectionEnd;
+      this.isDirty = true;
+      this.history.push(val, start, end, true);
+
+      if (start === end && !isOutdent) {
+        const nextVal = val.slice(0, start) + '  ' + val.slice(end);
+        this.applyValue(nextVal, start + 2, start + 2, true);
+        return;
+      }
+
+      const blockStart = val.lastIndexOf('\n', start - 1) + 1;
+      const blockEndIdx = val.indexOf('\n', end);
+      const blockEnd = blockEndIdx === -1 ? val.length : blockEndIdx;
+      const selectedLines = val.slice(blockStart, blockEnd).split('\n');
+
+      let deltaStart = 0;
+      let deltaTotal = 0;
+
+      const updated = selectedLines.map((line, idx) => {
+        if (!isOutdent) {
+          if (idx === 0) deltaStart = 2;
+          deltaTotal += 2;
+          return '  ' + line;
+        }
+        const m = line.match(/^( {1,2}|\t)/);
+        if (m) {
+          const rm = m[1].length;
+          if (idx === 0) deltaStart = -rm;
+          deltaTotal -= rm;
+          return line.slice(rm);
+        }
+        return line;
+      });
+
+      const nextVal = val.slice(0, blockStart) + updated.join('\n') + val.slice(blockEnd);
+      const newStart = Math.max(blockStart, start + deltaStart);
+      const newEnd = Math.max(newStart, end + deltaTotal);
+      this.applyValue(nextVal, newStart, newEnd, true);
+    },
+
+    insertWithUndo(text, cursorOffset = null) {
+      if (!this.ta) return;
+      const val = this.ta.value;
+      const start = this.ta.selectionStart;
+      const end = this.ta.selectionEnd;
+      this.isDirty = true;
+      this.history.push(val, start, end, true);
+      const nextVal = val.slice(0, start) + text + val.slice(end);
+      const pos = cursorOffset !== null ? start + cursorOffset : start + text.length;
+      this.applyValue(nextVal, pos, pos, true);
+    },
+
+    insertSnippet(snippetCode) {
+      if (!this.ta) return;
+      const val = this.ta.value;
+      const start = this.ta.selectionStart;
+      const lineStart = val.lastIndexOf('\n', start - 1) + 1;
+      const indentMatch = val.slice(lineStart, start).match(/^(\s*)/);
+      const baseIndent = indentMatch ? indentMatch[1] : '  ';
+
+      const formattedSnippet = String(snippetCode || '')
+        .split('\n')
+        .map((l, idx) => (idx === 0 ? l : baseIndent + l))
+        .join('\n');
+
+      const needLeadingNewline = start > lineStart && val.slice(lineStart, start).trim().length > 0;
+      const toInsert = (needLeadingNewline ? '\n' + baseIndent : '') + formattedSnippet;
+
+      this.insertWithUndo(toInsert);
+      this.ta.focus();
+      this.scheduleDiagnostics();
+    },
+
+    insertCmd(id) {
+      const item = ALGO_CMD_CATALOG.find((c) => c.id === id);
+      if (!item) return;
+      const syn = this.syntaxLang;
+      const ins = (item.tpl && item.tpl[syn]) ? item.tpl[syn] : item[syn];
+      this.insertSnippet(ins);
+      closeAlgoGuideModal();
+      if (typeof playSound === 'function') playSound('click');
+    },
+
+    applyValue(nextVal, selStart, selEnd, recordHistory = false) {
+      this.ta.value = nextVal;
+      this.ta.setSelectionRange(selStart, selEnd);
+      if (recordHistory) {
+        this.history.push(nextVal, selStart, selEnd, true);
+      }
+      this.refreshView();
+      this.scheduleDiagnostics();
+    },
+
+    undo() {
+      const snap = this.history.undo();
+      if (!snap || !this.ta) return;
+      this.isDirty = true;
+      this.ta.value = snap.value;
+      this.ta.focus();
+      this.ta.setSelectionRange(snap.selStart, snap.selEnd);
+      this.refreshView();
+      this.scheduleDiagnostics();
+    },
+
+    redo() {
+      const snap = this.history.redo();
+      if (!snap || !this.ta) return;
+      this.isDirty = true;
+      this.ta.value = snap.value;
+      this.ta.focus();
+      this.ta.setSelectionRange(snap.selStart, snap.selEnd);
+      this.refreshView();
+      this.scheduleDiagnostics();
+    },
+
+    formatCode() {
+      if (!this.ta) return;
+      this.isDirty = true;
+      const formatted = formatAlgorithmCode(this.ta.value);
+      this.applyValue(formatted, 0, 0, true);
+      this.ta.focus();
+    },
+
+    setSyntaxLang(lang) {
+      const next = lang === 'ar' || lang === 'fr' ? lang : 'en';
+      this.syntaxLang = next;
+      if (this.bodyEl) {
+        this.bodyEl.setAttribute('dir', this.getDir());
+      }
+      this.updateLangTabsUI();
+      this.renderSnippets();
+      const parsed = parseAlgorithmCode(this.ta ? this.ta.value : '');
+      if (parsed.ok && (parsed.mainBlocks.length > 0 || parsed.f1Blocks.length > 0 || parsed.f2Blocks.length > 0)) {
+        const built = generateCodeWithMap(parsed.mainBlocks, parsed.f1Blocks, next, parsed.f2Blocks);
+        this.lastLineMap = built.lineMap;
+        this.applyValue(built.text, 0, 0, true);
+      } else {
+        this.syncFromBlocks(false);
+      }
+    },
+
+    setSyntax(lang) {
+      return this.setSyntaxLang(lang);
+    },
+
+    updateLangTabsUI() {
+      if (!this.mountEl) return;
+      this.mountEl.querySelectorAll('.pro-ide-lang-btn').forEach((btn) => {
+        btn.classList.toggle('active', btn.getAttribute('data-lang') === this.syntaxLang);
+      });
+    },
+
+    renderSnippets() {
+      if (!this.snippetsEl) return;
+      const list = SNIPPETS_BY_LANG[this.syntaxLang] || SNIPPETS_BY_LANG.en;
+      this.snippetsEl.setAttribute('dir', this.getDir());
+      this.snippetsEl.innerHTML = '';
+      list.forEach((item) => {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'pro-ide-chip';
+        chip.setAttribute('data-cat', item.cat);
+        chip.textContent = item.label;
+        chip.addEventListener('click', () => this.insertSnippet(item.code));
+        this.snippetsEl.appendChild(chip);
+      });
+    },
+
+    refreshView() {
+      if (!this.ta || !this.codeEl) return;
+      this.codeEl.innerHTML = highlightCodeToHtml(this.ta.value);
+      this.renderGutter();
+      this.updateActiveLineUI();
+      this.syncScroll();
+      this.updateUndoButtons();
+    },
+
+    syncHighlight() {
+      this.refreshView();
+    },
+
+    updateUndoButtons() {
+      if (this.btnUndo) this.btnUndo.disabled = !this.history.canUndo();
+      if (this.btnRedo) this.btnRedo.disabled = !this.history.canRedo();
+    },
+
+    syncScroll() {
+      if (!this.ta || !this.preEl || !this.gutterEl) return;
+      this.preEl.scrollTop = this.ta.scrollTop;
+      this.preEl.scrollLeft = this.ta.scrollLeft;
+      this.gutterEl.scrollTop = this.ta.scrollTop;
+      this.updateActiveLineUI();
+    },
+
+    getCursorLineCol() {
+      const pos = this.ta ? this.ta.selectionStart : 0;
+      const before = (this.ta ? this.ta.value : '').slice(0, pos);
+      const lines = before.split('\n');
+      return { line: lines.length, col: lines[lines.length - 1].length + 1 };
+    },
+
+    renderGutter() {
+      if (!this.gutterEl || !this.ta) return;
+      const totalLines = Math.max(1, this.ta.value.split('\n').length);
+      const errSet = new Set(this.lastErrors.map((e) => e.line));
+      const { line: activeLine } = this.getCursorLineCol();
+
+      let html = '';
+      for (let i = 1; i <= totalLines; i++) {
+        const cls =
+          'pro-ide-gutter-line' +
+          (i === activeLine ? ' active' : '') +
+          (this.execLineIdx === i - 1 ? ' exec' : '') +
+          (errSet.has(i) ? ' has-error' : '');
+        html += `<div id="pro-ide-lnum-${i - 1}" class="${cls}">${i}</div>`;
+      }
+      this.gutterEl.innerHTML = html;
+    },
+
+    setExecLine(lineIdx) {
+      this.execLineIdx = typeof lineIdx === 'number' ? lineIdx : null;
+      if (!this.gutterEl) return;
+      this.gutterEl.querySelectorAll('.pro-ide-gutter-line.exec').forEach((el) => el.classList.remove('exec'));
+      if (this.execLineIdx !== null) {
+        const el = this.gutterEl.children[this.execLineIdx];
+        if (el) el.classList.add('exec');
+      }
+    },
+
+    updateActiveLineUI() {
+      if (!this.ta || !this.activeLineBar) return;
+      const { line, col } = this.getCursorLineCol();
+      const offsetY = (line - 1) * LINE_HEIGHT_PX - this.ta.scrollTop;
+      this.activeLineBar.style.transform = `translateY(${offsetY}px)`;
+
+      const posEl = this.mountEl ? this.mountEl.querySelector('#pro-ide-cursor-pos') : null;
+      if (posEl) posEl.textContent = `Ln ${line}, Col ${col}`;
+
+      if (this.gutterEl) {
+        const prev = this.gutterEl.querySelector('.pro-ide-gutter-line.active');
+        if (prev) prev.classList.remove('active');
+        const cur = this.gutterEl.children[line - 1];
+        if (cur) cur.classList.add('active');
+      }
+    },
+
+    jumpToLine(lineNo) {
+      if (!this.ta) return;
+      const lines = this.ta.value.split('\n');
+      const idx = Math.max(0, Math.min(lines.length - 1, lineNo - 1));
+      let pos = 0;
+      for (let i = 0; i < idx; i++) pos += lines[i].length + 1;
+      this.ta.focus();
+      this.ta.setSelectionRange(pos, pos + lines[idx].length);
+      this.ta.scrollTop = Math.max(0, idx * LINE_HEIGHT_PX - 60);
+      this.syncScroll();
+    },
+
+    scheduleDiagnostics() {
+      clearTimeout(this.diagTimer);
+      this.diagTimer = setTimeout(() => {
+        const parsed = parseAlgorithmCode(this.ta ? this.ta.value : '');
+        this.lastErrors = parsed.errors || [];
+        this.renderGutter();
+        this.updateStatusBar(parsed);
+      }, 180);
+    },
+
+    updateStatusBar(parsed) {
+      if (!this.statusEl) return;
+      const msgEl = this.statusEl.querySelector('#pro-ide-status-msg');
+      if (!parsed.ok && parsed.errors.length > 0) {
+        this.statusEl.className = 'pro-ide-status is-error';
+        if (msgEl) msgEl.textContent = `⚠️ ${parsed.errors[0].msg}`;
+      } else {
+        this.statusEl.className = 'pro-ide-status is-ok';
+        const total = (parsed.mainBlocks ? parsed.mainBlocks.length : 0) + (parsed.f1Blocks ? parsed.f1Blocks.length : 0);
+        if (msgEl) msgEl.textContent = `✓ Syntax OK (${total})`;
+      }
+    },
+
+    updateAutoComplete(forceOpen = false) {
+      if (!this.ta || !this.acEl) return;
+      const pos = this.ta.selectionStart;
+      if (pos !== this.ta.selectionEnd) {
+        this.closeAutoComplete();
+        return;
+      }
+      const before = this.ta.value.slice(0, pos);
+      const wordMatch = before.match(/([\u0600-\u06FFA-Za-zÀ-ÖØ-öø-ÿ_][\u0600-\u06FFA-Za-zÀ-ÖØ-öø-ÿ0-9_]*)$/);
+      const prefix = wordMatch ? wordMatch[1] : '';
+
+      if (!forceOpen && prefix.length < 1) {
+        this.closeAutoComplete();
+        return;
+      }
+
+      const catalog = AUTOCOMPLETE_CATALOG[this.syntaxLang] || AUTOCOMPLETE_CATALOG.en;
+      const lowPrefix = prefix.toLowerCase();
+      this.acItems = catalog.filter((item) => item.code.toLowerCase().includes(lowPrefix)).slice(0, 7);
+
+      if (this.acItems.length === 0) {
+        this.closeAutoComplete();
+        return;
+      }
+
+      this.acIndex = 0;
+      this.renderAutoCompleteList();
+      const { line } = this.getCursorLineCol();
+      const topPx = Math.min(
+        Math.max(PADDING_TOP_PX + LINE_HEIGHT_PX, PADDING_TOP_PX + line * LINE_HEIGHT_PX - this.ta.scrollTop + 4),
+        Math.max(40, this.ta.clientHeight - 170)
+      );
+      this.acEl.style.top = `${topPx}px`;
+      if (this.getDir() === 'rtl') {
+        this.acEl.style.right = '16px';
+        this.acEl.style.left = 'auto';
+      } else {
+        this.acEl.style.left = '16px';
+        this.acEl.style.right = 'auto';
+      }
+      this.acEl.classList.add('open');
+    },
+
+    renderAutoCompleteList() {
+      if (!this.acEl) return;
+      this.acEl.innerHTML = '';
+      this.acItems.forEach((item, idx) => {
+        const row = document.createElement('div');
+        row.className = 'pro-ide-ac-item' + (idx === this.acIndex ? ' active' : '');
+        row.innerHTML = `
+          <span class="pro-ide-ac-code ide-tok-${item.cat}">${escapeHtml(item.code.split('\n')[0])}</span>
+          <span class="pro-ide-ac-desc">${escapeHtml(item.desc)}</span>
+        `;
+        row.addEventListener('mousedown', (e) => {
+          e.preventDefault();
+          this.applyAutoCompleteItem(item);
+        });
+        this.acEl.appendChild(row);
+      });
+    },
+
+    applyAutoCompleteItem(item) {
+      if (!item || !this.ta) return;
+      const val = this.ta.value;
+      const pos = this.ta.selectionStart;
+      const before = val.slice(0, pos);
+      const wordMatch = before.match(/([\u0600-\u06FFA-Za-zÀ-ÖØ-öø-ÿ_][\u0600-\u06FFA-Za-zÀ-ÖØ-öø-ÿ0-9_]*)$/);
+      const replaceStart = wordMatch ? pos - wordMatch[1].length : pos;
+
+      this.isDirty = true;
+      this.history.push(val, pos, pos, true);
+      const nextVal = val.slice(0, replaceStart) + item.code + val.slice(pos);
+      const nextPos = replaceStart + item.code.length;
+      this.closeAutoComplete();
+      this.applyValue(nextVal, nextPos, nextPos, true);
+      this.ta.focus();
+    },
+
+    closeAutoComplete() {
+      if (this.acEl) this.acEl.classList.remove('open');
+    },
+
+    serialize(lang = this.syntaxLang) {
+      return generateCodeFromBlocks(getMainBlocks(), getF1Blocks(), lang, getF2Blocks());
+    },
+
+    serializeWithMap(lang = this.syntaxLang) {
+      return generateCodeWithMap(getMainBlocks(), getF1Blocks(), lang, getF2Blocks());
+    },
+
+    parseSafe(src) {
+      return parseAlgorithmCode(src);
+    },
+
+    syncFromBlocks(forceResetHistory = false) {
+      if (!this.ta) return;
+      if (document.activeElement === this.ta && !forceResetHistory) return;
+      const built = generateCodeWithMap(getMainBlocks(), getF1Blocks(), this.syntaxLang, getF2Blocks());
+      this.lastLineMap = built.lineMap;
+      if (this.ta.value === built.text && !forceResetHistory) return;
+
+      this.isDirty = false;
+      this.ta.value = built.text;
+      if (forceResetHistory) {
+        this.history.reset(built.text, 0, 0);
+      } else {
+        this.history.push(built.text, 0, 0, true);
+      }
+      this.refreshView();
+      this.scheduleDiagnostics();
+    },
+
+    syncToBlocks(showToast = false) {
+      if (!this.ta) return false;
+      const parsed = parseAlgorithmCode(this.ta.value);
+      this.lastErrors = parsed.errors || [];
+      this.renderGutter();
+      this.updateStatusBar(parsed);
+
+      if (!parsed.ok) {
+        if (parsed.errors.length > 0) this.jumpToLine(parsed.errors[0].line);
+        if (showToast && typeof showFeedback === 'function') {
+          showFeedback(`⚠️ ${parsed.errors[0].msg}`, 'error');
+        }
+        return false;
+      }
+
+      const assignIds = (arr) =>
+        (arr || []).map((b) => {
+          const node = { id: nextBlockId(), type: b.type };
+          if (b.type === 'repeat') node.count = b.count;
+          if (b.type === 'if_cond' || b.type === 'if_else') node.condition = b.condition || 'blocked';
+          if (Array.isArray(b.children)) node.children = assignIds(b.children);
+          if (Array.isArray(b.elseChildren) && b.type === 'if_else') node.elseChildren = assignIds(b.elseChildren);
+          return node;
+        });
+
+      const mArr = getMainBlocks();
+      const f1Arr = getF1Blocks();
+      const f2Arr = getF2Blocks();
+
+      if (Array.isArray(mArr)) {
+        mArr.length = 0;
+        mArr.push(...assignIds(parsed.mainBlocks));
+      }
+      if (Array.isArray(f1Arr)) {
+        f1Arr.length = 0;
+        f1Arr.push(...assignIds(parsed.f1Blocks));
+      }
+      if (Array.isArray(f2Arr) && parsed.f2Blocks.length > 0) {
+        f2Arr.length = 0;
+        f2Arr.push(...assignIds(parsed.f2Blocks));
+      }
+
+      this.isDirty = false;
+      if (typeof renderWorkspace === 'function') {
+        renderWorkspace();
+      }
+      if (showToast && typeof showFeedback === 'function') {
+        const msg = tr('algo_synced_toast');
+        showFeedback(msg && msg !== 'algo_synced_toast' ? msg : '✅ Synced!', 'ok');
+      }
+      return true;
+    },
+
+    refreshTranslations() {
+      refreshAlgoGuideTranslations();
+      const gLbl = document.getElementById('pro-ide-guide-lbl');
+      const sLbl = document.getElementById('pro-ide-sync-lbl');
+      if (gLbl) { const v = tr('algo_guide_btn'); if (v !== 'algo_guide_btn') gLbl.textContent = v; }
+      if (sLbl) { const v = tr('algo_sync_btn'); if (v !== 'algo_sync_btn') sLbl.textContent = v; }
+      this.updateLangTabsUI();
+      this.renderSnippets();
+      this.refreshView();
+    },
+
+    openGuide: openAlgoGuideModal,
+    closeGuide: closeAlgoGuideModal,
+    setSearch: (q) => { guideSearchQuery = String(q || ''); renderAlgoGuideList(); },
+    setCat: (c) => { guideCatFilter = c; refreshAlgoGuideTranslations(); },
+  };
+
+  /****************************************************************************
+   * 8. Preserved 7-Language Searchable 21-Command Guide Modal
+   ****************************************************************************/
   function openAlgoGuideModal() {
     ensureAlgoGuideModal();
     refreshAlgoGuideTranslations();
     renderAlgoGuideList();
-    document.getElementById('algo-guide-modal').classList.remove('hidden');
+    const modal = document.getElementById('algo-guide-modal');
+    if (modal) modal.classList.remove('hidden');
     if (typeof playSound === 'function') playSound('click');
   }
 
@@ -642,7 +1563,6 @@
   }
 
   function refreshAlgoGuideTranslations() {
-    const tr = typeof t === 'function' ? t : (k) => k;
     const set = (id, k) => { const el = document.getElementById(id); if (el) el.textContent = tr(k); };
     set('agd-title', 'algo_guide_title');
     set('agd-sub', 'algo_guide_sub');
@@ -656,16 +1576,12 @@
       ];
       catsEl.innerHTML = cats.map(([k, lk]) => `<button type="button" onclick="AlgoEditor.setCat('${k}')" class="px-2.5 py-1 rounded-xl text-[11px] font-black border transition ${guideCatFilter === k ? 'bg-indigo-600 text-white border-indigo-700' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'}">${tr(lk)}</button>`).join('');
     }
-    renderAlgoEditorToggleUI();
-    renderQuickSnippets();
     renderAlgoGuideList();
-    syncAlgoHighlight();
   }
 
   function renderAlgoGuideList() {
     const listEl = document.getElementById('agd-list');
     if (!listEl) return;
-    const tr = typeof t === 'function' ? t : (k) => k;
     const q = guideSearchQuery.trim().toLowerCase();
     const filtered = ALGO_CMD_CATALOG.filter((c) => {
       if (guideCatFilter !== 'all' && c.cat !== guideCatFilter) return false;
@@ -676,9 +1592,9 @@
       <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col justify-between gap-2">
         <div class="space-y-1.5">
           <div class="flex flex-wrap gap-1 font-mono text-[10px] font-black">
-            <span class="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-900">AR: ${c.ar}</span>
-            <span class="px-2 py-0.5 rounded-md bg-sky-100 text-sky-900">FR: ${c.fr}</span>
-            <span class="px-2 py-0.5 rounded-md bg-amber-100 text-amber-900">EN: ${c.en}</span>
+            <span class="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-900">AR: ${escapeHtml(c.ar.replace(/\n/g, ' '))}</span>
+            <span class="px-2 py-0.5 rounded-md bg-sky-100 text-sky-900">FR: ${escapeHtml(c.fr.replace(/\n/g, ' '))}</span>
+            <span class="px-2 py-0.5 rounded-md bg-amber-100 text-amber-900">EN: ${escapeHtml(c.en.replace(/\n/g, ' '))}</span>
           </div>
           <p class="text-[11px] font-bold text-slate-700 leading-relaxed">${tr(c.descKey)}</p>
         </div>
@@ -687,24 +1603,10 @@
     `).join('');
   }
 
-  global.AlgoEditor = {
-    catalog: ALGO_CMD_CATALOG,
-    setSyntax: setAlgoSyntaxLang,
-    getActiveSyntax,
-    serialize: serializeWorkspaceToAlgoCode,
-    serializeWithMap: serializeWorkspaceWithMap,
-    parseSafe: parseAlgoCodeToBlocksSafe,
-    syncToBlocks: applyAlgoCodeToBlocks,
-    syncHighlight: syncAlgoHighlight,
-    mount: mountAlgoEditorInsidePanel,
-    insertCmd: insertCmdById,
-    pickAC,
-    openGuide: openAlgoGuideModal,
-    closeGuide: closeAlgoGuideModal,
-    setSearch: (q) => { guideSearchQuery = String(q || ''); renderAlgoGuideList(); },
-    setCat: (c) => { guideCatFilter = c; refreshAlgoGuideTranslations(); },
-    refreshTranslations: refreshAlgoGuideTranslations,
-  };
-  global.openAlgoGuideModal = openAlgoGuideModal;
-  global.closeAlgoGuideModal = closeAlgoGuideModal;
+  // Export clean global API
+  globalScope.AlgoEditor = ProAlgoIDE;
+  globalScope.parseAlgorithmCode = parseAlgorithmCode;
+  globalScope.generateCodeFromBlocks = generateCodeFromBlocks;
+  globalScope.openAlgoGuideModal = openAlgoGuideModal;
+  globalScope.closeAlgoGuideModal = closeAlgoGuideModal;
 })(typeof window !== 'undefined' ? window : globalThis);

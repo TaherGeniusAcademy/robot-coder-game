@@ -195,9 +195,8 @@ function setWorkspaceInputMode(mode) {
     if (!ok) return;
   }
   if (next !== 'algo' && workspaceInputMode === 'algo') {
-    const algTa = document.getElementById('algo-code-textarea');
-    if (algTa && algTa._algoDirty && typeof AlgoEditor !== 'undefined' && typeof AlgoEditor.syncToBlocks === 'function') {
-      if (!AlgoEditor.syncToBlocks({ silent: true })) return;
+    if (typeof AlgoEditor !== 'undefined' && AlgoEditor.isDirty && typeof AlgoEditor.syncToBlocks === 'function') {
+      if (!AlgoEditor.syncToBlocks(false)) return;
     }
   }
   workspaceInputMode = next;

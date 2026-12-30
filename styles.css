@@ -1014,138 +1014,407 @@ html[data-theme="ocean"] .algo-subtab-bar,
 html[data-theme="ocean"] .algo-action-btn { background-color: #e0f2fe; border-color: #38bdf8; color: #0369a1; }
 html[data-theme="ocean"] .algo-fc-viewport { background-color: #f0f9ff; border-color: #7dd3fc; }
 
-/* محرر الخوارزمية الملوّن بأسلوب VS Code (تطابق تام بالبكسل بين الخط والهوامش وطبقة التظليل) */
-.algo-hl-shell {
+/* ============================================================================
+   PRO IDE ALGORITHM EDITOR (Pixel-Perfect RTL/LTR Overlay + Selection Fix)
+   ============================================================================ */
+.pro-ide-shell {
   display: flex;
-  align-items: stretch;
-  height: 200px;
-  min-height: 184px;
-  max-height: 280px;
+  flex-direction: column;
+  border-radius: 14px;
   overflow: hidden;
+  background: #0b1120;
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  box-shadow: 0 10px 28px rgba(2, 6, 23, 0.45);
+  margin-top: 4px;
 }
-.algo-hl-editor-wrap {
+
+.pro-ide-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 8px 10px;
+  background: #0f172a;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+}
+
+.pro-ide-tool-group {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.pro-ide-lang-tabs {
+  display: inline-flex;
+  background: #1e293b;
+  padding: 2px;
+  border-radius: 9px;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+}
+
+.pro-ide-lang-btn {
+  border: 0;
+  background: transparent;
+  color: #94a3b8;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 4px 9px;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.pro-ide-lang-btn.active {
+  background: #4f46e5;
+  color: #ffffff;
+}
+
+.pro-ide-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  background: #1e293b;
+  color: #e2e8f0;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 9px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+}
+
+.pro-ide-btn:hover:not(:disabled) {
+  background: #334155;
+  border-color: rgba(56, 189, 248, 0.55);
+}
+
+.pro-ide-btn:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+
+.pro-ide-btn-sync {
+  background: #059669;
+  border-color: #10b981;
+  color: #ffffff;
+}
+
+.pro-ide-btn-sync:hover:not(:disabled) {
+  background: #047857;
+}
+
+/* Main Editor Viewport — automatically flips gutter side via dir="rtl" / dir="ltr" */
+.pro-ide-body {
   position: relative;
-  flex: 1 1 0%;
+  display: flex;
+  flex-direction: row;
+  height: 260px;
+  min-height: 210px;
+  max-height: 460px;
+  resize: vertical;
+  overflow: hidden;
+  background: #090e1a;
+}
+
+.pro-ide-gutter {
+  flex: 0 0 42px;
+  width: 42px;
+  background: #0d1424;
+  border-inline-end: 1px solid rgba(148, 163, 184, 0.14);
+  padding: 12px 0;
+  overflow: hidden;
+  user-select: none;
+  pointer-events: none;
+  box-sizing: border-box;
+  font-family: 'Cascadia Code', 'Fira Code', 'JetBrains Mono', 'Consolas', monospace;
+  font-size: 12px;
+  line-height: 24px;
+  color: #475569;
+  text-align: center;
+}
+
+.pro-ide-gutter-line {
+  height: 24px;
+  line-height: 24px;
+  position: relative;
+}
+
+.pro-ide-gutter-line.active {
+  color: #fbbf24;
+  background: rgba(56, 189, 248, 0.08);
+}
+
+.pro-ide-gutter-line.exec {
+  color: #fef08a;
+  background: rgba(245, 158, 11, 0.34);
+}
+
+.pro-ide-gutter-line.has-error {
+  color: #fb7185;
+  background: rgba(244, 63, 94, 0.16);
+}
+
+.pro-ide-gutter-line.has-error::after {
+  content: '';
+  position: absolute;
+  top: 9px;
+  inset-inline-start: 5px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #f43f5e;
+}
+
+.pro-ide-stage {
+  position: relative;
+  flex: 1 1 auto;
   min-width: 0;
   height: 100%;
   overflow: hidden;
 }
-.algo-line-gutter {
-  flex: 0 0 34px;
-  width: 34px;
-  height: 100%;
-  padding: 10px 4px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 12px;
-  font-weight: 400;
-  line-height: 20px;
-  text-align: center;
-  color: #64748b;
-  background: #070d18;
-  border-inline-end: 1px solid #1e293b;
-  overflow: hidden;
-  box-sizing: border-box;
+
+/* Active line horizontal indicator */
+.pro-ide-active-line-bar {
+  position: absolute;
+  inset-inline: 0;
+  height: 24px;
+  top: 12px;
+  background: rgba(56, 189, 248, 0.08);
+  pointer-events: none;
+  z-index: 1;
+  transition: transform 0.05s linear;
 }
-.algo-line-gutter > div {
-  height: 20px;
-  line-height: 20px;
-  margin: 0;
-  padding: 0;
-}
-.algo-gutter-active {
-  color: #fbbf24;
-  font-weight: 700;
-}
-.algo-gutter-exec {
-  background: rgba(245, 158, 11, 0.35);
-  color: #fef08a;
-  border-radius: 4px;
-  font-weight: 700;
-}
-.algo-hl-pre,
-.algo-hl-textarea {
-  margin: 0;
-  padding: 10px 12px;
-  width: 100%;
-  height: 100%;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 12px;
-  font-weight: 400;
-  line-height: 20px;
-  letter-spacing: 0;
-  word-spacing: 0;
-  font-variant-ligatures: none;
-  tab-size: 4;
-  white-space: pre;
-  overflow-wrap: normal;
-  word-break: normal;
-  overflow: auto;
-  box-sizing: border-box;
-  border: 0;
-  text-align: start;
-}
-.algo-hl-pre {
+
+/* PIXEL-PERFECT SHARED METRICS FOR BOTH LAYERS */
+.pro-ide-highlight,
+.pro-ide-ta {
   position: absolute;
   inset: 0;
-  z-index: 1;
+  width: 100%;
+  height: 100%;
+  margin: 0 !important;
+  padding: 12px 14px !important;
+  border: 0 !important;
+  outline: none !important;
+  box-sizing: border-box !important;
+  font-family: 'Cascadia Code', 'Fira Code', 'JetBrains Mono', 'Consolas', 'Cairo', 'Tajawal', monospace !important;
+  font-size: 14px !important;
+  font-weight: 400 !important;
+  font-style: normal !important;
+  line-height: 24px !important;
+  letter-spacing: 0 !important;
+  word-spacing: 0 !important;
+  tab-size: 2 !important;
+  -moz-tab-size: 2 !important;
+  white-space: pre !important;
+  overflow-wrap: normal !important;
+  word-break: normal !important;
+  overflow: scroll !important;
+  font-kerning: none !important;
+  font-variant-ligatures: none !important;
+  text-rendering: optimizeSpeed !important;
+}
+
+.pro-ide-body[dir="ltr"] .pro-ide-highlight,
+.pro-ide-body[dir="ltr"] .pro-ide-ta {
+  direction: ltr !important;
+  text-align: left !important;
+}
+
+.pro-ide-body[dir="rtl"] .pro-ide-highlight,
+.pro-ide-body[dir="rtl"] .pro-ide-ta {
+  direction: rtl !important;
+  text-align: right !important;
+}
+
+/* Identical scrollbar width guarantees 0px horizontal drift in BOTH RTL & LTR */
+.pro-ide-highlight::-webkit-scrollbar,
+.pro-ide-ta::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.pro-ide-highlight::-webkit-scrollbar-thumb,
+.pro-ide-highlight::-webkit-scrollbar-track,
+.pro-ide-highlight::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+.pro-ide-ta::-webkit-scrollbar-track {
+  background: #0b1120;
+}
+
+.pro-ide-ta::-webkit-scrollbar-thumb {
+  background: #334155;
+  border-radius: 4px;
+}
+
+.pro-ide-ta::-webkit-scrollbar-thumb:hover {
+  background: #475569;
+}
+
+.pro-ide-highlight {
+  z-index: 2;
   pointer-events: none;
   color: #e2e8f0;
-  background: transparent;
-  scrollbar-color: transparent transparent;
+  background: transparent !important;
 }
-.algo-hl-pre::-webkit-scrollbar {
-  background: transparent;
+
+.pro-ide-highlight code {
+  display: inline;
+  font: inherit !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  background: transparent !important;
+  white-space: pre !important;
 }
-.algo-hl-pre::-webkit-scrollbar-thumb,
-.algo-hl-pre::-webkit-scrollbar-track,
-.algo-hl-pre::-webkit-scrollbar-corner {
-  background: transparent;
-}
-.algo-hl-pre > code {
-  display: block;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  font: inherit;
-  line-height: inherit;
-  letter-spacing: inherit;
-  word-spacing: inherit;
-  white-space: inherit;
-  color: inherit;
-  background: transparent;
-}
-.algo-hl-textarea {
-  position: relative;
-  z-index: 2;
-  display: block;
+
+/* Transparent Editable Layer — CRITICAL SELECTION FIX */
+.pro-ide-ta {
+  z-index: 3;
   resize: none;
-  outline: none;
   background: transparent !important;
   color: transparent !important;
   -webkit-text-fill-color: transparent !important;
-  caret-color: #f8fafc;
+  caret-color: #f8fafc !important;
 }
-#algo-code-textarea::selection,
-.algo-hl-textarea::selection,
-#algo-code-editor::selection,
-.algo-editor-textarea::selection {
+
+.pro-ide-ta::selection,
+#algo-code-editor::selection {
   color: transparent !important;
   -webkit-text-fill-color: transparent !important;
-  background: rgba(56, 189, 248, 0.32) !important;
+  background: rgba(56, 189, 248, 0.34) !important;
 }
-#algo-code-textarea::-moz-selection,
-.algo-hl-textarea::-moz-selection,
-#algo-code-editor::-moz-selection,
-.algo-editor-textarea::-moz-selection {
+
+.pro-ide-ta::-moz-selection,
+#algo-code-editor::-moz-selection {
   color: transparent !important;
-  background: rgba(56, 189, 248, 0.32) !important;
+  background: rgba(56, 189, 248, 0.34) !important;
 }
-.hl-struct { color: #c084fc; }
-.hl-loop   { color: #fbbf24; }
-.hl-cond   { color: #fb7185; }
-.hl-cmd    { color: #38bdf8; }
-.hl-sens   { color: #34d399; }
-.hl-num    { color: #fb923c; }
-.hl-cmt    { color: #64748b; font-style: italic; }
-.hl-proc   { color: #f472b6; }
-.hl-punc   { color: #94a3b8; }
+
+/* Syntax Tokens: STRICTLY display:inline, normal weight/style, normal bidi! */
+.pro-ide-highlight span {
+  display: inline;
+  unicode-bidi: normal;
+  font-weight: 400 !important;
+  font-style: normal !important;
+}
+
+.ide-tok-decl   { color: #c084fc; }
+.ide-tok-loop   { color: #fbbf24; }
+.ide-tok-cond   { color: #fb7185; }
+.ide-tok-cmd    { color: #38bdf8; }
+.ide-tok-sensor { color: #34d399; }
+.ide-tok-func   { color: #f472b6; }
+.ide-tok-num    { color: #fb923c; }
+.ide-tok-punc   { color: #94a3b8; }
+.ide-tok-comm   { color: #64748b; }
+.ide-tok-plain  { color: #e2e8f0; }
+
+/* Error Diagnostics Bar & Status Footer */
+.pro-ide-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 12px;
+  font-size: 12px;
+  background: #0f172a;
+  border-top: 1px solid rgba(148, 163, 184, 0.16);
+  color: #94a3b8;
+}
+
+.pro-ide-status.is-error {
+  background: rgba(159, 18, 57, 0.28);
+  color: #fda4af;
+  cursor: pointer;
+}
+
+.pro-ide-status.is-ok {
+  color: #6ee7b7;
+}
+
+/* Quick-Insert Snippet Bar */
+.pro-ide-snippets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 10px;
+  background: #0d1526;
+  border-top: 1px solid rgba(148, 163, 184, 0.12);
+}
+
+.pro-ide-chip {
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  background: #162033;
+  color: #e2e8f0;
+  font-family: 'Cascadia Code', 'Fira Code', 'Cairo', monospace;
+  font-size: 12px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: transform 0.1s ease, background 0.15s ease, border-color 0.15s ease;
+}
+
+.pro-ide-chip:hover {
+  transform: translateY(-1px);
+  background: #1e2d47;
+}
+
+.pro-ide-chip[data-cat="cmd"]  { border-color: rgba(56, 189, 248, 0.45); color: #7dd3fc; }
+.pro-ide-chip[data-cat="loop"] { border-color: rgba(251, 191, 36, 0.45); color: #fcd34d; }
+.pro-ide-chip[data-cat="cond"] { border-color: rgba(251, 113, 133, 0.45); color: #fda4af; }
+.pro-ide-chip[data-cat="func"] { border-color: rgba(244, 114, 182, 0.45); color: #f9a8d4; }
+
+/* Context-Aware Auto-Complete Popup */
+.pro-ide-ac {
+  position: absolute;
+  z-index: 40;
+  min-width: 240px;
+  max-width: min(340px, 92%);
+  max-height: 185px;
+  overflow-y: auto;
+  background: #0f172a;
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  border-radius: 10px;
+  box-shadow: 0 12px 30px rgba(2, 6, 23, 0.72);
+  padding: 4px;
+  display: none;
+}
+
+.pro-ide-ac.open {
+  display: block;
+}
+
+.pro-ide-ac-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 9px;
+  border-radius: 7px;
+  cursor: pointer;
+  font-size: 12.5px;
+  color: #e2e8f0;
+}
+
+.pro-ide-ac-item.active,
+.pro-ide-ac-item:hover {
+  background: rgba(56, 189, 248, 0.18);
+}
+
+.pro-ide-ac-code {
+  font-family: 'Cascadia Code', 'Fira Code', 'Cairo', monospace;
+  font-size: 12.5px;
+}
+
+.pro-ide-ac-desc {
+  font-size: 11px;
+  color: #94a3b8;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

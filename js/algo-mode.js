@@ -1089,7 +1089,7 @@
         </div>
       </div>
 
-      <div id="algo-editor-mount"></div>
+      <div id="algo-editor-container"></div>
 
       <div id="algo-flowchart-view" class="hidden flex flex-col gap-1.5">
         <div class="flex items-center justify-between gap-1 text-[10px] font-black">
@@ -1109,8 +1109,9 @@
 
     wsList.parentNode.insertBefore(wrap, wsList.nextSibling);
     bindAlgoFlowPanZoom();
-    if (typeof AlgoEditor !== 'undefined' && typeof AlgoEditor.mount === 'function') {
-      AlgoEditor.mount();
+    if (typeof AlgoEditor !== 'undefined') {
+      if (typeof AlgoEditor.init === 'function') AlgoEditor.init('algo-editor-container');
+      else if (typeof AlgoEditor.mount === 'function') AlgoEditor.mount();
     }
     refreshAlgoModeTranslations();
     updateAlgoSubTabUI();
@@ -1215,22 +1216,13 @@
     const f1 = typeof f1Blocks !== 'undefined' ? f1Blocks : (globalScope.f1Blocks || []);
     const f2 = typeof f2Blocks !== 'undefined' ? f2Blocks : (globalScope.f2Blocks || []);
 
-    // Unified Algorithm Editor (single source of truth, Blocks -> Editor live sync)
-    const ta = document.getElementById('algo-code-textarea');
-    if (typeof AlgoEditor !== 'undefined' && typeof AlgoEditor.serializeWithMap === 'function') {
-      const syn = AlgoEditor.getActiveSyntax();
-      const built = AlgoEditor.serializeWithMap(syn);
-      currentAlgoLineMap = built.lineMap;
-      currentAlgoPlainText = built.text;
-      if (ta && document.activeElement !== ta) {
-        const dir = syn === 'ar' ? 'rtl' : 'ltr';
-        ta.dir = dir;
-        const hlWrap = document.getElementById('algo-hl-shell');
-        if (hlWrap) hlWrap.dir = dir;
-        const preEl = document.getElementById('algo-hl-pre');
-        if (preEl) preEl.dir = dir;
-        ta.value = built.text;
-        if (typeof AlgoEditor.syncHighlight === 'function') AlgoEditor.syncHighlight();
+    // Unified ProAlgoIDE (single source of truth, Blocks -> Editor live sync)
+    if (typeof AlgoEditor !== 'undefined' && typeof AlgoEditor.syncFromBlocks === 'function') {
+      AlgoEditor.syncFromBlocks(false);
+      if (typeof AlgoEditor.serializeWithMap === 'function') {
+        const built = AlgoEditor.serializeWithMap(AlgoEditor.getActiveSyntax());
+        currentAlgoLineMap = built.lineMap;
+        currentAlgoPlainText = built.text;
       }
     } else {
       const built = buildPseudocodeLines(m, f1, f2);
@@ -1250,17 +1242,12 @@
   }
 
   function highlightAlgoBlock(blockId) {
-    document.querySelectorAll('.algo-gutter-exec').forEach((el) => el.classList.remove('algo-gutter-exec'));
     document.querySelectorAll('.algo-fc-active').forEach((el) => el.classList.remove('algo-fc-active'));
-    if (!blockId) return;
-
-    const lineIdx = currentAlgoLineMap[blockId];
-    if (lineIdx !== undefined) {
-      const lnEl = document.getElementById(`algo-editor-lnum-${lineIdx}`);
-      if (lnEl) {
-        lnEl.classList.add('algo-gutter-exec');
-      }
+    const lineIdx = blockId ? currentAlgoLineMap[blockId] : undefined;
+    if (typeof AlgoEditor !== 'undefined' && typeof AlgoEditor.setExecLine === 'function') {
+      AlgoEditor.setExecLine(lineIdx !== undefined ? lineIdx : null);
     }
+    if (!blockId) return;
 
     const fcNodes = document.querySelectorAll(`[data-fc-block-id="${blockId}"]`);
     fcNodes.forEach((n) => n.classList.add('algo-fc-active'));
@@ -1281,7 +1268,7 @@
   }
 
   async function copyAlgoPseudocode() {
-    const taEl = document.getElementById('algo-code-textarea');
+    const taEl = document.getElementById('algo-code-editor') || document.getElementById('algo-code-textarea');
     const txt = (taEl && taEl.value) ? taEl.value : (currentAlgoPlainText || '');
     if (!txt) return;
     let ok = false;

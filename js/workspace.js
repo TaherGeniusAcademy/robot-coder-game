@@ -895,6 +895,9 @@ function renderWorkspace() {
   }
   renderLivePython();
   if (typeof renderAlgoModeViews === 'function') renderAlgoModeViews();
+  else if (typeof window !== 'undefined' && window.AlgoEditor && typeof window.AlgoEditor.syncFromBlocks === 'function') {
+    window.AlgoEditor.syncFromBlocks(false);
+  }
   if (typeof renderExecFullscreenPanel === 'function') renderExecFullscreenPanel();
   scheduleAutoSave();
 }
