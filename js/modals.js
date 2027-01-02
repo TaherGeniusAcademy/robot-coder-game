@@ -1157,3 +1157,38 @@ async function handleTeacherFilesInput(event) {
   showTbotStatus(`📊 تم إنشاء تقرير مقارنة لـ ${rows.length} ملف(ات) مشفّرة بنجاح${rejNote}.`, rejectedCount > 0 ? 'warn' : 'ok');
   playSound('click');
 }
+
+/* ================================================================
+ * نافذة نبذة عن سرايدي (Seraïdi — Annaba, Algeria)
+ * ================================================================ */
+function openSeraidiModal() {
+  const modal = document.getElementById('seraidi-modal');
+  if (!modal) return;
+  const wrap = modal.querySelector('.seraidi-hero-wrap');
+  if (wrap) wrap.classList.remove('is-zoomed');
+  modal.classList.remove('hidden');
+  if (typeof refreshLucideIcons === 'function') refreshLucideIcons();
+  if (typeof playSound === 'function') playSound('click');
+}
+
+function closeSeraidiModal() {
+  const modal = document.getElementById('seraidi-modal');
+  if (!modal) return;
+  modal.classList.add('hidden');
+  const wrap = modal.querySelector('.seraidi-hero-wrap');
+  if (wrap) wrap.classList.remove('is-zoomed');
+  if (typeof playSound === 'function') playSound('click');
+}
+
+function toggleSeraidiImageZoom() {
+  const wrap = document.querySelector('#seraidi-modal .seraidi-hero-wrap');
+  if (!wrap) return;
+  wrap.classList.toggle('is-zoomed');
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    const modal = document.getElementById('seraidi-modal');
+    if (modal && !modal.classList.contains('hidden')) closeSeraidiModal();
+  }
+});

@@ -1,10 +1,11 @@
-const CACHE_NAME = 'robot-coder-v84';
+const CACHE_NAME = 'robot-coder-v85';
 const APP_ASSETS = [
   './',
   './index.html',
   './styles.css',
   './manifest.json',
   './assets/genius-academy-logo.png',
+  './seraidi.jpeg',
   './js/utils.js',
   './js/levels.js',
   './js/data.js',

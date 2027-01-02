@@ -77,7 +77,7 @@
   <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css" />
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <meta name="google-site-verification" content="l6g_9hQH4zBJBvdZRJwbw-WvHDHel8wqNh0QQuNWmAM" />
-  <link rel="stylesheet" href="styles.css?v=84" />
+  <link rel="stylesheet" href="styles.css?v=85" />
 </head>
 <body class="auth-gate-active pb-16 sm:pb-12">
   <canvas id="confetti-canvas" class="fixed inset-0 pointer-events-none z-[80]"></canvas>
@@ -128,6 +128,12 @@
           <button id="theme-switcher-btn" type="button" onclick="toggleThemeMenu('theme-switcher-menu', event)" data-i18n-title="tt_theme" title="وضع العرض" aria-label="Theme" class="px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-xl bg-white hover:bg-indigo-50 border border-slate-300 shadow-sm text-[11px] sm:text-xs font-black text-slate-800 cursor-pointer transition inline-flex items-center gap-1"></button>
           <div id="theme-switcher-menu" class="hidden absolute top-full mt-2 z-50 w-44 bg-white rounded-2xl shadow-2xl border border-slate-200 p-1.5 space-y-1"></div>
         </div>
+
+        <!-- زر نبذة عن سرايدي -->
+        <button id="btn-seraidi-header" type="button" onclick="openSeraidiModal()" data-i18n-title="tt_seraidi" title="تعرّف على سرايدي — جوهرة جبال إيدوغ بعنابة" class="seraidi-pill-btn px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl text-[11px] sm:text-xs font-black transition inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer">
+          <span aria-hidden="true">🏔️</span>
+          <span data-i18n="seraidi_btn">نبذة عن سرايدي</span>
+        </button>
 
         <button id="btn-open-welcome" onclick="openWelcomeScreen()" class="px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-[11px] sm:text-xs font-extrabold transition inline-flex items-center gap-1">
           <i data-lucide="home" class="w-3.5 h-3.5"></i><span data-i18n="header_home" class="hidden sm:inline">الرئيسية</span>
@@ -1104,7 +1110,11 @@
         <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/20 text-amber-300 text-xs font-black">
           <span data-i18n="welcome_badge">🎓 إنتاج أكاديمية العبقري Genius Academy</span>
         </div>
-        <div class="flex items-center gap-2 shrink-0">
+        <div class="flex flex-wrap items-center justify-end gap-2 shrink-0">
+          <button id="btn-seraidi-welcome" type="button" onclick="openSeraidiModal()" data-i18n-title="tt_seraidi" title="تعرّف على سرايدي — جوهرة جبال إيدوغ بعنابة" class="seraidi-pill-btn px-3 sm:px-3.5 py-2 rounded-2xl text-xs sm:text-sm font-black transition inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer">
+            <span aria-hidden="true">🏔️</span>
+            <span data-i18n="seraidi_btn">نبذة عن سرايدي</span>
+          </button>
           <div class="theme-switcher-wrap relative shrink-0">
             <button id="welcome-theme-btn" type="button" onclick="toggleThemeMenu('welcome-theme-menu', event)" data-i18n-title="tt_theme" title="وضع العرض" aria-label="Theme" class="px-3 py-2 rounded-2xl bg-white hover:bg-indigo-50 text-slate-900 border-2 border-sky-300 shadow-xl text-xs sm:text-sm font-black cursor-pointer transition inline-flex items-center gap-1.5"></button>
             <div id="welcome-theme-menu" class="hidden absolute top-full mt-2 z-50 w-44 bg-white rounded-2xl shadow-2xl border border-slate-200 p-1.5 space-y-1"></div>
@@ -1314,6 +1324,78 @@
           <button type="button" onclick="downloadShareCardImage()" class="py-2.5 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black transition inline-flex items-center justify-center gap-1.5"><i data-lucide="download" class="w-3.5 h-3.5"></i><span data-i18n="share_dl_image">تحميل الصورة PNG</span></button>
           <button type="button" onclick="copyShareProgressText()" class="py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-black transition inline-flex items-center justify-center gap-1.5"><i data-lucide="copy" class="w-3.5 h-3.5"></i><span data-i18n="share_copy_caption">نسخ النص</span></button>
           <button type="button" onclick="nativeShareProgress()" class="sm:col-span-2 py-2 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-black transition inline-flex items-center justify-center gap-1.5"><i data-lucide="share-2" class="w-3.5 h-3.5"></i><span data-i18n="share_native">مشاركة عبر التطبيقات</span></button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- نافذة نبذة عن سرايدي -->
+  <div id="seraidi-modal" onclick="if (event.target === this) closeSeraidiModal()" class="hidden fixed inset-0 z-[72] bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5">
+    <div class="bg-white rounded-3xl max-w-2xl w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden border border-slate-200/80">
+      <div class="px-4 sm:px-6 py-3.5 border-b border-slate-100 flex items-center justify-between gap-3 shrink-0">
+        <h3 data-i18n="seraidi_title" class="text-base sm:text-xl font-black text-slate-900 leading-snug">بلدية سرايدي — جبل الإيدوغ (ولاية عنابة، الجزائر)</h3>
+        <button type="button" onclick="closeSeraidiModal()" aria-label="Close" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-700 font-black transition cursor-pointer shrink-0">×</button>
+      </div>
+
+      <div class="p-4 sm:p-5 overflow-y-auto space-y-4 custom-scroll">
+        <div onclick="toggleSeraidiImageZoom()" data-i18n-title="seraidi_zoom_tip" title="انقر لتكبير الصورة أو إرجاعها" class="seraidi-hero-wrap relative h-48 sm:h-60 w-full bg-slate-950 rounded-2xl overflow-hidden shadow-md cursor-zoom-in group">
+          <img id="seraidi-hero-img" src="seraidi.jpeg" alt="Seraidi — Edough Mountain, Annaba, Algeria" class="w-full h-full object-cover group-hover:scale-[1.03]" />
+        </div>
+
+        <p data-i18n="seraidi_desc" class="text-xs sm:text-sm text-slate-700 font-semibold leading-relaxed">
+          تقع بلدية سرايدي في أعالي جبال الإيدوغ بولاية عنابة، على ارتفاع شاهق يطلّ مباشرةً على البحر الأبيض المتوسط وخليج عنابة، مما يمنحها طابعاً جبلياً ساحلياً فريداً. تشتهر بغاباتها الكثيفة من أشجار الفلين والبلوط، وهوائها النقي، ومناخها المعتدل صيفاً والبارد شتاءً.
+        </p>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div class="seraidi-stat-card p-3 rounded-2xl bg-slate-50 border border-slate-200 flex items-center gap-3">
+            <span class="w-10 h-10 rounded-xl bg-rose-50 border border-rose-200/70 flex items-center justify-center text-lg shrink-0" aria-hidden="true">📍</span>
+            <div class="min-w-0">
+              <div data-i18n="seraidi_stat_wilaya_label" class="text-[11px] font-bold text-slate-500">الولاية</div>
+              <div data-i18n="seraidi_stat_wilaya_val" class="text-xs sm:text-sm font-black text-slate-900">عنابة (23)، الجزائر</div>
+            </div>
+          </div>
+          <div class="seraidi-stat-card p-3 rounded-2xl bg-slate-50 border border-slate-200 flex items-center gap-3">
+            <span class="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200/70 flex items-center justify-center text-lg shrink-0" aria-hidden="true">⛰️</span>
+            <div class="min-w-0">
+              <div data-i18n="seraidi_stat_alt_label" class="text-[11px] font-bold text-slate-500">الارتفاع عن سطح البحر</div>
+              <div data-i18n="seraidi_stat_alt_val" class="text-xs sm:text-sm font-black text-slate-900">حوالي 850 م (قمة الإيدوغ تتجاوز 1000 م)</div>
+            </div>
+          </div>
+          <div class="seraidi-stat-card p-3 rounded-2xl bg-slate-50 border border-slate-200 flex items-center gap-3">
+            <span class="w-10 h-10 rounded-xl bg-sky-50 border border-sky-200/70 flex items-center justify-center text-lg shrink-0" aria-hidden="true">🚗</span>
+            <div class="min-w-0">
+              <div data-i18n="seraidi_stat_dist_label" class="text-[11px] font-bold text-slate-500">البعد عن عنابة</div>
+              <div data-i18n="seraidi_stat_dist_val" class="text-xs sm:text-sm font-black text-slate-900">حوالي 13 كم</div>
+            </div>
+          </div>
+          <div class="seraidi-stat-card p-3 rounded-2xl bg-slate-50 border border-slate-200 flex items-center gap-3">
+            <span class="w-10 h-10 rounded-xl bg-indigo-50 border border-indigo-200/70 flex items-center justify-center text-lg shrink-0" aria-hidden="true">📐</span>
+            <div class="min-w-0">
+              <div data-i18n="seraidi_stat_area_label" class="text-[11px] font-bold text-slate-500">المساحة</div>
+              <div data-i18n="seraidi_stat_area_val" class="text-xs sm:text-sm font-black text-slate-900">حوالي 139 كم²</div>
+            </div>
+          </div>
+          <div class="seraidi-stat-card p-3 rounded-2xl bg-slate-50 border border-slate-200 flex items-center gap-3">
+            <span class="w-10 h-10 rounded-xl bg-violet-50 border border-violet-200/70 flex items-center justify-center text-lg shrink-0" aria-hidden="true">👥</span>
+            <div class="min-w-0">
+              <div data-i18n="seraidi_stat_pop_label" class="text-[11px] font-bold text-slate-500">عدد السكان</div>
+              <div data-i18n="seraidi_stat_pop_val" class="text-xs sm:text-sm font-black text-slate-900">نحو 8,000 نسمة تقريباً</div>
+            </div>
+          </div>
+          <div class="seraidi-stat-card p-3 rounded-2xl bg-slate-50 border border-slate-200 flex items-center gap-3">
+            <span class="w-10 h-10 rounded-xl bg-amber-50 border border-amber-200/70 flex items-center justify-center text-lg shrink-0" aria-hidden="true">🌤️</span>
+            <div class="min-w-0">
+              <div data-i18n="seraidi_stat_clim_label" class="text-[11px] font-bold text-slate-500">الطابع المناخي</div>
+              <div data-i18n="seraidi_stat_clim_val" class="text-xs sm:text-sm font-black text-slate-900">متوسطي جبلي: معتدل صيفاً، بارد وممطر شتاءً</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-center gap-2 pt-1">
+          <span class="px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-900 text-[11px] font-black inline-flex items-center gap-1">🏔️ <span data-i18n="seraidi_tag_1">جبال الإيدوغ</span></span>
+          <span class="px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-900 text-[11px] font-black inline-flex items-center gap-1">🌊 <span data-i18n="seraidi_tag_2">إطلالة على البحر</span></span>
+          <span class="px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-900 text-[11px] font-black inline-flex items-center gap-1">🌲 <span data-i18n="seraidi_tag_3">غابات الفلين</span></span>
+          <span class="px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-900 text-[11px] font-black inline-flex items-center gap-1">🏡 <span data-i18n="seraidi_tag_4">حي إيدوغ</span></span>
         </div>
       </div>
     </div>
@@ -1612,41 +1694,41 @@
   <!-- محرك Three.js للعرض ثلاثي الأبعاد الاحترافي (مع بديل CSS 3D تلقائي عند عدم توفر الإنترنت) -->
   <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
   <!-- الوحدات البرمجية بالترتيب (تعمل مباشرة عبر file:// أو HTTP/HTTPS) -->
-  <script src="js/utils.js?v=84"></script>
-  <script src="js/levels.js?v=84"></script>
-  <script src="js/data.js?v=84"></script>
-  <script src="js/state.js?v=84"></script>
-  <script src="js/shop.js?v=84"></script>
-  <script src="js/robot-studio.js?v=84"></script>
-  <script src="js/level-generator.js?v=84"></script>
-  <script src="js/daily-challenge.js?v=84"></script>
-  <script src="js/community-hub.js?v=84"></script>
-  <script src="js/ghost-replay.js?v=84"></script>
-  <script src="js/python-mode.js?v=84"></script>
-  <script src="js/algo-mode.js?v=84"></script>
-  <script src="js/algo-editor.js?v=84"></script>
-  <script src="js/classroom-mode.js?v=84"></script>
-  <script src="js/bonus-coop.js?v=84"></script>
-  <script src="js/game-juice.js?v=84"></script>
-  <script src="js/i18n.js?v=84"></script>
-  <script src="js/i18n_langs.js?v=84"></script>
-  <script src="js/i18n_de.js?v=84"></script>
-  <script src="js/menu.js?v=84"></script>
-  <script src="js/fullscreen.js?v=84"></script>
-  <script src="js/floating-board.js?v=84"></script>
-  <script src="js/tour.js?v=84"></script>
-  <script src="js/firebase-sync.js?v=84"></script>
-  <script src="js/account.js?v=84"></script>
-  <script src="js/social.js?v=84"></script>
-  <script src="js/robot-idle.js?v=84"></script>
-  <script src="js/robot-voices.js?v=84"></script>
-  <script src="js/expressive-audio.js?v=84"></script>
-  <script src="js/mobile-webgl-guard.js?v=84"></script>
-  <script src="js/renderer3d.js?v=84"></script>
-  <script src="js/engine.js?v=84"></script>
-  <script src="js/workspace.js?v=84"></script>
-  <script src="js/modals.js?v=84"></script>
-  <script src="js/editor.js?v=84"></script>
-  <script src="js/main.js?v=84"></script>
+  <script src="js/utils.js?v=85"></script>
+  <script src="js/levels.js?v=85"></script>
+  <script src="js/data.js?v=85"></script>
+  <script src="js/state.js?v=85"></script>
+  <script src="js/shop.js?v=85"></script>
+  <script src="js/robot-studio.js?v=85"></script>
+  <script src="js/level-generator.js?v=85"></script>
+  <script src="js/daily-challenge.js?v=85"></script>
+  <script src="js/community-hub.js?v=85"></script>
+  <script src="js/ghost-replay.js?v=85"></script>
+  <script src="js/python-mode.js?v=85"></script>
+  <script src="js/algo-mode.js?v=85"></script>
+  <script src="js/algo-editor.js?v=85"></script>
+  <script src="js/classroom-mode.js?v=85"></script>
+  <script src="js/bonus-coop.js?v=85"></script>
+  <script src="js/game-juice.js?v=85"></script>
+  <script src="js/i18n.js?v=85"></script>
+  <script src="js/i18n_langs.js?v=85"></script>
+  <script src="js/i18n_de.js?v=85"></script>
+  <script src="js/menu.js?v=85"></script>
+  <script src="js/fullscreen.js?v=85"></script>
+  <script src="js/floating-board.js?v=85"></script>
+  <script src="js/tour.js?v=85"></script>
+  <script src="js/firebase-sync.js?v=85"></script>
+  <script src="js/account.js?v=85"></script>
+  <script src="js/social.js?v=85"></script>
+  <script src="js/robot-idle.js?v=85"></script>
+  <script src="js/robot-voices.js?v=85"></script>
+  <script src="js/expressive-audio.js?v=85"></script>
+  <script src="js/mobile-webgl-guard.js?v=85"></script>
+  <script src="js/renderer3d.js?v=85"></script>
+  <script src="js/engine.js?v=85"></script>
+  <script src="js/workspace.js?v=85"></script>
+  <script src="js/modals.js?v=85"></script>
+  <script src="js/editor.js?v=85"></script>
+  <script src="js/main.js?v=85"></script>
 </body>
 </html>
